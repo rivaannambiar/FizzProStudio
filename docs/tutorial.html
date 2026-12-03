@@ -1,0 +1,2527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Complete Tutorial · Fizz Docs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../css/docs.css">
+</head>
+<body>
+<div class="shell">
+<aside class="side" aria-label="Docs pages"></aside>
+<article>
+<div class="eyebrow">Learn</div>
+<h1>The Complete Tutorial</h1>
+<p class="lead">Everything in Fizz Studio in one place: every panel, menu, component, command and tool, how to open it, and how to use it from code. Use <b>On this page</b> to jump to a section.</p>
+<h2>1. Getting started</h2>
+<p>Open your Fizz Studio website and you land on the start screen. From there you can open a starter game, start an empty project, or reopen one of your own.</p>
+<h3>The start screen</h3>
+<ul>
+<li><strong>Starter games:</strong> 16 ready-made games, including Schoolyard Scramble (the featured one), Grinner's School, Island Survival, Village Quest, Office Hours, Robot Rumble, Chess Club, Flappy Fizz, Kart Park, Endless Island, Jump Quest and Monster Party. Click one to open a full copy you can play and change. The <strong>Empty</strong> starter gives you a blank project.</li>
+<li><strong>Your projects:</strong> the 8 you opened most recently. Click to reopen; the bin icon deletes one from this browser.</li>
+<li><strong>Learn:</strong> links to the docs, the language guide and the full command list.</li>
+<li><strong>New here? Take the guided tour</strong> (bottom right): a walkthrough with a ghost cursor that shows every part of the editor.</li>
+</ul>
+<p>To get back to the start screen later: <strong>File › New project…</strong></p>
+<h3>Saving</h3>
+<ul>
+<li>Fizz saves automatically in your browser. The top bar shows <strong>Saved in this browser</strong> when it's done.</li>
+<li>Browser saves only live on that computer and browser. To keep a real copy, use <strong>File › Download project</strong>. It gives you a <code>.fizz.json</code> file.</li>
+<li>To open a downloaded project (or one someone sent you, like Totally Legit Academy): <strong>File › Open project file…</strong>, or drag the <code>.json</code> file onto the Fizz window.</li>
+</ul>
+<h3>Playing your game</h3>
+<ul>
+<li>Press the green <strong>Play</strong> button (or <strong>Ctrl+P</strong>). The Game view takes over. Click inside it to lock the mouse, then use WASD to move.</li>
+<li><strong>Stop</strong> ends the test and puts everything back how it was. Changes made while playing are not kept (except with the Live tweak panel's Keep button, see Studio tools).</li>
+<li><strong>Pause</strong> (⏸) and <strong>Step</strong> (⏭) next to Play freeze the game or move it forward one frame, for finding bugs.</li>
+<li><strong>Tools › Play full screen</strong> or <strong>Play in a new tab</strong> test it the way players will see it.</li>
+</ul>
+<h2>2. Tour of the editor screen</h2>
+<p>The editor has a top bar, three side panels and a bottom panel; every one has its own job.</p>
+<h3>Top bar</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it's for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>File</strong></td>
+<td>New project, open a project file, download the project, export the game, import files, new scene, scene settings.</td>
+</tr>
+<tr>
+<td><strong>Edit</strong></td>
+<td>Undo, redo, duplicate, delete.</td>
+</tr>
+<tr>
+<td><strong>Add</strong></td>
+<td>Add objects: shapes, lights, cameras, UI, characters, Asset Library items, pictures, videos, scripts.</td>
+</tr>
+<tr>
+<td><strong>Tools</strong></td>
+<td>Cutscene editor, Dialogue editor, Paint, Workshop, Sound Lab, Character Maker, Monster Maker, UI editor, Level painter, Chaos Monkeys, Publish online, Co-op editing, Guided tour, Asset Library, Backpack, Play full screen / in a new tab.</td>
+</tr>
+<tr>
+<td><strong>Help</strong></td>
+<td>The docs, the Fizz cheat sheet (every command), tutorials, keyboard shortcuts.</td>
+</tr>
+<tr>
+<td>Hand / arrows / rotate / scale buttons</td>
+<td>The view, move, rotate and scale tools (Q, W, E, R).</td>
+</tr>
+<tr>
+<td><strong>World / Local</strong></td>
+<td>Whether the arrows follow the world or the object's own rotation.</td>
+</tr>
+<tr>
+<td>Magnet</td>
+<td>Snap to the grid while moving.</td>
+</tr>
+<tr>
+<td><strong>Play / Pause / Step</strong></td>
+<td>Test the game.</td>
+</tr>
+<tr>
+<td>Scene picker</td>
+<td>Switch between the project's scenes.</td>
+</tr>
+<tr>
+<td><strong>Docs</strong></td>
+<td>Opens the help pages.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Hierarchy (left)</h3>
+<p>A list of every object in the current scene.</p>
+<ul>
+<li>Click to select; drag one onto another to make it a <strong>child</strong> (it moves with its parent); drag it out to un-parent.</li>
+<li>Right-click an object for: Rename, Duplicate, Delete, Make prefab, Put in Backpack, Break into parts / Add a Cut Box (models only).</li>
+<li><strong>+</strong> adds a new object; the search box finds objects by name.</li>
+<li>A purple <strong>code</strong> tag means that object has a script.</li>
+</ul>
+<h3>Scene view and Game view (middle)</h3>
+<ul>
+<li><strong>Scene</strong> is where you build: fly around, click to select, drag the arrows to move things.</li>
+<li><strong>Game</strong> shows what the player sees. It switches on automatically when you press Play.</li>
+<li>Bottom-left shows the frame rate (fps) and object count.</li>
+</ul>
+<h3>Project panel (bottom)</h3>
+<p>Tabs for everything in the project. Each tab shows a count.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scenes</td>
+<td>Levels/areas. Right-click for Open, Rename, Duplicate, Start the game here.</td>
+</tr>
+<tr>
+<td>Scripts</td>
+<td>Your Fizz code files. Double-click to edit.</td>
+</tr>
+<tr>
+<td>Prefabs</td>
+<td>Saved objects you can place again or spawn from code.</td>
+</tr>
+<tr>
+<td>Cutscenes</td>
+<td>Camera sequences. Double-click opens the Cutscene editor.</td>
+</tr>
+<tr>
+<td>Dialogues</td>
+<td>Conversations with choices.</td>
+</tr>
+<tr>
+<td>Models</td>
+<td>Imported 3D models. Double-click adds one to the scene.</td>
+</tr>
+<tr>
+<td>Pictures</td>
+<td>Images and textures. Drag onto an object to paint it.</td>
+</tr>
+<tr>
+<td>Sounds</td>
+<td>Imported sounds and recorded voice lines.</td>
+</tr>
+<tr>
+<td>Videos</td>
+<td>Video files for TV screens.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The bottom panel also has <strong>Backpack</strong> (things you saved to reuse in any project) and <strong>Console</strong> (messages from <code>print</code> and any errors in your code, with the line number).</p>
+<h3>Inspector (right)</h3>
+<p>Shows the selected object's settings:</p>
+<ul>
+<li>Its <strong>name</strong>, <strong>tag</strong> (a group name like &quot;Player&quot; or &quot;Enemy&quot; that scripts can check), and whether it's <strong>active</strong>.</li>
+<li><strong>Transform</strong>: position, rotation and scale (X, Y, Z).</li>
+<li>Every <strong>component</strong> on it, each in its own card. Click a card's header to fold it; its menu has Remove component and Reset to defaults.</li>
+<li><strong>Add component</strong> at the bottom.</li>
+</ul>
+<p>With nothing selected, the Inspector shows <strong>scene settings</strong> (sky, fog, lighting, gravity, scene change) and <strong>project cards</strong> (game name, start scene, Game card, Share, Multiplayer, Web &amp; AI).</p>
+<h2>3. Building a scene</h2>
+<p>You build by adding objects, then moving, turning and sizing them in the Scene view.</p>
+<h3>Moving the scene camera</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Do this</th>
+<th>To</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Right-drag + WASD</td>
+<td>Fly around (Q/E go down/up, hold Shift to go faster)</td>
+</tr>
+<tr>
+<td>Left-drag on empty space</td>
+<td>Orbit around</td>
+</tr>
+<tr>
+<td>Middle-drag</td>
+<td>Pan</td>
+</tr>
+<tr>
+<td>Scroll</td>
+<td>Zoom</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Focus on the selected object</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Move, rotate, scale</h3>
+<ul>
+<li><strong>W</strong> = move (arrows), <strong>E</strong> = rotate (rings), <strong>R</strong> = scale (cubes), <strong>Q</strong> = view only.</li>
+<li>Drag an arrow/ring/cube to change one direction. Hold <strong>Ctrl</strong> while dragging to snap to the grid.</li>
+<li>Or type exact numbers in the Inspector's Transform. Position is in metres. Y is up. Rotation is in degrees.</li>
+<li>Directions: +Z is &quot;forward/north&quot;, +X is &quot;right/east&quot;. An object with Y rotation 0 faces +Z, 90 faces +X, 180 faces -Z.</li>
+</ul>
+<h3>Adding objects</h3>
+<p><strong>Add</strong> menu (or the Hierarchy's <strong>+</strong>):</p>
+<ul>
+<li><strong>Shapes:</strong> cube, sphere, cylinder, cone, plane, capsule, torus, ramp and more. Each is a Shape (MeshRenderer) + Collider.</li>
+<li><strong>Lights, cameras, UI text, UI buttons, empty objects.</strong></li>
+<li><strong>Characters:</strong> people, monsters and animals that can walk, run, dance and talk.</li>
+<li><strong>Asset Library…:</strong> ready-made props: doors, keys, TVs, cars, lockers, fire, elevators, chess, desks, trees, coins and many more, sorted by category. Click one to place it.</li>
+<li><strong>From your Backpack…:</strong> things you saved from other projects.</li>
+<li><strong>2D object (faces you)…:</strong> upload a picture; it always turns to face the camera. The background can be removed.</li>
+<li><strong>Flat picture…:</strong> a poster, sign or painting.</li>
+<li><strong>3D from a picture…:</strong> turns a drawing into a thick 3D object.</li>
+<li><strong>Video screen…:</strong> a TV playing a video you upload.</li>
+<li><strong>New script:</strong> an empty Fizz script attached to the selected object.</li>
+</ul>
+<h3>Organising</h3>
+<ul>
+<li><strong>Duplicate:</strong> Ctrl+D. <strong>Delete:</strong> the Delete key. <strong>Undo/redo:</strong> Ctrl+Z / Ctrl+Y.</li>
+<li><strong>Parenting:</strong> drag an object onto another in the Hierarchy. Children move, turn and scale with the parent. Great for cars (body + wheels) or a desk with a candle on it. A child's position is measured from its parent.</li>
+<li><strong>Empty objects</strong> are handy as parents and as markers (an invisible spot for cutscenes and <code>goTo</code>).</li>
+<li><strong>Prefabs:</strong> right-click › Make prefab saves a copy to the Prefabs tab. Drag it in again any time, or spawn it from code with <code>spawn &quot;Name&quot;</code>.</li>
+<li><strong>Backpack:</strong> right-click › Put in Backpack keeps a copy you can use in every project.</li>
+</ul>
+<h3>Colours and looks (the Shape component)</h3>
+<ul>
+<li><strong>Shape:</strong> cube, sphere, model, sprite, image, etc.</li>
+<li><strong>Color</strong>, <strong>Style</strong> (standard, toon, shiny, metal, glow, glass, unlit), <strong>Pattern</strong> (bricks, planks, tiles, grass, stone, wood, metal, marble, checker, stripes, grid, hex, concrete and more), <strong>Tiling</strong> (how many times the pattern repeats), <strong>Opacity</strong> (see-through), <strong>Texture</strong> (a picture from the Pictures tab).</li>
+</ul>
+<h2>4. Your first game, step by step</h2>
+<p>This builds a tiny coin game in about 10 minutes: walk around, collect 5 coins, win.</p>
+<ol>
+<li>
+<p><strong>Start empty.</strong> File › New project… › Empty.</p>
+</li>
+<li>
+<p><strong>Ground.</strong> Add › Cube. In the Inspector set Position <code>0, -0.5, 0</code>, Scale <code>30, 1, 30</code>. In its Shape card pick Pattern: grass, Tiling: 10.</p>
+</li>
+<li>
+<p><strong>Player.</strong> Add › Capsule. Name it <code>Player</code>, set its Tag to <code>Player</code>. Position <code>0, 1, 0</code>. Add component › <strong>Player Controller</strong> (View: first person or third person). Add component › <strong>Inventory</strong> if you want a hotbar.</p>
+</li>
+<li>
+<p><strong>A coin.</strong> Asset Library › Coin (or Add › Cylinder, Scale <code>0.6, 0.1, 0.6</code>, Rotation X <code>90</code>, colour yellow, style shiny). Name it <code>Coin</code>. On its Collider, tick <strong>Trigger (not solid, only notices touches)</strong> so you walk through it.</p>
+</li>
+<li>
+<p><strong>Make the coin spin.</strong> Add component › Mover, Motion: spin.</p>
+</li>
+<li>
+<p><strong>Coin code.</strong> Select the coin, Add › New script, and type:</p>
+<pre><code>when touch &quot;Player&quot;
+    playSound &quot;coin&quot;
+    broadcast &quot;got coin&quot;
+    destroy
+end
+</code></pre>
+</li>
+<li>
+<p><strong>Copy it.</strong> Ctrl+D four times and spread the coins around.</p>
+</li>
+<li>
+<p><strong>A score.</strong> Add › UI Text, name it <code>Score</code>, text <code>Coins: 0</code>, anchor top-left.</p>
+</li>
+<li>
+<p><strong>Game rules.</strong> Add an empty object called <code>Game</code>, give it a script:</p>
+<pre><code>global coins = 0
+
+when message &quot;got coin&quot;
+    coins = coins + 1
+    Score.text = &quot;Coins: {coins}&quot;
+    if coins == 5
+        win &quot;You got them all!&quot;
+    end
+end
+</code></pre>
+</li>
+<li>
+<p><strong>Play.</strong> Press Play, click the game, collect the coins.</p>
+</li>
+</ol>
+<p>What each part does:</p>
+<ul>
+<li><code>when touch &quot;Player&quot;</code> runs when the object tagged Player touches the coin.</li>
+<li><code>broadcast &quot;got coin&quot;</code> tells every script a coin was taken; the Game script counts it.</li>
+<li><code>destroy</code> removes the coin.</li>
+<li><code>win &quot;...&quot;</code> ends the game with a win screen.</li>
+</ul>
+<p>Next steps: add a monster (Section 10), a door with a key (Asset Library › Locked door + key), or a second level (File › New scene, then <code>loadScene &quot;Level 2&quot;</code>).</p>
+<h2>5. Every component</h2>
+<p>Components are the building blocks you stack on an object to give it abilities, with no code needed. To add one: select the object › <strong>Add component</strong> at the bottom of the Inspector › pick from the list (grouped by category, with a search box). To remove: the card's menu › Remove component.</p>
+<h3>Core</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>What it does</th>
+<th>Used in code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shape (MeshRenderer)</td>
+<td>What it looks like: shape, colour, style, pattern, texture, model, opacity.</td>
+<td><code>setColor &quot;red&quot;</code>, <code>show</code>, <code>hide</code></td>
+</tr>
+<tr>
+<td>Collider</td>
+<td>Makes it solid so things bump into it. Tick Trigger to make it walk-through but still notice touches.</td>
+<td><code>when touch &quot;Player&quot;</code>, <code>when leave &quot;Player&quot;</code></td>
+</tr>
+<tr>
+<td>Rigidbody</td>
+<td>Physics: falls, bounces, slides, can be pushed. Mass, bounciness, friction, kinematic.</td>
+<td><code>push</code>, <code>velocity = (0, 10, 0)</code></td>
+</tr>
+<tr>
+<td>Player Controller</td>
+<td>WASD walk, mouse look, Space jump, Shift run, C crawl. First or third person, speeds, jump height, double jump, flashlight.</td>
+<td><code>Player.jump 6</code>, <code>Player.goTo (0, 1, 0)</code></td>
+</tr>
+<tr>
+<td>Light</td>
+<td>Point, spot or sun. Colour, brightness, range, shadows, flicker (candle, scary, broken, dying, strobe, pulse).</td>
+<td><code>Lamp.setBrightness 2</code>, <code>Lamp.lightOff</code>, <code>flickerLights 1</code></td>
+</tr>
+<tr>
+<td>Camera</td>
+<td>A camera you can switch to: fixed, following, orbit, top-down, side-on, or orthographic for 2D.</td>
+<td>cutscene camera steps</td>
+</tr>
+<tr>
+<td>Script</td>
+<td>Your Fizz code.</td>
+<td>sections 6–7</td>
+</tr>
+<tr>
+<td>UI Text</td>
+<td>Words on screen, like a score. Anchor, offset, size, font, colour, background.</td>
+<td><code>Score.text = &quot;Coins: {coins}&quot;</code></td>
+</tr>
+<tr>
+<td>UI Button</td>
+<td>A clickable button on screen.</td>
+<td><code>when clicked</code> in its script</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Items &amp; interaction</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>What it does</th>
+<th>Used in code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Interactable</td>
+<td>Shows &quot;Press E&quot; when you're close. Sends a message and runs <code>when interact</code>. Option: once only.</td>
+<td><code>when interact</code></td>
+</tr>
+<tr>
+<td>Inspectable</td>
+<td>Press E to pick it up and look closely; drag to turn, scroll to zoom. Title and text. Sends <code>inspected &lt;name&gt;</code> when put down.</td>
+<td><code>when message &quot;inspected Note&quot;</code></td>
+</tr>
+<tr>
+<td>Item (pickup)</td>
+<td>Something you can pick up: name, icon, description, how it's picked up, where it goes, what it does when used. Sends <code>picked up &lt;name&gt;</code>.</td>
+<td><code>give &quot;Key&quot;</code>, <code>take &quot;Key&quot;</code>, <code>if has(&quot;Key&quot;)</code></td>
+</tr>
+<tr>
+<td>Inventory</td>
+<td>Hotbar + backpack. Number keys pick a slot, right-click uses, Q drops, Tab opens the backpack. Put it on the player.</td>
+<td><code>give</code>, <code>take</code>, <code>has()</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Doors &amp; puzzles</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>What it does</th>
+<th>Used in code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Door</td>
+<td>Swings, slides or lifts open. Locked, key, keycard, locked text, start open, hinge side, sound.</td>
+<td><code>open Door</code>, <code>close Door</code>, <code>lock Door</code>, <code>unlock Door</code></td>
+</tr>
+<tr>
+<td>Keypad</td>
+<td>Press E to type a code. On success: unlock a door, send a message, and more.</td>
+<td><code>when message &quot;code correct&quot;</code></td>
+</tr>
+<tr>
+<td>Combination lock</td>
+<td>Number dials on the object's front; click to turn. Opens when they match.</td>
+<td>its success message</td>
+</tr>
+<tr>
+<td>Elevator / lift</td>
+<td>Press E inside to pick a floor, or go to another scene. Lights, sparks, door trouble, scary drop.</td>
+<td>messages</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Horror</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>What it does</th>
+<th>Used in code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hiding spot</td>
+<td>Locker, closet, under the bed, behind a box. Press E to hide; AI monsters can't see you. View and exit positions.</td>
+<td>none needed</td>
+</tr>
+<tr>
+<td>Jumpscare</td>
+<td>A scary face fills the screen with a scream and shake. Triggers on approach, look, E, or a message.</td>
+<td><code>jumpscare</code>, <code>Monster.jumpscare</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Story &amp; screens</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>What it does</th>
+<th>Used in code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TV / screen</td>
+<td>Shows text, a picture, a video, static, a talking face or a talking character. Shows start at the beginning, after a time, on a message, on E, or when near.</td>
+<td>messages</td>
+</tr>
+<tr>
+<td>Talker (NPC)</td>
+<td>Press E to talk: speech-bubble lines or a dialogue with choices. Turns to face you.</td>
+<td><code>startDialogue &quot;Name&quot;</code></td>
+</tr>
+<tr>
+<td>Cutscene trigger</td>
+<td>Plays a cutscene at start, when walked into, on E, or on a message.</td>
+<td><code>playCutscene &quot;Name&quot;</code></td>
+</tr>
+<tr>
+<td>Popup (note / picture)</td>
+<td>A 2D note, letter, poster or picture. Opens with E, a key, a touch or a message.</td>
+<td>messages</td>
+</tr>
+</tbody>
+</table></div>
+<h3>AI &amp; movement</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>What it does</th>
+<th>Used in code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AI Brain</td>
+<td>A plan of states (idle, wander, patrol, chase, investigate and more). Each state has rules: sees player, hears player, touching, lost, timer, chance → go to a state, send a message, play a sound. Sight, field of view, hearing, turn speed. Walks around walls.</td>
+<td><code>Monster.aiState &quot;Chase&quot;</code></td>
+</tr>
+<tr>
+<td>Mover</td>
+<td>Moves with no code: along a path, orbit, bob, pendulum, spin.</td>
+<td>none</td>
+</tr>
+<tr>
+<td>Path</td>
+<td>A line of points for movers and patrols, measured from the object.</td>
+<td>none</td>
+</tr>
+<tr>
+<td>Spawner</td>
+<td>Makes copies of an object or prefab every few seconds.</td>
+<td><code>spawn &quot;Name&quot;</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Combat</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Health</td>
+<td>Hit points with an optional bar. Choose what happens at zero.</td>
+</tr>
+<tr>
+<td>Damage</td>
+<td>Hurts things with Health on touch: spikes, lava, bullets.</td>
+</tr>
+<tr>
+<td>Weapon</td>
+<td>On the player: click to shoot or swing, R reloads.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Characters, camera and effects</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Character Rig</td>
+<td>Which parts are the head, arms, legs and mouth, so it can walk, run, crawl, dance, wave, jumpscare and talk. Made automatically by the Character Maker.</td>
+</tr>
+<tr>
+<td>Camera zone</td>
+<td>While the player is inside this box, the game uses another camera. Great for fixed horror angles.</td>
+</tr>
+<tr>
+<td>Particle System</td>
+<td>15 presets (fire, smoke, sparks, magic, rain, snow, confetti, bubbles, dust, explosion, hearts, blood, leaves, portal, stars); change anything. Code: <code>startParticles</code>, <code>stopParticles</code>, <code>burst &quot;explosion&quot;</code>.</td>
+</tr>
+<tr>
+<td>Fire</td>
+<td>Flickering flames, embers, smoke, warm light; can hurt.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Office, survival, vehicles and worlds</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Seat</td>
+<td>Press E to sit; E again to stand.</td>
+</tr>
+<tr>
+<td>Whiteboard</td>
+<td>Draw on it with the mouse; uses the colour of a Marker you hold. Right mouse erases.</td>
+</tr>
+<tr>
+<td>Money</td>
+<td>A wallet: name and symbol. Coins and sales add money; shops spend it.</td>
+</tr>
+<tr>
+<td>Shop</td>
+<td>Press E to buy items with your Money.</td>
+</tr>
+<tr>
+<td>Survival stats</td>
+<td>Health, hunger, water, energy bars that drain over time.</td>
+</tr>
+<tr>
+<td>Vehicle (drivable)</td>
+<td>Press E to get in. W/S drive, A/D steer, Space brake, H horn, E get out. Children named &quot;Wheel...&quot; spin.</td>
+</tr>
+<tr>
+<td>Chess board</td>
+<td>Real chess: vs a friend, the computer, or online.</td>
+</tr>
+<tr>
+<td>Endless World</td>
+<td>Land forever as you walk: hills, water, trees, rocks, coins, 6 biomes. Change the seed for a new world.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Not sure what a setting does? Hover over it in the Inspector for a tip. Exact command names are in Section 7.</p>
+<h2>6. The Fizz language</h2>
+<p>Fizz is plain words, one command per line, no semicolons. Every block starts with a line like <code>when start</code> or <code>if</code> and ends with <code>end</code>. Indent the inside lines with 4 spaces.</p>
+<h3>Making and attaching a script</h3>
+<ul>
+<li>Select an object › <strong>Add › New script</strong> (or Add component › Script › pick one). The script runs on that object.</li>
+<li>Double-click a script in the Scripts tab to edit it. <strong>Ctrl+Space</strong> shows suggestions, <strong>Ctrl+/</strong> comments out a line.</li>
+<li>One script can be put on many objects; each copy runs on its own object.</li>
+<li>Errors show in the <strong>Console</strong> with the line number and a hint.</li>
+<li>Advanced: <strong>Add › JavaScript + Three.js script</strong> lets you write real JavaScript.</li>
+</ul>
+<h3>Comments</h3>
+<pre><code># Anything after a # is a note for people. Fizz ignores it.
+</code></pre>
+<h3>Variables</h3>
+<pre><code>speed = 5               # a number
+name = &quot;Rivaan&quot;         # text, in quotes
+alive = true            # true or false
+spot = (0, 2, 5)        # a position (x, y, z)
+bag = [&quot;key&quot;, &quot;coin&quot;]   # a list
+global score = 0        # shared by every script, kept between scenes
+</code></pre>
+<ul>
+<li>A plain variable belongs to that one script on that one object.</li>
+<li><code>global</code> makes it shared by every script, and it carries on into the next scene.</li>
+<li>Put a variable in text with curly brackets: <code>&quot;Score: {score}&quot;</code>.</li>
+<li>Maths: <code>+ - * /</code>, and <code>score = score + 1</code> to count.</li>
+</ul>
+<h3>Checks</h3>
+<pre><code>if score &gt;= 10 and alive
+    win &quot;You did it!&quot;
+else
+    say &quot;Keep going&quot;
+end
+</code></pre>
+<ul>
+<li>Compare with <code>==</code> (same), <code>!=</code> (different), <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>. <code>is</code> works like <code>==</code>, and <code>is not</code> like <code>!=</code>.</li>
+<li>Combine with <code>and</code>, <code>or</code>, <code>not</code>.</li>
+<li><code>nothing</code> means &quot;no value&quot;.</li>
+</ul>
+<h3>Loops</h3>
+<pre><code>repeat 5 times
+    spawn &quot;Coin&quot;
+end
+
+repeat until lives == 0
+    wait 1
+end
+
+while health &gt; 0
+    wait 1
+end
+
+for each coin in findAll(&quot;Coin&quot;)
+    coin.hide
+end
+
+for i from 1 to 10
+    print i
+end
+
+forever
+    turn 90
+    wait 1
+end
+</code></pre>
+<ul>
+<li><code>break</code> jumps out of a loop early.</li>
+<li>Use <code>wait</code> inside loops that run for a long time, or the game freezes.</li>
+</ul>
+<h3>Your own commands</h3>
+<pre><code>function celebrate(times)
+    repeat times times
+        burst &quot;confetti&quot;
+        wait 0.3
+    end
+end
+
+when start
+    celebrate(3)
+end
+</code></pre>
+<ul>
+<li><code>return</code> gives back an answer: <code>function double(n)</code> … <code>return n * 2</code>.</li>
+<li>Another object's script can call it: <code>Boss.celebrate(3)</code>.</li>
+</ul>
+<h3>Events: when things happen</h3>
+<p>Events are the lines that start a block. The full list is at the top of Section 7. The most used:</p>
+<ul>
+<li><code>when start</code> runs once, when the scene starts.</li>
+<li><code>when update</code> runs every frame (about 60 times a second); use <code>delta</code> for smooth speeds.</li>
+<li><code>when touch &quot;Player&quot;</code> / <code>when leave &quot;Player&quot;</code> run when something with that name or tag touches or stops touching.</li>
+<li><code>when key pressed &quot;space&quot;</code>, <code>when clicked</code>, <code>when interact</code> (Press E on an Interactable).</li>
+<li><code>when message &quot;door open&quot;</code> runs when anything sends that message.</li>
+<li><code>every 2 seconds</code> repeats on a timer.</li>
+</ul>
+<h3>Talking to other objects</h3>
+<ul>
+<li><strong>By name:</strong> write the object's name, then a dot: <code>Lamp.hide</code>, <code>Hush.aiState &quot;Chase&quot;</code>, <code>Score.text = &quot;Hi&quot;</code>. Names with spaces can't be used like this, so name scripted objects without spaces.</li>
+<li><strong>No name = me:</strong> <code>hide</code> hides the object the script is on; <code>Monster.hide</code> hides Monster.</li>
+<li><strong>Some commands take the object after them:</strong> <code>open Door</code>, <code>lock Door</code>.</li>
+<li><strong>Special names:</strong> <code>me</code> (this object), <code>other</code> (the thing that touched me in <code>when touch</code>), <code>player</code>, <code>camera</code>.</li>
+<li><strong>Messages:</strong> <code>broadcast &quot;name&quot;</code> sends a message to every script. The object that knows something happened broadcasts; the object that cares listens with <code>when message</code>.</li>
+<li><strong>Find things:</strong> <code>find(&quot;Name&quot;)</code> gets one object, <code>findAll(&quot;Coin&quot;)</code> gets a list.</li>
+</ul>
+<h3>Automatic messages (no code needed to send them)</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Sent when</th>
+<th>Message</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>You pick up an Item</td>
+<td><code>picked up &lt;item name&gt;</code></td>
+</tr>
+<tr>
+<td>You put down an Inspectable</td>
+<td><code>inspected &lt;object name&gt;</code></td>
+</tr>
+<tr>
+<td>An Interactable is used</td>
+<td>whatever its Message setting says</td>
+</tr>
+<tr>
+<td>A cutscene starts / ends</td>
+<td><code>&lt;cutscene&gt; started</code> / <code>&lt;cutscene&gt; finished</code></td>
+</tr>
+<tr>
+<td>A keypad, lock or dialogue succeeds</td>
+<td>the message in its settings</td>
+</tr>
+<tr>
+<td>A jumpscare plays</td>
+<td><code>jumpscare</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2>7. Command reference</h2>
+<p>Every event and command in Fizz, by category, taken from Fizz's own reference. Inside the editor, <strong>Help › Fizz cheat sheet</strong> shows the same list with full examples, and <strong>Ctrl+Space</strong> suggests commands as you type.</p>
+<p>How to read it: <code>thing.</code> means put an object's name first (<code>Key.show</code>, <code>player.walkSpeed</code>). Words in brackets <code>()</code> give back an answer you can store: <code>n = random(1, 6)</code>.</p>
+<h3>Events (the <code>when</code> lines)</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Event</th>
+<th>When it runs</th>
+<th>Example line inside</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>when start</code></td>
+<td>Runs once, when the game starts (or when this object is spawned).</td>
+<td><code>say &quot;Hello!&quot;</code></td>
+</tr>
+<tr>
+<td><code>when update</code></td>
+<td>Runs every frame, about 60 times a second. Use <code>delta</code> to make speeds per second.</td>
+<td><code>if holding(&quot;e&quot;)</code></td>
+</tr>
+<tr>
+<td><code>when clicked</code></td>
+<td>Runs when the player clicks this object (or this button, for UI buttons).</td>
+<td><code>setColor &quot;red&quot;</code></td>
+</tr>
+<tr>
+<td><code>when touch &quot;Name&quot;</code></td>
+<td>Runs when this object starts touching something with that name or tag (or anything, if left out). <code>other</code> is the thing touched.</td>
+<td><code>playSound &quot;coin&quot;</code></td>
+</tr>
+<tr>
+<td><code>when leave &quot;Name&quot;</code></td>
+<td>Runs when this object stops touching something.</td>
+<td><code>say &quot;Bye!&quot;</code></td>
+</tr>
+<tr>
+<td><code>when key pressed &quot;space&quot;</code></td>
+<td>Runs when a key goes down. Also <code>when key released &quot;e&quot;</code>.</td>
+<td><code>say &quot;You pressed E&quot;</code></td>
+</tr>
+<tr>
+<td><code>when mouse pressed</code></td>
+<td>Runs when the mouse button is pressed anywhere in the game. Also <code>when mouse released</code>.</td>
+<td><code>playSound &quot;laser&quot;</code></td>
+</tr>
+<tr>
+<td><code>when message &quot;door open&quot;</code></td>
+<td>Runs when any object uses <code>broadcast</code> with the same message.</td>
+<td><code>glideTo position + (0, 4, 0), 1</code></td>
+</tr>
+<tr>
+<td><code>when interact</code></td>
+<td>Runs when the player walks up to this object and presses E.</td>
+<td><code>say &quot;You found a secret!&quot;</code></td>
+</tr>
+<tr>
+<td><code>every 2 seconds</code></td>
+<td>Runs again and again, waiting that many seconds in between.</td>
+<td><code>spawn &quot;Coin&quot;, (random(-10, 10), 1, random(-10, 10))</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Movement</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>move x, y, z</code></td>
+<td>Moves by that much, right now (world directions).</td>
+<td><code>move 0, 1, 0</code></td>
+</tr>
+<tr>
+<td><code>moveForward distance</code></td>
+<td>Moves the way this object faces. Minus goes backwards.</td>
+<td><code>moveForward 2</code></td>
+</tr>
+<tr>
+<td><code>moveBack distance</code></td>
+<td>Moves backwards.</td>
+<td><code>moveBack 1</code></td>
+</tr>
+<tr>
+<td><code>moveRight distance</code></td>
+<td>Moves to its own right. Minus goes left.</td>
+<td><code>moveRight 1</code></td>
+</tr>
+<tr>
+<td><code>moveLeft distance</code></td>
+<td>Moves to its own left.</td>
+<td><code>moveLeft 1</code></td>
+</tr>
+<tr>
+<td><code>moveUp distance</code></td>
+<td>Moves straight up.</td>
+<td><code>moveUp 3</code></td>
+</tr>
+<tr>
+<td><code>moveDown distance</code></td>
+<td>Moves straight down.</td>
+<td><code>moveDown 1</code></td>
+</tr>
+<tr>
+<td><code>turn degrees</code></td>
+<td>Turns right. Minus turns left.</td>
+<td><code>turn 90</code></td>
+</tr>
+<tr>
+<td><code>face target</code></td>
+<td>Turns to face an object or position, staying upright.</td>
+<td><code>face Player</code></td>
+</tr>
+<tr>
+<td><code>lookAt target</code></td>
+<td>Points straight at something, tilting if needed.</td>
+<td><code>lookAt (0, 10, 0)</code></td>
+</tr>
+<tr>
+<td><code>goTo x, y, z</code></td>
+<td>Jumps to a position or object. Also <code>teleport</code>.</td>
+<td><code>goTo Checkpoint</code></td>
+</tr>
+<tr>
+<td><code>glideTo target, seconds</code></td>
+<td>Slides smoothly there; the script waits.</td>
+<td><code>glideTo (0, 5, 0), 2</code></td>
+</tr>
+<tr>
+<td><code>glideBy (x, y, z), seconds</code></td>
+<td>Slides smoothly by that much from where it is.</td>
+<td><code>glideBy (0, 14, 0), 2.5</code></td>
+</tr>
+<tr>
+<td><code>chase target, speed</code></td>
+<td>Keeps walking toward something until <code>stopChasing</code>.</td>
+<td><code>chase Player, 3</code></td>
+</tr>
+<tr>
+<td><code>stopChasing</code></td>
+<td>Stops chasing.</td>
+<td><code>stopChasing</code></td>
+</tr>
+<tr>
+<td><code>wander speed</code></td>
+<td>Walks around randomly.</td>
+<td><code>wander 2</code></td>
+</tr>
+<tr>
+<td><code>spin speed</code></td>
+<td>Keeps spinning (degrees per second). <code>spin 0</code> stops.</td>
+<td><code>spin 90</code></td>
+</tr>
+<tr>
+<td><code>float height</code></td>
+<td>Keeps bobbing up and down.</td>
+<td><code>float 0.3</code></td>
+</tr>
+<tr>
+<td><code>stopMoving</code></td>
+<td>Stops chasing, wandering, spinning, floating and physics speed.</td>
+<td><code>stopMoving</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Physics</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>push x, y, z</code></td>
+<td>Adds speed in each direction. Needs a Rigidbody or Player Controller.</td>
+<td><code>push 0, 8, 0</code></td>
+</tr>
+<tr>
+<td><code>pushForward strength</code></td>
+<td>Shoves it the way it faces.</td>
+<td><code>pushForward 10</code></td>
+</tr>
+<tr>
+<td><code>jump height</code></td>
+<td>Jumps if standing on something.</td>
+<td><code>Player.jump 6</code></td>
+</tr>
+<tr>
+<td><code>setGravity amount</code></td>
+<td>Changes gravity. Normal is -18; -4 feels like the moon.</td>
+<td><code>setGravity -4</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Looks</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>setColor color</code></td>
+<td>Changes colour: a name or a code like &quot;#ff8800&quot;.</td>
+<td><code>setColor &quot;gold&quot;</code></td>
+</tr>
+<tr>
+<td><code>show</code></td>
+<td>Makes it visible and solid again.</td>
+<td><code>Key.show</code></td>
+</tr>
+<tr>
+<td><code>hide</code></td>
+<td>Makes it invisible; hidden things can't be touched.</td>
+<td><code>hide</code></td>
+</tr>
+<tr>
+<td><code>say text, seconds</code></td>
+<td>A speech bubble above it.</td>
+<td><code>say &quot;Hi there!&quot;</code></td>
+</tr>
+<tr>
+<td><code>growTo size, seconds</code></td>
+<td>Smoothly changes size.</td>
+<td><code>growTo 2, 0.5</code></td>
+</tr>
+<tr>
+<td><code>fadeTo amount, seconds</code></td>
+<td>Smoothly changes see-through-ness (0 invisible, 1 solid).</td>
+<td><code>fadeTo 0, 1</code></td>
+</tr>
+<tr>
+<td><code>burst effect</code></td>
+<td>A burst of particles: confetti, sparkle, smoke, boom, hearts, plus the 15 presets in Section 8.</td>
+<td><code>burst &quot;confetti&quot;</code></td>
+</tr>
+<tr>
+<td><code>playAnimation name</code></td>
+<td>Plays an animation from an imported 3D model.</td>
+<td><code>playAnimation &quot;Run&quot;</code></td>
+</tr>
+<tr>
+<td><code>setSky style</code></td>
+<td>&quot;day&quot;, &quot;sunset&quot;, &quot;night&quot;, &quot;space&quot;, or a colour.</td>
+<td><code>setSky &quot;night&quot;</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Objects</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spawn name, position</code></td>
+<td>Makes a copy of an object or prefab. Keep it: <code>ball = spawn(&quot;Ball&quot;, position)</code>.</td>
+<td><code>spawn &quot;Coin&quot;, (0, 1, 5)</code></td>
+</tr>
+<tr>
+<td><code>destroy thing</code></td>
+<td>Removes something. Leave the thing out to remove this object.</td>
+<td><code>destroy other</code></td>
+</tr>
+<tr>
+<td><code>find(&quot;name&quot;)</code></td>
+<td>The object with that name or tag.</td>
+<td><code>door = find(&quot;Door&quot;)</code></td>
+</tr>
+<tr>
+<td><code>findAll(&quot;name&quot;)</code></td>
+<td>Every object with that name or tag.</td>
+<td><code>for each c in findAll(&quot;Coin&quot;)</code></td>
+</tr>
+<tr>
+<td><code>closest(&quot;name&quot;)</code></td>
+<td>The nearest one.</td>
+<td><code>target = closest(&quot;Enemy&quot;)</code></td>
+</tr>
+<tr>
+<td><code>count(&quot;name&quot;)</code></td>
+<td>How many there are.</td>
+<td><code>if count(&quot;Coin&quot;) == 0</code></td>
+</tr>
+<tr>
+<td><code>exists(thing)</code></td>
+<td>True if it's still in the game.</td>
+<td><code>if exists(target)</code></td>
+</tr>
+<tr>
+<td><code>distanceTo(target)</code></td>
+<td>How far this object is from something.</td>
+<td><code>if distanceTo(Player) &lt; 3</code></td>
+</tr>
+<tr>
+<td><code>distance(a, b)</code></td>
+<td>How far apart two things are.</td>
+<td><code>d = distance(Player, Goal)</code></td>
+</tr>
+<tr>
+<td><code>touching(&quot;name&quot;)</code></td>
+<td>True while touching something with that name or tag.</td>
+<td><code>if touching(&quot;Water&quot;)</code></td>
+</tr>
+<tr>
+<td><code>lookingAt()</code></td>
+<td>The object in the middle of the screen, if within 6 units.</td>
+<td><code>thing = lookingAt()</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Sound</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>playSound name, volume</code></td>
+<td>Plays a sound once (volume 0 to 1). All 40 built-in sounds are in Section 8, or use an imported sound.</td>
+<td><code>playSound &quot;coin&quot;</code></td>
+</tr>
+<tr>
+<td><code>playMusic name, volume</code></td>
+<td>Plays music on repeat. All 11 built-in songs are in Section 8.</td>
+<td><code>playMusic &quot;happy&quot;, 0.4</code></td>
+</tr>
+<tr>
+<td><code>stopMusic</code></td>
+<td>Stops the music.</td>
+<td><code>stopMusic</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Game</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>wait seconds</code></td>
+<td>Pauses this script; the rest of the game keeps going.</td>
+<td><code>wait 2</code></td>
+</tr>
+<tr>
+<td><code>broadcast message</code></td>
+<td>Sends a message to every object.</td>
+<td><code>broadcast &quot;door open&quot;</code></td>
+</tr>
+<tr>
+<td><code>showMessage text, seconds</code></td>
+<td>Big text in the middle of the screen.</td>
+<td><code>showMessage &quot;Level 2!&quot;, 3</code></td>
+</tr>
+<tr>
+<td><code>win text</code></td>
+<td>Ends the game with a win screen.</td>
+<td><code>win &quot;You escaped!&quot;</code></td>
+</tr>
+<tr>
+<td><code>lose text</code></td>
+<td>Ends the game with a game over screen.</td>
+<td><code>lose &quot;The janitor caught you!&quot;</code></td>
+</tr>
+<tr>
+<td><code>restart</code></td>
+<td>Starts this scene again.</td>
+<td><code>restart</code></td>
+</tr>
+<tr>
+<td><code>loadScene name</code></td>
+<td>Goes to another scene; globals keep their values.</td>
+<td><code>loadScene &quot;Level 2&quot;</code></td>
+</tr>
+<tr>
+<td><code>shake strength, seconds</code></td>
+<td>Shakes the camera.</td>
+<td><code>shake 0.5</code></td>
+</tr>
+<tr>
+<td><code>print value</code></td>
+<td>Writes in the Console, for checking values.</td>
+<td><code>print &quot;score is {score}&quot;</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Keys &amp; mouse</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>holding(&quot;key&quot;)</code></td>
+<td>True while the key is held. &quot;mouse&quot; for the mouse button.</td>
+<td><code>if holding(&quot;shift&quot;)</code></td>
+</tr>
+<tr>
+<td><code>pressed(&quot;key&quot;)</code></td>
+<td>True only in the moment the key goes down.</td>
+<td><code>if pressed(&quot;space&quot;)</code></td>
+</tr>
+<tr>
+<td><code>released(&quot;key&quot;)</code></td>
+<td>True only in the moment it comes up.</td>
+<td><code>if released(&quot;e&quot;)</code></td>
+</tr>
+<tr>
+<td><code>mouseX</code></td>
+<td>Mouse across the game view, 0 (left) to 1 (right).</td>
+<td><code>print mouseX</code></td>
+</tr>
+<tr>
+<td><code>mouseY</code></td>
+<td>Mouse down the game view, 0 (top) to 1 (bottom).</td>
+<td><code>print mouseY</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Numbers &amp; maths</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>random(low, high)</code></td>
+<td>A random number between them.</td>
+<td><code>dice = random(1, 6)</code></td>
+</tr>
+<tr>
+<td><code>pick(list)</code></td>
+<td>A random item from a list.</td>
+<td><code>say pick([&quot;Hi!&quot;, &quot;Yo!&quot;])</code></td>
+</tr>
+<tr>
+<td><code>chance(percent)</code></td>
+<td>True some percent of the time.</td>
+<td><code>if chance(25)</code></td>
+</tr>
+<tr>
+<td><code>round(n)</code>, <code>floor(n)</code>, <code>ceil(n)</code></td>
+<td>Round to nearest, down, up. <code>round(x, 2)</code> keeps 2 decimals.</td>
+<td><code>round(3.7)</code></td>
+</tr>
+<tr>
+<td><code>abs(n)</code></td>
+<td>Removes the minus sign.</td>
+<td><code>abs(-5)</code></td>
+</tr>
+<tr>
+<td><code>min(a, b)</code>, <code>max(a, b)</code></td>
+<td>Smallest / biggest.</td>
+<td><code>max(3, 8)</code></td>
+</tr>
+<tr>
+<td><code>clamp(n, low, high)</code></td>
+<td>Keeps a number between two limits.</td>
+<td><code>health = clamp(health, 0, 100)</code></td>
+</tr>
+<tr>
+<td><code>lerp(a, b, amount)</code></td>
+<td>Part of the way from a to b (0.5 is halfway).</td>
+<td><code>lerp(0, 10, 0.5)</code></td>
+</tr>
+<tr>
+<td><code>sqrt(n)</code></td>
+<td>Square root.</td>
+<td><code>sqrt(16)</code></td>
+</tr>
+<tr>
+<td><code>sin(deg)</code>, <code>cos(deg)</code></td>
+<td>Sine / cosine in degrees, for waves and circles.</td>
+<td><code>y = sin(time * 90)</code></td>
+</tr>
+<tr>
+<td><code>vec(x, y, z)</code></td>
+<td>Makes a position, same as (x, y, z).</td>
+<td><code>spot = vec(0, 2, 0)</code></td>
+</tr>
+<tr>
+<td><code>length(thing)</code></td>
+<td>Items in a list, letters in text, or an arrow's length.</td>
+<td><code>length(items)</code></td>
+</tr>
+<tr>
+<td><code>text(value)</code>, <code>number(text)</code></td>
+<td>Convert to text / to a number.</td>
+<td><code>n = number(&quot;12&quot;)</code></td>
+</tr>
+<tr>
+<td><code>join(list, between)</code></td>
+<td>Joins a list into text.</td>
+<td><code>join(names, &quot; and &quot;)</code></td>
+</tr>
+<tr>
+<td><code>upper(text)</code>, <code>lower(text)</code></td>
+<td>CAPITALS / small letters.</td>
+<td><code>upper(&quot;boo&quot;)</code></td>
+</tr>
+<tr>
+<td><code>range(from, to)</code></td>
+<td>A list of whole numbers.</td>
+<td><code>for each n in range(1, 5)</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Built-in values</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Value</th>
+<th>What it is</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>me</code></td>
+<td>The object this script is on.</td>
+<td><code>print me.name</code></td>
+</tr>
+<tr>
+<td><code>other</code></td>
+<td>In <code>when touch</code>, <code>when leave</code>, <code>when clicked</code>: the other object.</td>
+<td><code>print other.name</code></td>
+</tr>
+<tr>
+<td><code>delta</code></td>
+<td>Seconds since the last frame. Multiply speeds by it in <code>when update</code>.</td>
+<td><code>moveForward 5 * delta</code></td>
+</tr>
+<tr>
+<td><code>time</code></td>
+<td>Seconds since the game started.</td>
+<td><code>if time &gt; 60</code></td>
+</tr>
+<tr>
+<td><code>player</code></td>
+<td>The object with the Player Controller.</td>
+<td><code>chase player, 2</code></td>
+</tr>
+<tr>
+<td><code>camera</code></td>
+<td>The game camera.</td>
+<td><code>camera.position</code></td>
+</tr>
+<tr>
+<td><code>key</code></td>
+<td>In <code>when key pressed</code>: which key.</td>
+<td><code>print key</code></td>
+</tr>
+<tr>
+<td><code>pi</code></td>
+<td>3.14159…</td>
+<td><code>print pi</code></td>
+</tr>
+<tr>
+<td><code>nothing</code></td>
+<td>No value; <code>find</code> gives it back when nothing is found.</td>
+<td><code>if find(&quot;Boss&quot;) is nothing</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Object properties</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Property</th>
+<th>What it is</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>thing.name</code></td>
+<td>Its name in the Hierarchy.</td>
+<td><code>print other.name</code></td>
+</tr>
+<tr>
+<td><code>thing.tag</code></td>
+<td>Its group name, like &quot;Coin&quot; or &quot;Enemy&quot;.</td>
+<td><code>if other.tag is &quot;Enemy&quot;</code></td>
+</tr>
+<tr>
+<td><code>thing.position</code></td>
+<td>Where it is, (x, y, z).</td>
+<td><code>position = (0, 10, 0)</code></td>
+</tr>
+<tr>
+<td><code>thing.x</code></td>
+<td>Shortcut for position.x. Also <code>y</code> and <code>z</code>.</td>
+<td><code>if Player.y &lt; -10</code></td>
+</tr>
+<tr>
+<td><code>thing.rotation</code></td>
+<td>Which way it's turned, in degrees.</td>
+<td><code>rotation = (0, 180, 0)</code></td>
+</tr>
+<tr>
+<td><code>thing.scale</code></td>
+<td>Its size on each axis.</td>
+<td><code>scale = (2, 2, 2)</code></td>
+</tr>
+<tr>
+<td><code>thing.color</code></td>
+<td>Its colour.</td>
+<td><code>color = &quot;hotpink&quot;</code></td>
+</tr>
+<tr>
+<td><code>thing.opacity</code></td>
+<td>0 invisible to 1 solid.</td>
+<td><code>opacity = 0.5</code></td>
+</tr>
+<tr>
+<td><code>thing.visible</code></td>
+<td>Whether it can be seen and touched.</td>
+<td><code>visible = false</code></td>
+</tr>
+<tr>
+<td><code>thing.velocity</code></td>
+<td>Physics speed (x, y, z).</td>
+<td><code>velocity = (0, 10, 0)</code></td>
+</tr>
+<tr>
+<td><code>thing.forward</code></td>
+<td>The direction it faces. Also <code>right</code>.</td>
+<td><code>ball.velocity = camera.forward * 20</code></td>
+</tr>
+<tr>
+<td><code>thing.grounded</code></td>
+<td>True if standing on something.</td>
+<td><code>if grounded</code></td>
+</tr>
+<tr>
+<td><code>thing.text</code></td>
+<td>The words on a UI Text or UI Button.</td>
+<td><code>ScoreText.text = &quot;Score: {score}&quot;</code></td>
+</tr>
+<tr>
+<td><code>thing.walkSpeed</code></td>
+<td>Player walk speed. Also <code>runSpeed</code>, <code>jumpHeight</code>.</td>
+<td><code>player.walkSpeed = 8</code></td>
+</tr>
+<tr>
+<td><code>thing.canMove</code></td>
+<td>Set false to freeze the player's controls.</td>
+<td><code>player.canMove = false</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Lists &amp; text</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>list.add(item)</code></td>
+<td>Adds to the end.</td>
+<td><code>bag.add(&quot;coin&quot;)</code></td>
+</tr>
+<tr>
+<td><code>list.remove(item)</code></td>
+<td>Takes it out.</td>
+<td><code>bag.remove(&quot;key&quot;)</code></td>
+</tr>
+<tr>
+<td><code>list.has(item)</code></td>
+<td>True if it's in there (text too).</td>
+<td><code>if bag.has(&quot;key&quot;)</code></td>
+</tr>
+<tr>
+<td><code>thing.length</code></td>
+<td>How many items or letters.</td>
+<td><code>print bag.length</code></td>
+</tr>
+<tr>
+<td><code>thing.first</code></td>
+<td>The first item. Also <code>last</code>.</td>
+<td><code>print bag.first</code></td>
+</tr>
+<tr>
+<td><code>list.clear()</code></td>
+<td>Empties it.</td>
+<td><code>bag.clear()</code></td>
+</tr>
+<tr>
+<td><code>list.shuffle()</code></td>
+<td>Random order.</td>
+<td><code>cards.shuffle()</code></td>
+</tr>
+<tr>
+<td><code>text.split(&quot; &quot;)</code></td>
+<td>Cuts text into a list.</td>
+<td><code>words = &quot;a b c&quot;.split(&quot; &quot;)</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Animation &amp; characters</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>animate &quot;dance&quot;</code></td>
+<td>Plays a rig animation. Wave and attack play once; dance, sit, sleep keep going.</td>
+<td><code>animate &quot;dance&quot;</code></td>
+</tr>
+<tr>
+<td><code>stopAnimation</code></td>
+<td>Back to automatic walk/run/stand.</td>
+<td><code>stopAnimation</code></td>
+</tr>
+<tr>
+<td><code>rotateTo (0, 90, 0), seconds</code></td>
+<td>Turns smoothly to a rotation.</td>
+<td><code>rotateTo (0, 180, 0), 1</code></td>
+</tr>
+<tr>
+<td><code>faceSmooth target, seconds</code></td>
+<td>Turns smoothly to face something.</td>
+<td><code>faceSmooth Player, 0.5</code></td>
+</tr>
+<tr>
+<td><code>crawl</code></td>
+<td>The player crawls or stands (or press C).</td>
+<td><code>Player.crawl true</code></td>
+</tr>
+<tr>
+<td><code>aiState &quot;Chase&quot;</code></td>
+<td>Switches an AI Brain's state.</td>
+<td><code>Grinner.aiState &quot;Search&quot;</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Paths &amp; trajectories</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>followPath PathObject, speed, &quot;loop&quot;</code></td>
+<td>Moves along a Path: &quot;loop&quot;, &quot;pingpong&quot; or &quot;once&quot;.</td>
+<td><code>followPath Route, 3, &quot;loop&quot;</code></td>
+</tr>
+<tr>
+<td><code>stopPath</code></td>
+<td>Stops following.</td>
+<td><code>stopPath</code></td>
+</tr>
+<tr>
+<td><code>orbit target, radius, speed</code></td>
+<td>Circles around something.</td>
+<td><code>orbit Sun, 6, 2</code></td>
+</tr>
+<tr>
+<td><code>arcTo target, height, seconds</code></td>
+<td>Flies there in a curve.</td>
+<td><code>arcTo Basket, 3, 1</code></td>
+</tr>
+<tr>
+<td><code>launchAt target, height</code></td>
+<td>Throws a physics object so it lands on the target.</td>
+<td><code>Ball.launchAt Goal, 4</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Items, stats &amp; money</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>give &quot;Key&quot;, amount</code></td>
+<td>Puts items in the inventory.</td>
+<td><code>give &quot;Apple&quot;, 3</code></td>
+</tr>
+<tr>
+<td><code>take &quot;Key&quot;, amount</code></td>
+<td>Removes items; true if you had enough.</td>
+<td><code>if take(&quot;Coin&quot;, 5)</code></td>
+</tr>
+<tr>
+<td><code>has(&quot;Key&quot;, amount)</code></td>
+<td>True if the player has that many.</td>
+<td><code>if has(&quot;Key&quot;)</code></td>
+</tr>
+<tr>
+<td><code>itemCount(&quot;Wood&quot;)</code></td>
+<td>How many of an item.</td>
+<td><code>wood = itemCount(&quot;Wood&quot;)</code></td>
+</tr>
+<tr>
+<td><code>selectedItem()</code></td>
+<td>The item picked in the hotbar.</td>
+<td><code>print selectedItem()</code></td>
+</tr>
+<tr>
+<td><code>useItem &quot;Apple&quot;</code></td>
+<td>Uses an item.</td>
+<td><code>useItem &quot;Medkit&quot;</code></td>
+</tr>
+<tr>
+<td><code>addStat &quot;Hunger&quot;, amount</code></td>
+<td>Fills or drains a survival bar.</td>
+<td><code>addStat &quot;Water&quot;, 30</code></td>
+</tr>
+<tr>
+<td><code>setStat &quot;Energy&quot;, value</code></td>
+<td>Sets a survival bar.</td>
+<td><code>setStat &quot;Health&quot;, 100</code></td>
+</tr>
+<tr>
+<td><code>stat(&quot;Hunger&quot;)</code></td>
+<td>How full a bar is.</td>
+<td><code>if stat(&quot;Energy&quot;) &lt; 20</code></td>
+</tr>
+<tr>
+<td><code>addMoney amount</code></td>
+<td>Gives money.</td>
+<td><code>addMoney 10</code></td>
+</tr>
+<tr>
+<td><code>spend(amount)</code></td>
+<td>Pays if you can; true or false.</td>
+<td><code>if spend(5)</code></td>
+</tr>
+<tr>
+<td><code>money()</code></td>
+<td>How much you have.</td>
+<td><code>&quot;Cash: {money()}&quot;</code></td>
+</tr>
+<tr>
+<td><code>damage target, amount</code></td>
+<td>Hurts something with Health.</td>
+<td><code>damage Player, 10</code></td>
+</tr>
+<tr>
+<td><code>heal target, amount</code></td>
+<td>Heals.</td>
+<td><code>heal Player, 25</code></td>
+</tr>
+<tr>
+<td><code>health()</code></td>
+<td>How much health.</td>
+<td><code>if health() &lt; 30</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Doors, puzzles &amp; popups</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>open Door</code></td>
+<td>Unlocks and opens a door.</td>
+<td><code>open BigDoor</code></td>
+</tr>
+<tr>
+<td><code>close Door</code></td>
+<td>Closes it.</td>
+<td><code>close Door</code></td>
+</tr>
+<tr>
+<td><code>lock Door</code></td>
+<td>Closes and locks it.</td>
+<td><code>lock Door</code></td>
+</tr>
+<tr>
+<td><code>unlock Door</code></td>
+<td>Unlocks without opening.</td>
+<td><code>unlock Door</code></td>
+</tr>
+<tr>
+<td><code>popup &quot;text&quot;, &quot;title&quot;, &quot;paper&quot;</code></td>
+<td>A 2D popup (paper, sticky, letter, poster, dark). Waits until closed.</td>
+<td><code>popup &quot;Meet me at midnight&quot;, &quot;A note&quot;</code></td>
+</tr>
+<tr>
+<td><code>showPicture &quot;name&quot;, seconds</code></td>
+<td>A picture big on screen.</td>
+<td><code>showPicture &quot;map&quot;</code></td>
+</tr>
+<tr>
+<td><code>closePopup</code></td>
+<td>Closes popups, shops and menus.</td>
+<td><code>closePopup</code></td>
+</tr>
+<tr>
+<td><code>inspect thing, &quot;title&quot;, &quot;text&quot;</code></td>
+<td>Picks something up to look at closely.</td>
+<td><code>inspect me, &quot;Old key&quot;, &quot;It has a 7 on it&quot;</code></td>
+</tr>
+<tr>
+<td><code>writeOnBoard Board, &quot;text&quot;</code></td>
+<td>Writes on a Whiteboard.</td>
+<td><code>writeOnBoard Whiteboard, &quot;Test on Friday&quot;</code></td>
+</tr>
+<tr>
+<td><code>clearBoard Board</code></td>
+<td>Wipes it.</td>
+<td><code>clearBoard Whiteboard</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Cutscenes, dialogue &amp; screens</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>playCutscene &quot;Intro&quot;</code></td>
+<td>Plays a cutscene; waits until it ends.</td>
+<td><code>playCutscene &quot;Intro&quot;</code></td>
+</tr>
+<tr>
+<td><code>stopCutscene</code></td>
+<td>Skips it.</td>
+<td><code>stopCutscene</code></td>
+</tr>
+<tr>
+<td><code>startDialogue &quot;Name&quot;</code></td>
+<td>Starts a dialogue; add a node id to start elsewhere.</td>
+<td><code>startDialogue &quot;Elder&quot;, &quot;reward&quot;</code></td>
+</tr>
+<tr>
+<td><code>endDialogue</code></td>
+<td>Closes the dialogue box.</td>
+<td><code>endDialogue</code></td>
+</tr>
+<tr>
+<td><code>title &quot;Chapter 1&quot;, seconds, &quot;small text&quot;</code></td>
+<td>A big title card.</td>
+<td><code>title &quot;THE END&quot;, 3</code></td>
+</tr>
+<tr>
+<td><code>subtitle &quot;text&quot;, seconds</code></td>
+<td>A subtitle at the bottom.</td>
+<td><code>subtitle &quot;Teacher: Sit down!&quot;, 2</code></td>
+</tr>
+<tr>
+<td><code>letterbox true</code></td>
+<td>Black movie bars on or off.</td>
+<td><code>letterbox true</code></td>
+</tr>
+<tr>
+<td><code>fadeOut seconds, color</code></td>
+<td>Fades the screen out.</td>
+<td><code>fadeOut 1</code></td>
+</tr>
+<tr>
+<td><code>fadeIn seconds</code></td>
+<td>Fades back in.</td>
+<td><code>fadeIn 1</code></td>
+</tr>
+<tr>
+<td><code>tvShow TV, &quot;text&quot;, &quot;HELLO&quot;</code></td>
+<td>Shows text, picture, video, static, colorbars or face on a TV.</td>
+<td><code>tvShow OldTV, &quot;text&quot;, &quot;I SEE YOU&quot;</code></td>
+</tr>
+<tr>
+<td><code>tvPlay TV, &quot;Show name&quot;</code></td>
+<td>Plays one of a TV's shows.</td>
+<td><code>tvPlay TV, &quot;News&quot;</code></td>
+</tr>
+<tr>
+<td><code>tvOn TV</code> / <code>tvOff TV</code></td>
+<td>Switches a TV on or off.</td>
+<td><code>tvOff TV</code></td>
+</tr>
+<tr>
+<td><code>ask(&quot;question&quot;)</code></td>
+<td>The player types an answer.</td>
+<td><code>name = ask(&quot;What is your name?&quot;)</code></td>
+</tr>
+<tr>
+<td><code>choose(&quot;question&quot;, [&quot;A&quot;, &quot;B&quot;])</code></td>
+<td>The player picks an option.</td>
+<td><code>door = choose(&quot;Which door?&quot;, [&quot;Red&quot;, &quot;Blue&quot;])</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Camera, lights &amp; effects</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>useCamera CameraObject, blend</code></td>
+<td>Looks through another camera (0 cuts, more glides).</td>
+<td><code>useCamera SecurityCam, 1</code></td>
+</tr>
+<tr>
+<td><code>playerCamera seconds</code></td>
+<td>Back to the normal camera.</td>
+<td><code>playerCamera 0.5</code></td>
+</tr>
+<tr>
+<td><code>setView &quot;topdown&quot;</code></td>
+<td>first, third, topdown, side or fixedcam.</td>
+<td><code>setView &quot;third&quot;</code></td>
+</tr>
+<tr>
+<td><code>flicker seconds, &quot;scary&quot;</code></td>
+<td>Flickers this light.</td>
+<td><code>Lamp.flicker 2</code></td>
+</tr>
+<tr>
+<td><code>flickerLights seconds</code></td>
+<td>Flickers every light.</td>
+<td><code>flickerLights 3</code></td>
+</tr>
+<tr>
+<td><code>lightOn</code> / <code>lightOff</code></td>
+<td>A light on or off.</td>
+<td><code>HallLight.lightOff</code></td>
+</tr>
+<tr>
+<td><code>setBrightness amount</code></td>
+<td>Light brightness (1 is normal).</td>
+<td><code>Lamp.setBrightness 0.3</code></td>
+</tr>
+<tr>
+<td><code>flashlight true</code></td>
+<td>The player's flashlight on or off.</td>
+<td><code>flashlight false</code></td>
+</tr>
+<tr>
+<td><code>jumpscare &quot;picture&quot;, &quot;scream&quot;, &quot;lose&quot;</code></td>
+<td>Full-screen scare; the last part can be &quot;nothing&quot;, &quot;lose&quot; or &quot;restart&quot;. <code>Monster.jumpscare</code> zooms into that monster's face.</td>
+<td><code>Hush.jumpscare</code></td>
+</tr>
+<tr>
+<td><code>fullscreen</code></td>
+<td>Full screen on or off.</td>
+<td><code>fullscreen</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Vehicles &amp; seats</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>drive Car</code></td>
+<td>Puts the player in a car.</td>
+<td><code>drive Kart</code></td>
+</tr>
+<tr>
+<td><code>getOut</code></td>
+<td>Gets out.</td>
+<td><code>getOut</code></td>
+</tr>
+<tr>
+<td><code>standUp</code></td>
+<td>Stands up from a Seat.</td>
+<td><code>standUp</code></td>
+</tr>
+<tr>
+<td><code>newChessGame Board</code></td>
+<td>A fresh chess game.</td>
+<td><code>newChessGame Board</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Saving, pause, UI and mobile</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>save 1</code></td>
+<td>Saves globals, inventory, scene and player spot to slot 1 (no number = the &quot;auto&quot; slot).</td>
+<td><code>save 1</code></td>
+</tr>
+<tr>
+<td><code>load 1</code></td>
+<td>Loads a slot.</td>
+<td><code>load 1</code></td>
+</tr>
+<tr>
+<td><code>hasSave(1)</code></td>
+<td>True if the slot has a save.</td>
+<td><code>if hasSave(1)</code></td>
+</tr>
+<tr>
+<td><code>deleteSave 1</code></td>
+<td>Wipes a slot.</td>
+<td><code>deleteSave 1</code></td>
+</tr>
+<tr>
+<td><code>saveValue &quot;best&quot;, score</code></td>
+<td>Remembers one value on this computer forever. Also <code>remember</code>.</td>
+<td><code>saveValue &quot;best&quot;, score</code></td>
+</tr>
+<tr>
+<td><code>loadValue(&quot;best&quot;)</code></td>
+<td>Gets it back. Also <code>recall</code>.</td>
+<td><code>best = loadValue(&quot;best&quot;)</code></td>
+</tr>
+<tr>
+<td><code>pause</code> / <code>resume</code></td>
+<td>Opens or closes the pause menu.</td>
+<td><code>pause</code></td>
+</tr>
+<tr>
+<td><code>emit &quot;Smoke&quot;, 30</code></td>
+<td>A Particle System object puffs out 30 particles at once.</td>
+<td><code>emit &quot;Sparks&quot;, 50</code></td>
+</tr>
+<tr>
+<td><code>startParticles</code> / <code>stopParticles</code></td>
+<td>Turns a Particle System on or off.</td>
+<td><code>Smoke.stopParticles</code></td>
+</tr>
+<tr>
+<td><code>ragdoll</code></td>
+<td>Makes a character go floppy with physics.</td>
+<td><code>Zombie.ragdoll</code></td>
+</tr>
+<tr>
+<td><code>showUI &quot;Name&quot;</code> / <code>hideUI &quot;Name&quot;</code></td>
+<td>Shows or hides a UI editor layout.</td>
+<td><code>showUI &quot;Game over&quot;</code></td>
+</tr>
+<tr>
+<td><code>setUIText &quot;Label&quot;, &quot;text&quot;</code></td>
+<td>Changes a text in a UI layout.</td>
+<td><code>setUIText &quot;Score&quot;, &quot;10&quot;</code></td>
+</tr>
+<tr>
+<td><code>setFont &quot;Creepster&quot;</code></td>
+<td>Changes the game font.</td>
+<td><code>setFont &quot;Bangers&quot;</code></td>
+</tr>
+<tr>
+<td><code>setAccent &quot;#ff4f7a&quot;</code></td>
+<td>Changes the game's main colour.</td>
+<td><code>setAccent &quot;red&quot;</code></td>
+</tr>
+<tr>
+<td><code>vibrate 200</code></td>
+<td>Buzzes a phone for 200 ms.</td>
+<td><code>vibrate 200</code></td>
+</tr>
+<tr>
+<td><code>isMobile()</code></td>
+<td>True on phones and tablets.</td>
+<td><code>if isMobile()</code></td>
+</tr>
+<tr>
+<td><code>groundHeight(x, z)</code></td>
+<td>Endless World ground height at a spot.</td>
+<td><code>y = groundHeight(10, 5)</code></td>
+</tr>
+<tr>
+<td><code>chaosMonkeys 20</code></td>
+<td>Spawns test bots.</td>
+<td><code>chaosMonkeys 20</code></td>
+</tr>
+<tr>
+<td><code>randomCharacter</code></td>
+<td>Spawns a random Character Maker person.</td>
+<td><code>randomCharacter</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Multiplayer &amp; the web</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>netSend &quot;message&quot;, data</code></td>
+<td>Sends a message to every player in the room.</td>
+<td><code>netSend &quot;door opened&quot;</code></td>
+</tr>
+<tr>
+<td><code>netSet &quot;name&quot;, value</code></td>
+<td>A value everyone shares.</td>
+<td><code>netSet &quot;highscore&quot;, score</code></td>
+</tr>
+<tr>
+<td><code>netGet(&quot;name&quot;)</code></td>
+<td>Reads a shared value.</td>
+<td><code>best = netGet(&quot;highscore&quot;)</code></td>
+</tr>
+<tr>
+<td><code>playersOnline()</code></td>
+<td>Players in the room, including you.</td>
+<td><code>print playersOnline()</code></td>
+</tr>
+<tr>
+<td><code>myName()</code> / <code>setMyName &quot;Sam&quot;</code></td>
+<td>Your online name.</td>
+<td><code>say myName()</code></td>
+</tr>
+<tr>
+<td><code>isOnline()</code></td>
+<td>True when connected.</td>
+<td><code>if isOnline()</code></td>
+</tr>
+<tr>
+<td><code>chat &quot;Hello!&quot;</code></td>
+<td>Sends a chat message.</td>
+<td><code>chat &quot;GG!&quot;</code></td>
+</tr>
+<tr>
+<td><code>getJSON(&quot;https://...&quot;)</code></td>
+<td>Downloads data from a web API.</td>
+<td><code>w = getJSON(&quot;https://api.example.com/x&quot;)</code></td>
+</tr>
+<tr>
+<td><code>postJSON(&quot;https://...&quot;, data)</code></td>
+<td>Sends data to a web API.</td>
+<td><code>r = postJSON(&quot;https://example.com/score&quot;, score)</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The Web &amp; AI card also has <code>askAI</code> and <code>apiKey</code>, but those need an API key, which you chose not to use on your site.</p>
+<h2>8. Built-in sounds, music, effects and skies</h2>
+<p>Everything here works with no imported files. Write the name in quotes.</p>
+<h3>Sounds (<code>playSound &quot;name&quot;</code>)</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Names</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Game</td>
+<td>coin, jump, hit, hurt, win, lose, click, powerup, pop, step, bell, ding, blip, beep, buzz, switch, cash, magic</td>
+</tr>
+<tr>
+<td>Action</td>
+<td>boom, laser, pew, reload, punch, thud, slam, splash, sparks, crackle</td>
+</tr>
+<tr>
+<td>Horror</td>
+<td>scream, creak, heartbeat, growl, ghost, static, glitch, alarm, whoosh</td>
+</tr>
+<tr>
+<td>Doors</td>
+<td>unlock, locked</td>
+</tr>
+<tr>
+<td>Survival</td>
+<td>eat, drink</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Music (<code>playMusic &quot;name&quot;, volume</code>)</h3>
+<p>happy, menu, office, rpg, mystery, spooky, horror, chase, battle, elevator, lullaby.</p>
+<p>Imported sounds work too: <code>playMusic &quot;My Song&quot;</code> uses the sound with that name from the Sounds tab. <code>stopMusic</code> stops it.</p>
+<h3>Burst effects (<code>burst &quot;name&quot;</code>)</h3>
+<p>confetti, sparkle, smoke, boom, hearts.</p>
+<h3>Particle presets (Particle System component, <code>burst</code>, <code>emit</code>)</h3>
+<p>fire, smoke, sparks, magic, rain, snow, confetti, bubbles, dust, explosion, hearts, blood, leaves, portal, stars.</p>
+<p>For a lasting effect: add a <strong>Particle System</strong> component, pick the preset, tick Play on start. For a one-off: <code>burst &quot;explosion&quot;</code>.</p>
+<h3>Skies (scene settings, or <code>setSky &quot;name&quot;</code>)</h3>
+<p>day, sunset, night, space, or any colour like <code>setSky &quot;#ff8800&quot;</code>.</p>
+<h3>Material styles and patterns (Shape component)</h3>
+<ul>
+<li><strong>Styles:</strong> standard, toon, shiny, metal, glow, glass, unlit.</li>
+<li><strong>Patterns:</strong> none, checker, grid, bricks, planks, tiles, grass, stone, dots, stripes, wood, metal, rust, concrete, carpet, sand, water, marble, plaid, hex, and more in the dropdown.</li>
+</ul>
+<h2>9. Story tools</h2>
+<p>Cutscenes, dialogues, TVs, talkers and popups tell the story, mostly with no code.</p>
+<h3>Cutscene editor</h3>
+<p><strong>Open:</strong> Tools › Cutscene editor, or double-click a cutscene in the Cutscenes tab. <strong>New:</strong> the + in the Cutscenes tab.</p>
+<p>A cutscene is a list of steps that run top to bottom. Add a step, fill in its settings, drag steps to reorder. Tick <strong>together</strong> on a step to run it at the same time as the next one (for example a car moving while the camera follows it).</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Camera</td>
+<td>Cut (jump) or glide to a shot, circle around a target, follow a target, turn to look at a target, or go back to the game camera.</td>
+</tr>
+<tr>
+<td>Say</td>
+<td>A subtitle line. &quot;Who&quot; picks the speaker; their mouth moves if they have a rig.</td>
+</tr>
+<tr>
+<td>Dialogue</td>
+<td>Runs a dialogue with choices, and waits for it.</td>
+</tr>
+<tr>
+<td>Move</td>
+<td>Moves an object to another object or position: straight, in an arc, or teleport.</td>
+</tr>
+<tr>
+<td>Turn</td>
+<td>Turns an object to a rotation, or to face something.</td>
+</tr>
+<tr>
+<td>Animation</td>
+<td>Plays an animation (wave, dance, sit...).</td>
+</tr>
+<tr>
+<td>Show / Hide</td>
+<td>Makes an object appear or disappear.</td>
+</tr>
+<tr>
+<td>Sound / Music</td>
+<td>Plays a sound, starts or stops music.</td>
+</tr>
+<tr>
+<td>Wait</td>
+<td>Pauses for some seconds.</td>
+</tr>
+<tr>
+<td>Fade</td>
+<td>Fades to black, white, or back to clear.</td>
+</tr>
+<tr>
+<td>Title</td>
+<td>Big title text with small text above.</td>
+</tr>
+<tr>
+<td>Shake</td>
+<td>Shakes the camera.</td>
+</tr>
+<tr>
+<td>Black bars</td>
+<td>Movie bars on or off.</td>
+</tr>
+<tr>
+<td>Message</td>
+<td>Sends a message your scripts can react to.</td>
+</tr>
+<tr>
+<td>Go to scene</td>
+<td>Loads another scene.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Shots:</strong> a shot is just an object with a Camera component (Main camera turned off). In the Cutscene editor, fly the Scene view to a nice angle and press <strong>Add shot</strong> to make one from your view. Rotate its Z to tilt it.</p>
+<p><strong>Cutscene settings:</strong> black bars, skippable (players press a key to skip), <strong>When it ends</strong> (keep playing, go to a scene, win, game over), and blend back time.</p>
+<p><strong>Starting a cutscene:</strong></p>
+<ul>
+<li>A <strong>Cutscene trigger</strong> component: when the scene starts, when the player walks in, on E, or on a message.</li>
+<li>Code: <code>playCutscene &quot;Intro&quot;</code>. Skip with <code>stopCutscene</code>.</li>
+<li>Scripts can react with <code>when message &quot;Intro started&quot;</code> and <code>when message &quot;Intro finished&quot;</code>.</li>
+</ul>
+<h3>Dialogue editor</h3>
+<p><strong>Open:</strong> Tools › Dialogue editor, or double-click in the Dialogues tab.</p>
+<p>A dialogue is a list of <strong>lines</strong> (nodes). Each line has an id, a speaker, text, and either a <strong>Next</strong> line or <strong>choices</strong>. Each choice has text and a <strong>Go to</strong> line. Write <code>end</code> to finish.</p>
+<p><strong>Needs</strong> (a choice only shows when...): always, needs an item, only without an item, needs money, needs a variable (<code>name = value</code>). Tick <strong>Show locked</strong> to grey it out instead of hiding it.</p>
+<p><strong>Actions</strong> (on a line or a choice): give item, take item, give money, take money, set a variable (<code>name = value</code>), send a message, play a cutscene, start another dialogue, go to a scene, play a sound, heal the player, win, game over.</p>
+<p><strong>Starting a dialogue:</strong> a <strong>Talker</strong> component set to dialogue mode (press E on the NPC), a cutscene's Dialogue step, or <code>startDialogue &quot;Name&quot;</code>.</p>
+<p>Tip: set a variable in a choice's action, then check it later in a script with <code>if</code>. That's how what you said changes the rest of the game.</p>
+<h3>TV / screen</h3>
+<p>Add component › <strong>TV / screen</strong> on any flat box. The picture appears on its front (+Z) face.</p>
+<ul>
+<li><strong>Style:</strong> old, modern, hologram, arcade, security and more. <strong>Glitch</strong>, <strong>glow</strong>, <strong>power</strong> (on, off, press E).</li>
+<li><strong>Shows:</strong> each show has a <strong>when</strong> (at the start, after some seconds, on a message, on E, when near) and a <strong>kind</strong>:
+<ul>
+<li>text, picture, video, static, colour bars, talking face</li>
+<li><strong>talking character</strong>: a Character Maker person that blinks and talks, with a name banner. Pick a preset, or use one from a saved character.</li>
+</ul>
+</li>
+<li>Code: <code>tvShow TV, &quot;text&quot;, &quot;HELLO&quot;</code>, <code>tvPlay TV, &quot;Show name&quot;</code>, <code>tvOn TV</code>, <code>tvOff TV</code>.</li>
+<li>A TV with no glitch or glow and a text show makes a great <strong>sign</strong>.</li>
+</ul>
+<h3>Talker (NPCs)</h3>
+<p>Add component › <strong>Talker</strong>. <strong>Lines</strong> mode: speech bubbles, one per press of E. <strong>Dialogue</strong> mode: starts a dialogue with choices. Options: turns to face you, prompt text, voice.</p>
+<h3>Popups and Inspectables</h3>
+<ul>
+<li><strong>Popup</strong>: a note, letter, sticky note, poster or picture in 2D. Opens on E, a key, touching or a message. Code: <code>popup &quot;text&quot;, &quot;title&quot;, &quot;paper&quot;</code>.</li>
+<li><strong>Inspectable</strong>: pick up a 3D object to turn it in your hands, with a title and text. Sends <code>inspected &lt;name&gt;</code> when put down.</li>
+</ul>
+<h2>10. Characters and monsters</h2>
+<p>People and monsters come from the Character &amp; Monster Maker; how they behave comes from the AI Brain.</p>
+<h3>Character &amp; Monster Maker</h3>
+<p><strong>Open:</strong> Tools › Character Maker, or Tools › Monster Maker (same tool, monster options open).</p>
+<ul>
+<li><strong>60 options</strong> in groups: Style, Body, Face, Eyes, Mouth, Hair, Clothes, Monster.</li>
+<li><strong>8 styles:</strong> cartoon, pixel, low poly, normal, complex, horror, robot, human and more.</li>
+<li>Body: species, age, height, fatness, muscle, arm and leg length, neck, posture. Face: head shape and size, skin colour, blush. Eyes: count, style, size, colour. Mouth: shape, size, teeth. Hair, facial hair, glasses, hats, tops, bottoms, shoes, extras. Monster: horns, claws, antenna, tentacles and more.</li>
+<li><strong>16 presets</strong> (Student, Teacher, Grandpa, Grinning monster, Zombie, Robot, Ghost, Slime, Alien, Knight, Cat person, Demon, Skeleton, Clown, Wizard, Bug monster) and a <strong>Random</strong> button.</li>
+<li>The preview can <strong>talk</strong> (mouth moves) so you can check the face.</li>
+<li><strong>My characters:</strong> save your designs to reuse.</li>
+</ul>
+<p><strong>Adding it to the game:</strong></p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Button</th>
+<th>You get</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add 3D › As the player</td>
+<td>You control it (third person).</td>
+</tr>
+<tr>
+<td>Add 3D › As a talking NPC</td>
+<td>Press E to talk (Talker).</td>
+</tr>
+<tr>
+<td>Add 3D › As a monster that chases</td>
+<td>AI Brain that patrols, sees you, chases, catches. Tagged Enemy.</td>
+</tr>
+<tr>
+<td>Add 3D › Wandering around</td>
+<td>Walks about on its own.</td>
+</tr>
+<tr>
+<td>Add 3D › Just standing</td>
+<td>A statue-like character.</td>
+</tr>
+<tr>
+<td>Add 2D</td>
+<td>A flat sprite that faces you.</td>
+</tr>
+<tr>
+<td>Download PNG / sprite sheet</td>
+<td>The 2D picture, or 3 frames for animation.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The 3D character comes with a <strong>Character Rig</strong>, so it walks, runs, crawls, dances, waves, jumpscares and moves its mouth when it talks. Its main object holds all the body parts as children. <strong>Rename the main object with no spaces</strong> (like <code>Hush</code>) so your scripts can use it.</p>
+<p><strong>Add › Characters</strong> has ready-made people, monsters and animals too.</p>
+<h3>Rigging your own character</h3>
+<p>For a model you made or imported: Add component › <strong>Character Rig</strong>, then tell it which child is the head, body, arms, legs and mouth. Now <code>animate &quot;dance&quot;</code>, walking and talking all work on it.</p>
+<h3>AI Brain</h3>
+<p>Add component › <strong>AI Brain</strong> (monsters from the Maker already have one).</p>
+<ul>
+<li><strong>Settings:</strong> start step, sight distance, field of view, hearing, turn speed.</li>
+<li><strong>Steps (states):</strong> each has a name, an <strong>action</strong>, a target, a speed, an animation, and text it says.</li>
+<li><strong>Actions:</strong> stand still, wander around, follow a path, run to the player, go to an object, run away, follow the player, look around, turn to the player, go to where the player was last seen.</li>
+<li><strong>Rules</strong> (checked all the time in that step): sees the player, lost the player for N seconds, player closer/farther than N metres, hears the player, touches the player, after N seconds in this step, reached its goal, gets a message, player is hiding, random chance, always.</li>
+<li><strong>What happens:</strong> switch to a step, player loses, jumpscare then lose, restart the level, say text, send a message, play an animation, play a sound, player wins, send the player to an object.</li>
+</ul>
+<p>A classic monster: <strong>Patrol</strong> (wander; sees → Chase; hears → Search), <strong>Chase</strong> (run to player; touching → send &quot;caught&quot;; lost for 3s → Search), <strong>Search</strong> (go to last seen; sees → Chase; after 7s → Patrol). Hearing notices running and jumping more than walking.</p>
+<p><strong>In code:</strong> <code>Monster.aiState &quot;Chase&quot;</code>. Start a monster in an &quot;Idle&quot; step (stand still, no rules) and switch it to Patrol after a cutscene.</p>
+<h3>Hiding and jumpscares</h3>
+<ul>
+<li><strong>Hiding spot</strong> component on a locker, closet, under a bed/desk, or behind a box: press E to hide. Set <strong>view</strong> (where your eyes go) and <strong>exit</strong> (where you come out). AI can't see you while hidden.</li>
+<li><strong>Jumpscare</strong> component, AI rule &quot;Jumpscare, then lose&quot;, or code: <code>jumpscare</code> (full-screen picture) or <code>Monster.jumpscare</code> (zooms into that monster's face).</li>
+</ul>
+<h2>11. Models, pictures and asset packs</h2>
+<p>You can bring in your own 3D models, pictures, sounds, fonts and videos.</p>
+<h3>Importing</h3>
+<ul>
+<li><strong>File › Import models, pictures, sounds…</strong>, or drag files onto the Fizz window (anywhere).</li>
+<li>Fizz sorts them into the right tab: Models, Pictures, Sounds, Videos.</li>
+<li><strong>Models:</strong> .glb (best), .gltf, .fbx, .obj. <strong>Pictures:</strong> .png, .jpg, .webp. <strong>Sounds:</strong> .mp3, .wav, .ogg. <strong>Fonts:</strong> .ttf (Game card › Upload font). <strong>Videos:</strong> for TV screens.</li>
+<li><strong>.unitypackage</strong> files are unpacked and their models, pictures and sounds pulled out.</li>
+<li>Drag <strong>files</strong>, not folders, and unzip .zip packs first.</li>
+</ul>
+<h3>Using them</h3>
+<ul>
+<li><strong>Model:</strong> double-click it in the Models tab to add it. Animated models play their animations (<code>playAnimation &quot;Run&quot;</code>).</li>
+<li><strong>Wrong size?</strong> Right-click it in Models › <strong>Import size…</strong> (try 0.01 or 100).</li>
+<li><strong>Picture on an object:</strong> drag it from Pictures onto the object, or pick it as the Shape's Texture.</li>
+<li><strong>Textures for FBX/OBJ models:</strong> import the model's colour textures too; Fizz matches them by file name. Skip <code>_normal</code>, <code>_roughness</code>, <code>_metallic</code>, <code>_ao</code> maps.</li>
+<li><strong>Walk inside a model</strong> (a house): set its Collider shape to <strong>Exact mesh</strong>.</li>
+</ul>
+<h3>Break into parts</h3>
+<p>Right-click a model in the Hierarchy › <strong>Break into parts…</strong>. Tick the pieces you want (doors, gates and windows are ticked for you), then <strong>Pull out ticked</strong>. Each becomes its own object in the same spot, so you can add a Door component to it.</p>
+<h3>Cut Box (for one-piece models)</h3>
+<ol>
+<li>Right-click the model › <strong>Add a Cut Box</strong>. A see-through red box appears.</li>
+<li>Move and stretch it to cover the piece (don't rotate it).</li>
+<li>Right-click the model › <strong>Cut out what's in the Cut Box</strong>.
+<ul>
+<li><strong>Slice through:</strong> cuts everything in the box, walls too, leaving a clean hole.</li>
+<li><strong>Grab whole pieces:</strong> takes shapes that are mostly inside the box.</li>
+</ul>
+</li>
+<li>The piece becomes <strong>Piece</strong> (rename it). Repeat for more cuts.</li>
+<li><strong>Undo all cuts</strong> (right-click the model) puts it back whole.</li>
+</ol>
+<h3>Asset packs from itch.io and other sites</h3>
+<ul>
+<li>Check each pack's licence: CC0 = free for anything; CC-BY = credit the creator; &quot;personal use&quot; = don't sell the game.</li>
+<li>Prefer packs with a <strong>glb</strong> folder and use only that. Otherwise import the FBX models and their colour textures.</li>
+<li>Only bring in what you'll use; everything you import is saved inside your project.</li>
+<li><strong>assets.html</strong> on your site has the free assets finder and an unpacker for Unity packages.</li>
+</ul>
+<h2>12. Studio tools</h2>
+<p>All of these are in the <strong>Tools</strong> menu.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>What it's for</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Paint (2D art)</td>
+<td>Draw sprites and textures, remove backgrounds.</td>
+<td>Draw, then save it to Pictures and use it as a texture or 2D object.</td>
+</tr>
+<tr>
+<td>Workshop (3D builder)</td>
+<td>Build buildings and props from simple shapes.</td>
+<td>Stack shapes, then save as one object or prefab.</td>
+</tr>
+<tr>
+<td>Sound Lab</td>
+<td>Record voice lines, trim, add effects.</td>
+<td>Record with your mic, trim, add an effect, save to Sounds. Use with <code>playSound &quot;Name&quot;</code> or in cutscene Say steps.</td>
+</tr>
+<tr>
+<td>Character Maker / Monster Maker</td>
+<td>Make people and monsters.</td>
+<td>See Section 10.</td>
+</tr>
+<tr>
+<td>UI editor</td>
+<td>Menus, HUDs, buttons, bars.</td>
+<td>Start from a preset (Main menu, Game HUD, Game over, Dialogue box) or blank. Add text, buttons, images, bars and panels; sizes are in % so it fits any screen. Buttons can send a message, go to a scene, pause, restart, hide, open a link or go full screen. Text can show variables like <code>{score}</code>. Code: <code>showUI</code>, <code>hideUI</code>, <code>setUIText</code>.</td>
+</tr>
+<tr>
+<td>Level painter (2D)</td>
+<td>Paint side-on platform levels.</td>
+<td>A 120 × 22 grid. Tiles: ground, brick, stone, thin platform, ice, coin, spikes, lava, jump pad, enemy, moving platform, goal flag, player start, eraser. Random level button. <strong>Build</strong> turns it into a playable level.</td>
+</tr>
+<tr>
+<td>Chaos Monkeys</td>
+<td>Up to 50 bots test your game.</td>
+<td>They run around with random skins, open doors, grab items and press things. A live view shows a minimap, stats and a log; you can follow one bot and copy a bug report. Code: <code>chaosMonkeys 20</code>.</td>
+</tr>
+<tr>
+<td>Publish online</td>
+<td>A link anyone can play.</td>
+<td>See Section 14.</td>
+</tr>
+<tr>
+<td>Co-op editing</td>
+<td>Edit together with friends.</td>
+<td>See Section 14.</td>
+</tr>
+<tr>
+<td>Guided tour</td>
+<td>A walkthrough of every feature with a ghost cursor.</td>
+<td>Also on the start screen.</td>
+</tr>
+<tr>
+<td>Asset Library</td>
+<td>Ready-made props.</td>
+<td>Click to place.</td>
+</tr>
+<tr>
+<td>Backpack</td>
+<td>Your things for every project.</td>
+<td>Right-click an object › Put in Backpack; add from Add › From your Backpack.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Live tweak (while playing)</h3>
+<p>Press Play, then the <strong>🎛</strong> button in the game view. Change numbers (speeds, sizes, colours) while the game runs. Press <strong>Keep</strong> on a value to save it into your project after you stop.</p>
+<h2>13. Game settings</h2>
+<p>Click empty space in the Hierarchy (select nothing) and the Inspector shows the scene settings and project cards.</p>
+<h3>Scene settings</h3>
+<ul>
+<li><strong>Scene name</strong>, <strong>Sky</strong> (day, sunset, night, space, or a colour), <strong>Fog</strong> and fog distance, <strong>Ambient light</strong> (how bright the shadows are), <strong>Gravity</strong> (normal -18), <strong>Scene change</strong> (fade to black and more), <strong>2D game</strong> (flat side view).</li>
+<li><strong>New scene:</strong> File › New scene. Go there from code with <code>loadScene &quot;Name&quot;</code>, from a cutscene's last step, or a door's Interactable message.</li>
+<li><strong>Starts in:</strong> which scene the game opens with.</li>
+</ul>
+<h3>Game card</h3>
+<ul>
+<li><strong>Fonts:</strong> pick from 20 free fonts (like Fredoka, Luckiest Guy, Creepster, Bangers), or <strong>Upload font</strong> (.ttf). Code: <code>setFont &quot;Creepster&quot;</code>.</li>
+<li><strong>Colours:</strong> accent, panel, text, roundness, button shape. Code: <code>setAccent &quot;#ff4f7a&quot;</code>.</li>
+<li><strong>Pause menu:</strong> on/off, title, key (P or Escape), with Resume, Save/Load slots, Settings (volume, look speed, quality, FPS, full screen), Restart and Main menu. Code: <code>pause</code>, <code>resume</code>.</li>
+<li><strong>Saves:</strong> on/off, number of slots, autosave. Code: <code>save 1</code>, <code>load 1</code>, <code>hasSave(1)</code>.</li>
+<li><strong>Mobile controls:</strong> auto (phones only), always, or off. A joystick for walking, drag to look, buttons for jump, run, crawl, flashlight, plus your own buttons written as <code>Label=key</code> (like <code>Shoot=f</code>).</li>
+<li><strong>FPS counter:</strong> show the frame rate.</li>
+<li><strong>Menu scene:</strong> the scene &quot;Main menu&quot; goes to.</li>
+</ul>
+<h3>Other cards</h3>
+<ul>
+<li><strong>Share:</strong> publish link and co-op (Section 14).</li>
+<li><strong>Multiplayer:</strong> turn on online play with your Firebase settings; players in the same room see each other and can chat.</li>
+<li><strong>Web &amp; AI:</strong> web API settings.</li>
+</ul>
+<h2>14. Sharing your game</h2>
+<p>There are three ways to share: a file, an online link, or editing together.</p>
+<h3>Export (a file)</h3>
+<p><strong>File › Export game</strong> makes one HTML file with your whole game inside. Anyone can open it in a browser, no Fizz needed. Good for sending to a friend or uploading to itch.io as an HTML game.</p>
+<p><strong>File › Download project</strong> is different: it's the editable <code>.fizz.json</code> for you (or someone else) to open in Fizz.</p>
+<h3>Publish online (a link)</h3>
+<p><strong>Tools › Publish online</strong> (or the Share card). It uploads your game to your Firebase database and gives a link like <code>play.html?game=...</code>. Anyone with the link can play, and it counts plays. Publish again to update it. Needs the Firebase database URL set up (see the README on your GitHub).</p>
+<h3>Co-op editing</h3>
+<p><strong>Tools › Co-op editing</strong>: start a room and share its code. Friends who join see your changes about every second and you see theirs, plus who's online. If two people change the same thing at once, the last change wins.</p>
+<h3>Community page</h3>
+<p><strong>community.html</strong> on your site: published games, likes, game jams with voting, chat, makers and profiles. It uses the same Firebase database (set <code>DATABASE_URL</code> at the top of the file).</p>
+<h3>Multiplayer games</h3>
+<p>Turn on the Multiplayer card, then use <code>netSend</code>, <code>netSet</code>, <code>netGet</code>, <code>chat</code> and <code>playersOnline()</code> (Section 7).</p>
+<h2>15. Recipes</h2>
+<p>Common things and the quickest way to build each one.</p>
+<h3>A locked door with a key</h3>
+<p>Asset Library › <strong>Locked door + key</strong>. Or: Door component with Locked on and Key = &quot;Key&quot;, plus an object with an Item component named &quot;Key&quot;. Pick up the key, press E on the door.</p>
+<h3>A door that opens on a message</h3>
+<pre><code>when message &quot;power on&quot;
+    open BigDoor
+end
+</code></pre>
+<h3>A button that opens something</h3>
+<p>Give the button an <strong>Interactable</strong> with Message <code>button pressed</code>, then:</p>
+<pre><code>when message &quot;button pressed&quot;
+    Gate.glideBy (0, -4, 0), 2
+    playSound &quot;boom&quot;
+end
+</code></pre>
+<h3>A keypad code</h3>
+<p>Asset Library › Keypad. Set its Code and either its door (target) or Success: send a message, then <code>when message &quot;code correct&quot;</code>.</p>
+<h3>Collect N things, then something happens</h3>
+<pre><code>global found = 0
+
+when message &quot;picked up Gem&quot;
+    found = found + 1
+    GemText.text = &quot;Gems: {found} / 5&quot;
+    if found &gt;= 5
+        ExitDoor.show
+    end
+end
+</code></pre>
+<p>Every gem is an Item named &quot;Gem&quot;. Hide <code>ExitDoor</code> at the start (untick active).</p>
+<h3>A monster that chases and catches</h3>
+<p>Character Maker › Add 3D › As a monster that chases. Rename its main object (<code>Monster</code>). In its AI Brain, set the Chase rule &quot;touches the player&quot; to <strong>Send message</strong> <code>caught</code>, then:</p>
+<pre><code>global caught = 0
+
+when message &quot;caught&quot;
+    if caught == 0
+        caught = 1
+        Monster.aiState &quot;Idle&quot;
+        Monster.jumpscare
+        Player.goTo Checkpoint
+        wait 2
+        Monster.aiState &quot;Patrol&quot;
+        caught = 0
+    end
+end
+</code></pre>
+<h3>An intro cutscene</h3>
+<p>Tools › Cutscene editor › new. Steps: Fade black (0s), Camera cut to a shot, Fade clear, Title, Say lines, Camera back to the game camera. Add a <strong>Cutscene trigger</strong> (when the scene starts) to any object.</p>
+<h3>Trap walls that rise up</h3>
+<p>Put a wall underground (Y = -8), then on a trigger:</p>
+<pre><code>when touch &quot;Player&quot;
+    Wall.glideBy (0, 14, 0), 2.5
+    shake 0.5, 1.5
+end
+</code></pre>
+<h3>A jump pad</h3>
+<pre><code>when touch &quot;Player&quot;
+    playSound &quot;jump&quot;
+    Player.jump 6
+end
+</code></pre>
+<h3>A hiding locker</h3>
+<p>Asset Library › Locker, then Add component › Hiding spot, style locker.</p>
+<h3>A score that saves forever</h3>
+<pre><code>when start
+    best = loadValue(&quot;best&quot;, 0)
+    BestText.text = &quot;Best: {best}&quot;
+end
+
+when message &quot;game over&quot;
+    if score &gt; loadValue(&quot;best&quot;, 0)
+        saveValue &quot;best&quot;, score
+    end
+end
+</code></pre>
+<h3>A second level</h3>
+<p>File › New scene, build it, then at the end of level 1: <code>loadScene &quot;Level 2&quot;</code>. Globals (score, inventory) carry over.</p>
+<h3>A talking NPC with choices</h3>
+<p>Tools › Dialogue editor › new dialogue. Character Maker › Add 3D › As a talking NPC. Set its Talker to Dialogue mode and pick your dialogue.</p>
+<h3>A TV that turns on when you read a note</h3>
+<p>Note: Inspectable component, named <code>Note</code>. TV: a show with When = on a message, <code>inspected Note</code>.</p>
+<h3>A moving platform</h3>
+<p>Asset Library › Moving platform. Change its Path points to set where it goes.</p>
+<h3>Floaty low gravity</h3>
+<p>Scene settings › Gravity -9, or <code>setGravity -9</code> in code.</p>
+<h3>Making Part 5 of Totally Legit Academy</h3>
+<p>Copy the pattern every part uses:</p>
+<ol>
+<li>New scene, build the area.</li>
+<li>An intro cutscene (Cutscene trigger: start). Its &quot;finished&quot; message sets the monster to Patrol.</li>
+<li>Items, Interactables, keypads and locks send messages; the scene script counts and shows the next goal.</li>
+<li>A catch handler sends you back without losing progress.</li>
+<li>A final Interactable freezes the monster and plays an ending cutscene that loads the next scene.</li>
+</ol>
+
+</article>
+<aside class="toc" aria-label="On this page"></aside>
+</div>
+<script src="../js/fizz-lang.js"></script>
+<script src="../js/fizz-docs-data.js"></script>
+<script src="../js/docs.js"></script>
+</body>
+</html>

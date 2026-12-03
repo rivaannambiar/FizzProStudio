@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Physics & Movement · Fizz Docs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../css/docs.css">
+</head>
+<body>
+<div class="shell">
+<aside class="side" aria-label="Docs pages"></aside>
+<article>
+<div class="eyebrow">Learn</div>
+<h1>Physics &amp; movement</h1>
+<p class="lead">Fizz Studio has real 3D physics built in. Things can be solid, fall, bounce, tumble, get pushed, ride on platforms and notice when they touch. Most of it works with checkboxes, no code needed.</p>
+
+<h2>Solid things: Collider</h2>
+<p>A <b>Collider</b> makes an object solid, so the player and other things bump into it. Shapes you add from the menu already have one. The collider's <b>Shape</b> setting is usually <b>Match the shape</b>. For imported models, <b>Box</b> is fast and works everywhere; <b>Exact mesh</b> follows every bump of the model, which is great for buildings you walk inside, but only for things that don't move.</p>
+<h3>Triggers</h3>
+<p>Tick <b>Trigger</b> to make a collider you can pass through. Triggers still notice touches, so they are perfect for coins, checkpoints, doors that open when you get close, lava and finish lines.</p>
+<pre><code>when touch "Player"
+    showMessage "Checkpoint!"
+end</code></pre>
+
+<h2>Falling and bouncing: Rigidbody</h2>
+<p>Add a <b>Rigidbody</b> and the object obeys gravity: it falls, slides, tumbles, and other things can knock it over.</p>
+<div class="tbl"><table>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Mass</td><td>How heavy it is. Heavy things are harder to push.</td></tr>
+  <tr><td>Gravity</td><td>Untick to make it float, like a balloon in space.</td></tr>
+  <tr><td>Kinematic</td><td>Physics can't move it, only your code. Good for moving platforms that still push things.</td></tr>
+  <tr><td>Bounciness</td><td>0 is a sack of sand, 1 is a super ball.</td></tr>
+  <tr><td>Friction</td><td>0 is ice, 1 is rubber.</td></tr>
+  <tr><td>Air drag</td><td>Slows it down over time.</td></tr>
+  <tr><td>Lock move / Lock turn</td><td>Stops movement or turning along an axis. Lock move Z to make a side-scrolling 2.5D game. Lock all turning for characters that should stay upright.</td></tr>
+</table></div>
+<p>Commands for physics objects:</p>
+<pre><code>push 0, 8, 0                 # a shove upward
+pushForward 12               # a shove the way it faces
+velocity = (0, 10, 0)        # set its speed directly
+jump 2                       # jump 2 units high, if standing on something
+setGravity -4                # moon gravity for the whole game (normal is -18)</code></pre>
+
+<h2>The player: Player Controller</h2>
+<p>Add a <b>Player Controller</b> to any object (or use <b>Add › Player</b>) and you can walk around it with no code at all.</p>
+<div class="tbl"><table>
+  <tr><th>Control</th><th>Action</th></tr>
+  <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys</td><td>Walk</td></tr>
+  <tr><td>Mouse (click the game first)</td><td>Look around. <kbd>Esc</kbd> frees the mouse.</td></tr>
+  <tr><td><kbd>Space</kbd></td><td>Jump (and jump again in the air with Double jump)</td></tr>
+  <tr><td><kbd>Shift</kbd></td><td>Run</td></tr>
+</table></div>
+<p><b>First person</b> puts the camera in the player's eyes. <b>Third person</b> follows from behind and slides closer so walls never block your view. The player handles slopes, steps and moving platforms on its own.</p>
+<p>Change the player from code:</p>
+<pre><code>player.walkSpeed = 8          # faster
+player.jumpHeight = 3         # super jump
+player.canMove = false        # freeze for a cutscene
+Player.goTo (0, 2, 0)         # teleport back to the start (also stops falling)</code></pre>
+
+<h2>Moving things with code</h2>
+<p>There are three kinds of movement commands. Pick the one that fits.</p>
+<h3>1. Instant: happens right now</h3>
+<pre><code>move 0, 1, 0          # by an amount, in the world
+moveForward 2         # the way it faces (also moveBack, moveLeft, moveRight, moveUp, moveDown)
+turn 90               # turn right (minus numbers turn left)
+face Player           # turn toward something, staying upright
+goTo (0, 5, 0)        # jump straight there</code></pre>
+<h3>2. Smooth: slides over time, then the script continues</h3>
+<pre><code>glideTo (0, 5, 0), 2       # slide there in 2 seconds
+growTo 3, 0.5              # grow to size 3
+fadeTo 0, 1                # fade out</code></pre>
+<h3>3. Ongoing: set it once, it keeps going</h3>
+<pre><code>spin 90               # degrees per second, spin 0 stops
+float 0.3             # bob up and down
+chase Player, 3       # keep walking toward the player
+wander 1.5            # stroll around at random
+stopMoving            # stop all of the above</code></pre>
+<p><code>chase</code> and <code>wander</code> look ahead and steer around walls. For physics objects they set the speed, so walls and other objects block them properly. Give a chaser a <b>Rigidbody</b> with all of <b>Lock turn</b> ticked, so it stays upright.</p>
+<h3>Every frame</h3>
+<p>For your own movement, use <code>when update</code> and multiply by <code>delta</code>:</p>
+<pre><code>speed = 4
+when update
+    if holding("up")
+        moveForward speed * delta
+    end
+end</code></pre>
+
+<h2>Touching</h2>
+<p><code>when touch</code> fires once when two things start touching, and <code>when leave</code> when they separate. Both objects need a <b>Collider</b> (the player always has one). Use a name or a tag to pick what you care about:</p>
+<pre><code>when touch "Enemy"       # anything named Enemy or tagged Enemy
+    lose "Ouch!"
+end
+
+when update
+    if touching("Water")
+        player.walkSpeed = 2
+    else
+        player.walkSpeed = 5
+    end
+end</code></pre>
+<p><b>Tags</b> are group names. Set one at the top of the Inspector, so ten different enemies can all be tagged <code>Enemy</code>. Names also match their copies: <code>"Coin"</code> matches <code>Coin (1)</code> and <code>Coin (2)</code>.</p>
+
+<h2>Moving platforms</h2>
+<p>Any solid object that your code moves becomes a moving platform. The player rides along, and physics objects get pushed. The <b>Moving Platform</b> script in the library does it for you:</p>
+<pre><code>moveBy = (6, 0, 0)
+seconds = 2
+
+when start
+    home = position
+    forever
+        glideTo home + moveBy, seconds
+        wait 0.5
+        glideTo home, seconds
+        wait 0.5
+    end
+end</code></pre>
+
+<h2>Making copies</h2>
+<p><code>spawn</code> copies any object or prefab while the game runs. A common trick is to make a hidden template: untick the checkbox next to its name in the Inspector so it's inactive, then spawn copies of it:</p>
+<pre><code>when mouse pressed
+    ball = spawn("Ball", camera.position + camera.forward * 1.5)
+    ball.velocity = camera.forward * 25
+end</code></pre>
+
+<h2>Tips for smooth physics</h2>
+<ul>
+  <li>Keep sizes like real life. One unit is about a meter, and the player is 2 units tall.</li>
+  <li>Very thin walls and very fast objects can pass through each other. Make walls at least 0.3 thick.</li>
+  <li>Hundreds of tumbling Rigidbodies get slow. Destroy old ones, like the balls in the Physics Playground do.</li>
+  <li>Objects without a Rigidbody don't fall. That's what you want for floors, walls and platforms.</li>
+</ul>
+</article>
+<aside class="toc" aria-label="On this page"></aside>
+</div>
+<script src="../js/fizz-lang.js"></script>
+<script src="../js/fizz-docs-data.js"></script>
+<script src="../js/docs.js"></script>
+</body>
+</html>

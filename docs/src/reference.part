@@ -1,0 +1,7 @@
+<!--title: Every Command · Fizz Docs-->
+<div class="eyebrow">Look up</div>
+<h1>Every command</h1>
+<p class="lead">Every event, command, function and property in Fizz, with an example you can copy. Type below to search.</p>
+<label for="ref-search" class="eyebrow" style="display:block;margin-top:18px">Search</label>
+<input id="ref-search" class="ref-search" type="search" placeholder="Try: jump, sound, touch, random…" autocomplete="off">
+<div id="reference-root"></div>

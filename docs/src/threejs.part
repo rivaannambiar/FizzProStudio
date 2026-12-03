@@ -1,0 +1,197 @@
+<!--title: Using Three.js · Fizz Docs-->
+<div class="eyebrow">Go further</div>
+<h1>Using Three.js</h1>
+<p class="lead">Three.js is the free JavaScript library that draws Fizz Studio's 3D graphics. You never have to touch it to make games, but learning it lets you add your own effects, change the engine, or build 3D websites from scratch. This page teaches it from the start.</p>
+
+<h2>What Three.js is</h2>
+<p>Web browsers can draw 3D with a low-level system called WebGL, but using it directly takes hundreds of lines just to show a triangle. Three.js wraps WebGL in friendly building blocks: scenes, cameras, shapes, materials, lights. It's open source (MIT license), free, and used by thousands of websites and games.</p>
+<p>Fizz Studio loads Three.js version 0.170 from a free CDN (a public server for libraries), so there's nothing to install.</p>
+
+<h2>The five big ideas</h2>
+<div class="tbl"><table>
+  <tr><th>Idea</th><th>Think of it as</th><th>In code</th></tr>
+  <tr><td><b>Scene</b></td><td>The stage. Everything you want to see goes in it.</td><td><code>new THREE.Scene()</code></td></tr>
+  <tr><td><b>Camera</b></td><td>The eye looking at the stage.</td><td><code>new THREE.PerspectiveCamera(60, width / height, 0.1, 1000)</code></td></tr>
+  <tr><td><b>Renderer</b></td><td>The painter that draws what the camera sees onto a canvas on the page.</td><td><code>new THREE.WebGLRenderer()</code></td></tr>
+  <tr><td><b>Mesh</b></td><td>A visible thing = a <b>geometry</b> (its shape) + a <b>material</b> (its skin).</td><td><code>new THREE.Mesh(geometry, material)</code></td></tr>
+  <tr><td><b>Light</b></td><td>Lamps. Most materials are black without light.</td><td><code>new THREE.DirectionalLight('white', 3)</code></td></tr>
+</table></div>
+<p>A sixth idea ties them together: the <b>animation loop</b>, a function the browser calls about 60 times a second, where you move things and draw again.</p>
+
+<h2>Your first Three.js page</h2>
+<p>Make a new file called <code>hello-three.html</code> (in VS Code: <b>File › New File</b>, then save it with that name), paste this in, save, and double-click the file to open it in your browser. You'll see a spinning orange cube.</p>
+<pre><code class="html">&lt;!doctype html&gt;
+&lt;html&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;title&gt;Hello Three.js&lt;/title&gt;
+  &lt;style&gt; body { margin: 0; overflow: hidden; } &lt;/style&gt;
+  &lt;!-- 1. Tell the browser where to download Three.js from --&gt;
+  &lt;script type="importmap"&gt;
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  &lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;script type="module"&gt;
+    import * as THREE from 'three';
+
+    // 2. The stage, the eye and the painter
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('skyblue');
+    const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 1.5, 4);
+    camera.lookAt(0, 0, 0);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // 3. A thing to look at: shape + skin = mesh
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    const material = new THREE.MeshStandardMaterial({ color: 'orange' });
+    const cube = new THREE.Mesh(geometry, material);
+    scene.add(cube);
+
+    // 4. Light, so the material isn't black
+    const sun = new THREE.DirectionalLight('white', 3);
+    sun.position.set(2, 4, 3);
+    scene.add(sun);
+    scene.add(new THREE.AmbientLight('white', 0.6));
+
+    // 5. The animation loop: move things, then draw
+    function animate() {
+      cube.rotation.x += 0.01;
+      cube.rotation.y += 0.02;
+      renderer.render(scene, camera);
+    }
+    renderer.setAnimationLoop(animate);
+  &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<div class="note"><b>How it loads</b><p>The <code>importmap</code> gives the name <code>three</code> to a web address, so <code>import * as THREE from 'three'</code> downloads the library. That's why you need the internet the first time. If a browser shows a blank page when you double-click the file, open it from a website instead, for example GitHub Pages (see <a href="assets.html#publish-your-game-for-free">publishing</a>).</p></div>
+
+<h3>Line by line</h3>
+<ul>
+  <li><b>Positions</b> are <code>x, y, z</code>: right, up, toward you. <code>camera.position.set(0, 1.5, 4)</code> puts the camera a bit up and back.</li>
+  <li><b>Rotation</b> is in radians: a full turn is <code>Math.PI * 2</code> (about 6.28), so 90 degrees is <code>Math.PI / 2</code>.</li>
+  <li><b>scene.add(thing)</b> puts something on the stage. Nothing shows until it's added.</li>
+  <li><b>setAnimationLoop</b> calls your function before every new frame.</li>
+</ul>
+
+<h2>Recipes</h2>
+<h3>More shapes</h3>
+<pre><code class="js">new THREE.SphereGeometry(0.5, 32, 16)          // radius, detail around, detail up
+new THREE.CylinderGeometry(0.5, 0.5, 1, 32)     // top radius, bottom radius, height
+new THREE.PlaneGeometry(10, 10)                 // a flat square (rotate it to make a floor)
+new THREE.TorusKnotGeometry(0.5, 0.15, 128, 16) // a fancy pretzel</code></pre>
+<h3>Materials</h3>
+<pre><code class="js">new THREE.MeshStandardMaterial({ color: 'tomato', roughness: 0.4, metalness: 0.2 }) // realistic
+new THREE.MeshToonMaterial({ color: 'hotpink' })                                  // cartoon
+new THREE.MeshBasicMaterial({ color: 'lime' })                                    // ignores light
+new THREE.MeshStandardMaterial({ color: 'white', emissive: 'yellow' })             // glows</code></pre>
+<h3>A floor and shadows</h3>
+<pre><code class="js">renderer.shadowMap.enabled = true;
+sun.castShadow = true;
+cube.castShadow = true;
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: '#7cc35a' }));
+floor.rotation.x = -Math.PI / 2;   // lay it flat
+floor.position.y = -0.5;
+floor.receiveShadow = true;
+scene.add(floor);</code></pre>
+<h3>Look around with the mouse</h3>
+<pre><code class="js">import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const controls = new OrbitControls(camera, renderer.domElement);
+// drag to orbit, scroll to zoom</code></pre>
+<h3>Load a 3D model</h3>
+<pre><code class="js">import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+new GLTFLoader().load('robot.glb', gltf => {
+  scene.add(gltf.scene);
+});</code></pre>
+<h3>Keep the picture right when the window changes size</h3>
+<pre><code class="js">addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});</code></pre>
+<h3>Smooth movement with a clock</h3>
+<pre><code class="js">const clock = new THREE.Clock();
+function animate() {
+  const dt = clock.getDelta();        // seconds since last frame (like Fizz's delta)
+  cube.rotation.y += 1.5 * dt;        // 1.5 radians per second on every computer
+  renderer.render(scene, camera);
+}</code></pre>
+
+<h2>How Fizz Studio uses Three.js</h2>
+<p>Everything you build in the studio turns into Three.js objects. Knowing the match-up helps when you read the engine's code or write JavaScript scripts:</p>
+<div class="tbl"><table>
+  <tr><th>In Fizz Studio</th><th>In Three.js</th><th>Where in the code</th></tr>
+  <tr><td>An object in the Hierarchy</td><td>A <code>THREE.Group</code>. Children in the Hierarchy are children of the group.</td><td><code>Fizz.Build.createNode</code> in <code>js/fizz-engine.js</code></td></tr>
+  <tr><td>Shape component</td><td>A <code>THREE.Mesh</code> with a geometry (cube, sphere, ramp…) and a material</td><td><code>meshFor</code>, <code>makeMaterial</code></td></tr>
+  <tr><td>Patterns (bricks, grass…)</td><td>Pictures drawn with code on a canvas, used as a <code>CanvasTexture</code></td><td><code>Fizz.Patterns</code></td></tr>
+  <tr><td>Sun / Point / Spot light</td><td><code>DirectionalLight</code>, <code>PointLight</code>, <code>SpotLight</code> with shadows</td><td><code>lightFor</code></td></tr>
+  <tr><td>Sky</td><td>A huge sphere with a gradient shader, plus stars and a sun sprite</td><td><code>Fizz.Sky</code></td></tr>
+  <tr><td>Imported models</td><td><code>GLTFLoader</code>, <code>FBXLoader</code>, <code>OBJLoader</code>; animations play with an <code>AnimationMixer</code></td><td><code>Fizz.Assets</code></td></tr>
+  <tr><td>The move / rotate / scale arrows</td><td><code>TransformControls</code></td><td><code>js/fizz-editor.js</code></td></tr>
+  <tr><td>The axis ball in the corner</td><td><code>ViewHelper</code></td><td><code>js/fizz-editor.js</code></td></tr>
+  <tr><td>Touch detection</td><td>Oriented boxes (<code>OBB</code>) checked every frame</td><td><code>updateTouches</code> in <code>js/fizz-runtime.js</code></td></tr>
+  <tr><td>Physics</td><td>Not Three.js: the free <b>cannon-es</b> library moves bodies, then Fizz copies their positions onto the Three.js groups</td><td><code>js/fizz-runtime.js</code></td></tr>
+</table></div>
+
+<h2>Use Three.js inside your Fizz game</h2>
+<p>In the Project panel, click <b>New script › JavaScript + Three.js script</b>. These scripts are real JavaScript with two functions, <code>start()</code> and <code>update(dt)</code>, and they get three helpers:</p>
+<div class="tbl"><table>
+  <tr><th>Name</th><th>What it is</th></tr>
+  <tr><td><code>THREE</code></td><td>The whole Three.js library</td></tr>
+  <tr><td><code>me</code></td><td>This object: <code>me.object</code> is its <code>THREE.Group</code>, <code>me.mesh</code> its mesh, <code>me.run("say", "Hi")</code> runs any Fizz command on it</td></tr>
+  <tr><td><code>game</code></td><td>The running game: <code>game.scene</code>, <code>game.camera</code>, <code>game.renderer</code>, <code>game.time</code>, <code>game.find("Name")</code>, <code>game.broadcast("msg")</code>, <code>game.print(...)</code>, <code>game.holding("w")</code></td></tr>
+</table></div>
+<p>Example: a glowing, wobbling ring of 12 crystals around an object.</p>
+<pre><code class="js">let ring;
+
+function start() {
+  ring = new THREE.Group();
+  const geo = new THREE.OctahedronGeometry(0.25);
+  const mat = new THREE.MeshStandardMaterial({ color: '#5cc8ff', emissive: '#1b6fa8' });
+  for (let i = 0; i &lt; 12; i++) {
+    const crystal = new THREE.Mesh(geo, mat);
+    const angle = (i / 12) * Math.PI * 2;
+    crystal.position.set(Math.cos(angle) * 2, 1, Math.sin(angle) * 2);
+    ring.add(crystal);
+  }
+  me.object.add(ring);   // attach it to this Fizz object
+}
+
+function update(dt) {
+  ring.rotation.y += dt;
+  ring.position.y = Math.sin(game.time * 2) * 0.3;
+}</code></pre>
+<div class="note warn"><b>Heads up</b><p>JavaScript scripts are an advanced feature. Some sites, like the shared preview link of Fizz Studio, block running custom JavaScript. They always work when you open Fizz Studio from your own computer or your own website.</p></div>
+
+<h2>Change the engine itself</h2>
+<p>Fizz Studio is a folder of plain files you can open in VS Code. The main ones:</p>
+<div class="tbl"><table>
+  <tr><th>File</th><th>What's inside</th></tr>
+  <tr><td><code>index.html</code></td><td>The studio page. It loads everything else.</td></tr>
+  <tr><td><code>js/fizz-lang.js</code></td><td>The Fizz language: reading your code and running it</td></tr>
+  <tr><td><code>js/fizz-engine.js</code></td><td>Shapes, materials, patterns, sky, models, sounds</td></tr>
+  <tr><td><code>js/fizz-runtime.js</code></td><td>The running game: physics, player, every command, exporting</td></tr>
+  <tr><td><code>js/fizz-editor.js</code></td><td>The studio: panels, gizmos, code editor, importing</td></tr>
+  <tr><td><code>js/fizz-docs-data.js</code></td><td>Descriptions of every command (used by autocomplete and these docs)</td></tr>
+  <tr><td><code>js/fizz-templates.js</code></td><td>The starter games</td></tr>
+</table></div>
+<p>For example, to add your own command <code>sparkleRain</code>, open <code>js/fizz-runtime.js</code>, find <code>function makeCommands</code>, and add a line next to the others:</p>
+<pre><code class="js">def('sparkleRain', (ctx, t, a, n) =&gt; {
+  for (let i = 0; i &lt; 5; i++) rt.burst(rt.posOf(t).add(new L.Vec(0, i, 0)), 'sparkle');
+});</code></pre>
+<p>Save, reload the studio, and <code>sparkleRain</code> works in Fizz code. Add it to <code>js/fizz-docs-data.js</code> too, so autocomplete knows about it.</p>
+
+<h2>Learn more, for free</h2>
+<ul>
+  <li><a href="https://threejs.org/manual/" target="_blank" rel="noopener">The Three.js manual</a>: guided lessons from the Three.js team</li>
+  <li><a href="https://threejs.org/docs/" target="_blank" rel="noopener">The Three.js docs</a>: every class and option</li>
+  <li><a href="https://threejs.org/examples/" target="_blank" rel="noopener">The Three.js examples</a>: hundreds of demos, each with its source code</li>
+  <li><a href="https://discoverthreejs.com/" target="_blank" rel="noopener">Discover three.js</a>: a free online book for beginners</li>
+</ul>

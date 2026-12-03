@@ -1,0 +1,1495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fizz Assets · find free game assets and open Unity packages</title>
+<meta name="description" content="Open .unitypackage files in your browser without Unity. See models in 3D, textures and sounds, and download them as normal files or GLB models.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff4f5a'/%3E%3Cpath d='M14 26l18-9 18 9v20l-18 9-18-9z' fill='%23ffb347'/%3E%3Cpath d='M14 26l18 9 18-9M32 35v20' stroke='%237a3d10' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#140f16;--panel:#211825;--panel2:#2a1f2f;--line:#3a2b40;--line2:#4a3852;--text:#f7eef4;--muted:#b6a3b1;--dim:#8a7887;--accent:#ff4f5a;--accent2:#ffb347;--ok:#5fe3a1;--warn:#ffd166}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.45 'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+code{font-family:'JetBrains Mono',monospace;font-size:.88em;background:#2a1f2f;border:1px solid var(--line);border-radius:6px;padding:1px 5px}
+[hidden]{display:none!important}
+.finder{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:18px;margin:6px 0 26px;text-align:left}
+.f-search{display:flex;gap:8px;align-items:center;background:#130d15;border:2px solid var(--line2);border-radius:999px;padding:6px 6px 6px 16px}
+.f-search input{flex:1;border:0;background:none;outline:none;font-size:16px;color:var(--text)}
+.f-kinds{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.f-kinds button{border:1px solid var(--line2);background:var(--panel2);border-radius:999px;padding:5px 12px;font-weight:800;cursor:pointer;font-size:13px}.f-kinds button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.f-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.f-card{display:flex;flex-direction:column;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;text-decoration:none;color:var(--text);transition:transform .12s,border-color .12s}
+.f-card:hover{transform:translateY(-2px);border-color:var(--accent)}.f-card b{font-size:15.5px}.f-card span{font-size:12.5px;color:var(--muted)}.f-card i{font-style:normal;font-size:11px;font-weight:900;color:#9ff0c6}
+.h2{font-family:'Lilita One',sans-serif;font-weight:400;font-size:26px;margin:10px 0 12px}
+
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line2);background:var(--panel2);padding:8px 15px;border-radius:999px;cursor:pointer;font-weight:800;font-size:14px;white-space:nowrap;transition:transform .12s,background .15s,border-color .15s,filter .15s}
+.btn:hover{background:#352840;border-color:#5a4563}
+.btn:active{transform:translateY(1px) scale(.98)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),#ff7a4f);border-color:transparent;color:#fff;box-shadow:0 6px 18px #ff4f5a40}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.small{padding:5px 12px;font-size:13px}
+.btn.ghost{background:transparent}
+.top{height:60px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:#1a121d}
+.logo{display:flex;align-items:center;gap:10px;font-family:'Lilita One',sans-serif;font-size:23px;letter-spacing:.3px;user-select:none;line-height:1.05}
+.logo small{display:block;font-family:Nunito,sans-serif;font-size:12px;color:var(--muted);font-weight:700;letter-spacing:0}
+.mark{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;box-shadow:0 5px 16px #ff4f5a50;flex:none}
+.pkginfo{color:var(--muted);font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.grow{flex:1}
+.topacts{display:flex;gap:8px}
+#app{height:calc(100vh - 60px)}
+#welcome{height:100%;overflow:auto;padding:30px 20px 70px}
+.hero{max-width:900px;margin:0 auto;text-align:center}
+.hero h1{font-family:'Lilita One',sans-serif;font-weight:400;font-size:48px;line-height:1.05;margin:6px 0 10px}
+.hero h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:18px;color:#dccdd7;max-width:650px;margin:0 auto 22px}
+.drop{border:2.5px dashed #5b4664;border-radius:22px;padding:26px 20px;background:#1d1520;display:flex;flex-direction:column;align-items:center;gap:14px;transition:.2s}
+.drop.hover{border-color:var(--accent);background:#2a1822}
+.dropbig{font-family:'Lilita One',sans-serif;font-size:22px}
+.drop .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.privacy{color:var(--muted);font-size:13px;font-weight:700}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:24px 0 10px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;text-align:left;color:#dccdd7;font-size:14px}
+.step b{font-family:'Lilita One',sans-serif;font-weight:400;font-size:19px;display:block;margin:8px 0 3px;color:var(--text)}
+.step .n{width:30px;height:30px;border-radius:50%;background:var(--panel2);display:grid;place-items:center;font-weight:900;color:var(--accent2)}
+.faq{max-width:900px;margin:0 auto}
+.faq details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:10px 0}
+.faq summary{cursor:pointer;font-weight:800}
+.faq p,.faq li{color:#dccdd7}
+.boxart{display:block;margin:0 auto}
+.boxart .pop{animation:pop 2.6s ease-in-out infinite}
+.boxart .p2{animation-delay:.25s}.boxart .p3{animation-delay:.5s}
+@keyframes pop{0%,100%{transform:translateY(8px)}45%{transform:translateY(-10px)}}
+.boxart .fl{transform-box:fill-box;animation:flap 2.6s ease-in-out infinite}
+.boxart .fl.l{transform-origin:100% 100%}.boxart .fl.r{transform-origin:0 100%;animation-name:flapr}
+@keyframes flap{0%,100%{transform:rotate(0)}45%{transform:rotate(-14deg)}}
+@keyframes flapr{0%,100%{transform:rotate(0)}45%{transform:rotate(14deg)}}
+#browser{display:grid;grid-template-columns:240px minmax(0,1fr) 420px;height:100%}
+#side{border-right:1px solid var(--line);overflow:auto;padding:12px 10px 40px;background:#18111b}
+#center{display:flex;flex-direction:column;min-width:0;min-height:0}
+#preview{border-left:1px solid var(--line);overflow:auto;background:#1a121d}
+.side-h{font-size:11.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:12px 8px 6px}
+.kind{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:7px 10px;border-radius:10px;cursor:pointer;text-align:left;font-weight:700;color:#e8dbe4}
+.kind:hover{background:var(--panel)}
+.kind.on{background:var(--panel2);color:#fff;box-shadow:inset 3px 0 0 var(--accent)}
+.c{margin-left:auto;color:var(--dim);font-size:12px;font-weight:700}
+.tree{font-size:13.5px}
+.tree summary{list-style:none}
+.tree summary::-webkit-details-marker{display:none}
+.tree .f{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;cursor:pointer;color:#d9cbd5;white-space:nowrap}
+.tree .f .fn{overflow:hidden;text-overflow:ellipsis}
+.tree .f:hover{background:var(--panel)}
+.tree .f.on{background:var(--panel2);color:#fff}
+.tree .kids{padding-left:10px;margin-left:13px;border-left:1px dashed #3a2c40}
+.tree .tw{width:12px;flex:none;display:inline-block;transition:transform .15s;color:var(--dim)}
+details[open]>summary .tw{transform:rotate(90deg)}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.search{flex:1;min-width:150px;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+.search input{border:0;background:none;outline:none;width:100%}
+.bar select{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 10px}
+.selinfo{display:flex;align-items:center;gap:6px;font-size:13px}
+.mobile-only{display:none}
+#grid{flex:1;overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px;align-content:start}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s;outline:none}
+.card:hover{transform:translateY(-2px);border-color:#5a4563}
+.card.on{border-color:var(--accent);box-shadow:0 0 0 2px #ff4f5a55}
+.card.sel{background:#2c1c2a}
+.thumb{aspect-ratio:1;border-radius:10px;background:#130d15;display:grid;place-items:center;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:contain}
+.thumb.pixel img{image-rendering:pixelated}
+.thumb .ic{font-size:38px;filter:drop-shadow(0 4px 8px #0008)}
+.checker{background-color:#2a2030;background-image:conic-gradient(#3a2e40 25%,transparent 0 50%,#3a2e40 0 75%,transparent 0);background-size:16px 16px}
+.card .pick{position:absolute;top:13px;left:13px;width:18px;height:18px;opacity:0;transition:opacity .12s;accent-color:var(--accent);cursor:pointer}
+.card:hover .pick,.card.sel .pick,body.selecting .card .pick{opacity:1}
+.card .nm{font-weight:800;font-size:13px;margin-top:7px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;line-height:1.25}
+.card .sub{display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--dim);margin-top:4px}
+.badge{font-size:10.5px;font-weight:900;letter-spacing:.04em;padding:2px 7px;border-radius:999px;background:#352a3b;color:#e9dcef}
+.k-model .badge{background:#1f3b52;color:#9fdcff}.k-prefab .badge{background:#203f33;color:#9ff0c6}.k-image .badge{background:#45301b;color:#ffd08a}.k-material .badge{background:#3f1f3a;color:#ffaee8}.k-audio .badge{background:#2d2a52;color:#bdb6ff}.k-code .badge{background:#2c3a1d;color:#d2f59c}
+.more{grid-column:1/-1;justify-self:center}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:40px}
+.pv{padding:16px 16px 40px}
+.pv h2{font-family:'Lilita One',sans-serif;font-weight:400;font-size:24px;margin:2px 0 4px;word-break:break-word;line-height:1.1}
+.crumbs{font-size:12.5px;color:var(--muted);word-break:break-all}
+.crumbs a{color:#e3cadb;cursor:pointer}.crumbs a:hover{color:var(--accent2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--panel2);color:#e6d7e1;border:1px solid var(--line)}
+.viewer{position:relative;height:310px;border-radius:14px;overflow:hidden;background:radial-gradient(120% 90% at 50% 30%,#3b2c42,#18111b);border:1px solid var(--line)}
+.viewer canvas{display:block;width:100%;height:100%;touch-action:none}
+.vtools{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;pointer-events:none}
+.vtools>*{pointer-events:auto}
+.vtools .btn{background:#1c141fd9}
+.vtools select{background:#1c141fd9;border:1px solid var(--line2);border-radius:999px;padding:5px 10px;max-width:190px;font-size:13px}
+.vmsg{position:absolute;inset:0;display:grid;place-items:center;align-content:center;text-align:center;padding:20px;color:var(--muted);font-weight:700}
+.spin{width:34px;height:34px;border-radius:50%;border:4px solid #ffffff22;border-top-color:var(--accent);animation:sp .8s linear infinite;margin:0 auto 10px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.imgbox{border-radius:14px;overflow:hidden;border:1px solid var(--line);display:grid;place-items:center;min-height:120px;position:relative}
+.imgbox canvas{max-width:100%;max-height:440px;display:block}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.sect{margin-top:18px}
+.sect h3{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 0 8px;font-weight:900}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px;margin:12px 0 0}
+.kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:700;word-break:break-word}
+.slot{display:grid;grid-template-columns:26px 1fr;gap:6px 10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.sw{width:26px;height:26px;border-radius:7px;border:1px solid #fff3;background:#888 center/cover}
+.slot select{grid-column:1/-1;width:100%;background:#150f17;border:1px solid var(--line2);border-radius:9px;padding:6px 8px;font-size:13px}
+.how{font-size:12px;color:var(--muted)}
+.texrow{display:flex;align-items:center;gap:10px;padding:6px;border-radius:10px;cursor:pointer}
+.texrow:hover{background:var(--panel)}
+.texrow img,.texrow .sw{width:40px;height:40px;border-radius:8px;object-fit:cover;background:#130d15}
+pre.code{background:#120c14;border:1px solid var(--line);border-radius:12px;padding:12px;font:12px/1.5 'JetBrains Mono',monospace;white-space:pre;overflow:auto;max-height:60vh;color:#e9dcef;margin:0}
+.uses{display:flex;flex-wrap:wrap;gap:6px}
+.uses .chip{cursor:pointer}.uses .chip:hover{border-color:var(--accent)}
+.note{background:#2a2117;border:1px solid #5c4b2f;color:#ffe3a8;border-radius:12px;padding:10px 12px;font-size:13.5px;margin:10px 0}
+.tip{background:#172a22;border:1px solid #2f5c47;color:#bff3d8;border-radius:12px;padding:10px 12px;font-size:13.5px;margin:12px 0}
+.pv-empty{height:100%;display:grid;place-items:center;text-align:center;color:var(--muted);padding:30px;font-weight:700}
+.close{display:none;margin-bottom:8px}
+details.meta summary{cursor:pointer;color:var(--muted);font-weight:800;font-size:13px}
+#busy{position:fixed;inset:0;background:#0b070dcc;z-index:50;display:grid;place-items:center}
+.busybox{background:var(--panel);border:1px solid var(--line2);border-radius:18px;padding:24px;width:min(420px,90vw);text-align:center}
+.busybox h3{margin:0 0 12px;font-family:'Lilita One',sans-serif;font-weight:400;font-size:21px}
+.pbar{height:10px;border-radius:99px;background:#130d15;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .15s}
+#busy-text{color:var(--muted);font-size:13px;min-height:20px;margin:10px 0 6px;word-break:break-all}
+#dropover{position:fixed;inset:12px;border:3px dashed var(--accent);border-radius:24px;background:#140f16dd;z-index:40;display:grid;place-items:center;font-family:'Lilita One',sans-serif;font-size:34px;pointer-events:none}
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:60}
+.toast{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;box-shadow:0 8px 24px #0008;max-width:360px;transition:opacity .4s,transform .4s}
+.toast.warn{border-color:#5c4b2f;color:#ffe3a8}
+.toast.out{opacity:0;transform:translateY(8px)}
+.modal-back{position:fixed;inset:0;background:#0b070dcc;z-index:45;display:grid;place-items:center;padding:16px}
+.modal{background:var(--panel);border:1px solid var(--line2);border-radius:18px;padding:22px;width:min(520px,100%);max-height:90vh;overflow:auto}
+.modal h3{margin:0 0 10px;font-family:'Lilita One',sans-serif;font-weight:400;font-size:23px}
+.modal p{color:#dccdd7;margin:6px 0}
+.modal label{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;cursor:pointer;font-weight:700}
+.modal label:hover{background:var(--panel2)}
+.modal input[type=checkbox],.modal input[type=radio]{accent-color:var(--accent);margin-top:4px}
+.modal select{background:#150f17;border:1px solid var(--line2);border-radius:9px;padding:6px 8px}
+.mfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+@media (max-width:1150px){#browser{grid-template-columns:210px minmax(0,1fr) 360px}}
+@media (max-width:860px){
+  #browser{grid-template-columns:1fr}
+  #side{display:none}
+  .mobile-only{display:inline-block}
+  #preview{position:fixed;left:0;right:0;bottom:0;top:60px;z-index:20;transform:translateX(105%);transition:transform .25s;border:0}
+  body.show-preview #preview{transform:none}
+  .close{display:inline-flex}
+  .steps{grid-template-columns:1fr}
+  .hero h1{font-size:34px}
+  .topacts .btn span.t{display:none}
+  .logo small,.pkginfo{display:none}
+}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="top">
+  <div class="logo">
+    <div class="mark"><svg width="22" height="22" viewBox="0 0 40 40"><path d="M5 13l15-8 15 8v15l-15 8-15-8z" fill="#fff"/><path d="M5 13l15 8 15-8M20 21v15" stroke="#ff4f5a" stroke-width="3" fill="none"/></svg></div>
+    <div>Fizz Assets<small>Find free assets · open Unity packs</small></div>
+  </div>
+  <div class="pkginfo" id="pkginfo"></div>
+  <div class="grow"></div>
+  <div class="topacts" id="topacts" hidden>
+    <button class="btn small" id="b-open">📂 <span class="t">Open another</span></button>
+    <button class="btn small" id="b-glb">🧊 <span class="t">Make GLB models</span></button>
+    <button class="btn small primary" id="b-all">⬇ <span class="t">Download everything</span></button>
+  </div>
+</header>
+<main id="app">
+  <section id="welcome">
+    <div class="hero">
+      <svg class="boxart" viewBox="0 0 220 150" width="220" height="150" aria-hidden="true">
+        <g class="pop p1"><rect x="58" y="40" width="34" height="34" rx="7" fill="#5cc8ff"/><path d="M58 52l17-8 17 8M75 44v30" stroke="#fff" stroke-opacity=".55" stroke-width="3" fill="none"/></g>
+        <g class="pop p2"><rect x="94" y="26" width="36" height="30" rx="6" fill="#9be564"/><circle cx="104" cy="35" r="4" fill="#fff"/><path d="M96 52l10-9 8 6 6-4 9 7" fill="none" stroke="#1d3b17" stroke-width="3"/></g>
+        <g class="pop p3"><rect x="134" y="42" width="30" height="30" rx="15" fill="#b38cff"/><path d="M144 63v-13l10-3v13" stroke="#fff" stroke-width="3" fill="none"/><circle cx="142" cy="63" r="3" fill="#fff"/><circle cx="152" cy="60" r="3" fill="#fff"/></g>
+        <path d="M40 74h140v62a8 8 0 0 1-8 8H48a8 8 0 0 1-8-8z" fill="#f0973a"/>
+        <rect x="40" y="74" width="140" height="12" fill="#00000022"/>
+        <path class="fl l" d="M40 74L18 56h66l26 18z" fill="#ffb347"/>
+        <path class="fl r" d="M180 74l22-18h-66l-26 18z" fill="#ffb347"/>
+        <rect x="98" y="86" width="24" height="58" fill="#00000018"/>
+        <text x="110" y="122" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="13" fill="#6b3208">.unitypackage</text>
+      </svg>
+      <h1>Find <span>free game assets</span><br>and open Unity packs</h1>
+      <div class="finder">
+        <form id="f-form" class="f-search"><span>🔎</span><input id="f-q" placeholder="What do you need? e.g. school desk, zombie, tree, sword, kitchen…" autocomplete="off"><button class="btn primary" type="submit">Search</button></form>
+        <div class="f-kinds" id="f-kinds"></div>
+        <div class="f-grid" id="f-grid"></div>
+        <p class="privacy">Every site here gives you normal files (FBX, GLB, OBJ, PNG, WAV), no Unity needed. Download a pack, then drop the ZIP below: Fizz turns it into ready-to-use models. Always check each asset's license.</p>
+      </div>
+      <h2 class="h2">Already have a pack? Open it here</h2>
+      <p class="lead">Drop in a <b>.unitypackage</b> and see everything inside: models in 3D, textures, sounds and more. Download them as normal files, or as <b>.glb</b> models with their textures already on.</p>
+      <div class="drop" id="drop">
+        <div class="dropbig">Drop a <code>.unitypackage</code> here</div>
+        <div class="row">
+          <button class="btn primary" id="w-pick">📂 Choose a file</button>
+          <button class="btn" id="w-dir">🗂️ Open a Unity project folder</button>
+          <button class="btn ghost" id="w-sample">✨ Try a sample pack</button>
+        </div>
+        <div class="privacy">🔒 Everything happens in your browser. Nothing is uploaded anywhere.</div>
+      </div>
+      <div class="steps">
+        <div class="step"><div class="n">1</div><b>Drop the pack</b>A .unitypackage, a zipped Unity project, a project folder, or loose model files with their textures.</div>
+        <div class="step"><div class="n">2</div><b>Look inside</b>Spin models and prefabs in 3D, zoom into textures, play sounds and read scripts. Textures are put back on models for you.</div>
+        <div class="step"><div class="n">3</div><b>Take what you need</b>Download single files, everything in its original folders, or ready-to-use .glb models for Fizz Studio, Blender and other engines.</div>
+      </div>
+    </div>
+    <div class="faq">
+      <details><summary>How does this work without Unity?</summary><p>A .unitypackage is just a compressed archive. Inside, every file sits in a folder with a random ID for a name, next to a small text file saying where it belongs. Fizz Unpacker reads those the same way Unity does and puts the folders back together. To get textures back onto models, it reads Unity's material files (.mat), which say which picture goes where, and its prefab files, which say which material goes on which part.</p></details>
+      <details><summary>Where do I get .unitypackage files?</summary><ul>
+        <li><b>Free packs</b> on sites like itch.io, OpenGameArt and GitHub often come as a .unitypackage or a zipped Unity project. Both open here.</li>
+        <li><b>The Unity Asset Store</b> only hands its downloads to the Unity Editor, so this tool can't download from the store website. If you can use Unity on any computer, download the pack there once, then copy the file from Unity's download folder: <code>%APPDATA%\Unity\Asset Store-5.x</code> on Windows, or <code>~/Library/Unity/Asset Store-5.x</code> on a Mac. Newer Unity versions show this folder in Preferences › Package Manager.</li>
+        <li><b>Your own Unity projects:</b> in Unity, right-click a folder › Export Package.</li></ul></details>
+      <details><summary>What can it show?</summary><p>Models (.fbx, .obj, .gltf, .glb, .dae, .stl, .ply, .3ds), prefabs (rebuilt from their parts, including prefabs inside prefabs, Unity's built-in cubes and spheres, and 2D sprites), textures (.png, .jpg, .tga, .psd, .tif and more, including sprite sheets you can cut into separate pictures), materials, sounds, videos, fonts, scripts and text. Scenes and animation files only work inside Unity, but you can still download them.</p></details>
+      <details><summary>Can I use the files in my game?</summary><p>That depends on each pack's license, not on this tool. Most packs let you use them in your own games, but not share the files themselves, so don't upload paid packs to a public GitHub repository. Check the license that came with the pack.</p></details>
+    </div>
+  </section>
+  <section id="browser" hidden>
+    <aside id="side"></aside>
+    <div id="center">
+      <div class="bar">
+        <select id="kindsel" class="mobile-only" aria-label="Show"></select>
+        <label class="search"><span>🔎</span><input id="q" type="search" placeholder="Search files…" autocomplete="off"></label>
+        <select id="sort" aria-label="Sort"><option value="path">Sort: folders</option><option value="name">Sort: name</option><option value="kind">Sort: type</option><option value="size">Sort: biggest</option></select>
+        <span class="selinfo" id="selinfo"></span>
+      </div>
+      <div id="grid"></div>
+    </div>
+    <aside id="preview"></aside>
+  </section>
+</main>
+<div id="busy" hidden><div class="busybox"><div class="spin"></div><h3 id="busy-title">Working…</h3><div class="pbar"><i id="busy-bar"></i></div><p id="busy-text"></p><button class="btn small" id="busy-cancel" hidden>Cancel</button></div></div>
+<div id="dropover" hidden>📦 Drop to open</div>
+<div id="toasts"></div>
+<input type="file" id="pick" multiple hidden>
+<input type="file" id="pickdir" webkitdirectory multiple hidden>
+<script type="module">
+// Fizz Unpacker: reads Unity packages in the browser. MIT licensed.
+const ADD = 'three/addons/';
+const libCache = new Map();
+const lib = s => { if (!libCache.has(s)) libCache.set(s, import(s)); return libCache.get(s); };
+let THREE = null;
+const three = async () => THREE || (THREE = await lib('three'));
+const fflateLib = () => lib(ADD + 'libs/fflate.module.js');
+const $ = (s, r = document) => r.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const td = new TextDecoder(), te = new TextEncoder();
+const MISSING_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+const BUILTIN = '0000000000000000e000000000000000', BUILTIN_F = '0000000000000000f000000000000000';
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+    else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
+    else if (typeof v === 'boolean' || (k in e && typeof v !== 'string')) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false && c !== '') e.append(c.nodeType ? c : String(c));
+  return e;
+}
+const btn = (text, onclick, cls = '') => el('button', { class: 'btn small ' + cls, text, onclick });
+function fmtSize(n) { if (n < 1024) return n + ' B'; if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB'; if (n < 1073741824) return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB'; return (n / 1073741824).toFixed(1) + ' GB'; }
+const baseOf = p => p.slice(p.lastIndexOf('/') + 1);
+const extOf = p => { const b = baseOf(p), i = b.lastIndexOf('.'); return i > 0 ? b.slice(i + 1).toLowerCase() : ''; };
+const stemOf = p => { const b = baseOf(p), i = b.lastIndexOf('.'); return i > 0 ? b.slice(0, i) : b; };
+const dirOf = p => { const i = p.lastIndexOf('/'); return i >= 0 ? p.slice(0, i) : ''; };
+const unq = s => (s || '').trim().replace(/^'(.*)'$/s, '$1').replace(/^"(.*)"$/s, '$1');
+const safeName = s => String(s).replace(/[\\/:*?"<>|]+/g, '_').trim() || 'file';
+function concat(parts) { if (parts.length === 1) return parts[0]; let n = 0; for (const p of parts) n += p.byteLength; const o = new Uint8Array(n); let i = 0; for (const p of parts) { o.set(p, i); i += p.byteLength; } return o; }
+function hashStr(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, '0'); }
+function push(map, k, v) { const l = map.get(k); if (l) l.push(v); else map.set(k, [v]); }
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon', avif: 'image/avif', wav: 'audio/wav', mp3: 'audio/mpeg', ogg: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac', aif: 'audio/aiff', aiff: 'audio/aiff', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', m4v: 'video/mp4', ogv: 'video/ogg' };
+let urls = [];
+const urlW = new WeakMap();
+function urlOf(blob, ext) { let u = urlW.get(blob); if (u) return u; const typed = ext && MIME[ext] ? new Blob([blob], { type: MIME[ext] }) : blob; u = URL.createObjectURL(typed); urlW.set(blob, u); urls.push(u); return u; }
+const canvasBlob = c => new Promise(r => c.toBlob(r, 'image/png'));
+const canvasBytes = async c => new Uint8Array(await (await canvasBlob(c)).arrayBuffer());
+
+// ---------- kinds ----------
+const KINDS = {
+  prefab: ['Prefabs', '🧩', 'prefab', 'Prefab'],
+  model: ['Models', '🧊', 'fbx obj gltf glb dae stl ply 3ds blend max ma mb c4d skp', '3D model'],
+  image: ['Textures', '🖼️', 'png jpg jpeg gif bmp webp tga psd psb tif tiff exr hdr svg ico dds avif', 'Texture'],
+  material: ['Materials', '🎨', 'mat', 'Material'],
+  audio: ['Sounds', '🔊', 'wav mp3 ogg aif aiff m4a flac', 'Sound'],
+  video: ['Videos', '🎞️', 'mp4 webm mov m4v ogv', 'Video'],
+  anim: ['Animations', '🏃', 'anim controller overridecontroller mask', 'Animation'],
+  scene: ['Scenes', '🗺️', 'unity', 'Scene'],
+  code: ['Scripts & text', '📜', 'cs js shader cginc hlsl glsl compute shadergraph shadersubgraph asmdef asmref txt md json xml csv yaml yml html htm uss uxml rsp inputactions', 'Script or text'],
+  font: ['Fonts', '🔤', 'ttf otf', 'Font'],
+  doc: ['Documents', '📄', 'pdf rtf doc docx', 'Document'],
+  other: ['Other', '📦', '', 'File']
+};
+const EXT_KIND = {};
+for (const [k, v] of Object.entries(KINDS)) for (const e of v[2].split(' ')) if (e) EXT_KIND[e] = k;
+const kindOf = ext => EXT_KIND[ext] || 'other';
+const MODEL_OK = new Set('fbx obj gltf glb dae stl ply 3ds'.split(' '));
+const BROWSER_IMG = new Set('png jpg jpeg gif bmp webp ico svg avif'.split(' '));
+const DECODE_IMG = new Set('tga psd psb tif tiff'.split(' '));
+const STORED = new Set('png jpg jpeg gif webp mp3 ogg m4a mp4 webm mov zip unitypackage avif'.split(' '));
+const appMsg = ext => ({ blend: 'This is a Blender file. Open it in Blender (free) and export it as FBX or GLB to use it elsewhere.', max: 'This is a 3ds Max file. It needs 3ds Max to open.', ma: 'This is a Maya file. It needs Maya to open.', mb: 'This is a Maya file. It needs Maya to open.', c4d: 'This is a Cinema 4D file. It needs Cinema 4D to open.', skp: 'This is a SketchUp file. It needs SketchUp to open.' }[ext] || 'This model type can’t be shown here, but you can download it.');
+
+// ---------- UI helpers ----------
+function toast(msg, kind = '') { const t = el('div', { class: 'toast ' + kind, text: msg }); $('#toasts').append(t); setTimeout(() => t.classList.add('out'), 3600); setTimeout(() => t.remove(), 4100); }
+class Cancel extends Error {}
+const busy = {
+  cancelled: false,
+  show(title, cancellable) { $('#busy').hidden = false; $('#busy-title').textContent = title; this.cancelled = false; $('#busy-cancel').hidden = !cancellable; this.set(0, ''); },
+  set(f, text) { $('#busy-bar').style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + '%'; if (text != null) $('#busy-text').textContent = text; },
+  hide() { $('#busy').hidden = true; }
+};
+$('#busy-cancel').onclick = () => { busy.cancelled = true; $('#busy-text').textContent = 'Stopping…'; };
+function modal(title, body, actions) {
+  const back = el('div', { class: 'modal-back' });
+  const close = () => back.remove();
+  back.append(el('div', { class: 'modal', role: 'dialog' }, el('h3', { text: title }), body, el('div', { class: 'mfoot' }, ...actions(close))));
+  back.addEventListener('mousedown', e => { if (e.target === back) close(); });
+  document.body.append(back); return close;
+}
+function friendly(e) {
+  const m = String((e && e.message) || e || '');
+  if (/dynamically imported module|Failed to fetch|import/i.test(m)) return 'A part of the tool couldn’t load from the internet. Check your connection and try again.';
+  if (/incorrect header|invalid|decompress|gzip|corrupt/i.test(m)) return 'This file looks damaged, or it isn’t a Unity package. If you downloaded it, try downloading it again.';
+  return m || 'Something went wrong.';
+}
+const showError = msg => modal('Hmm, that didn’t work', el('p', { text: msg }), c => [btn('OK', c, 'primary')]);
+const DL_OK = new Set('gif png jpg jpeg webp mp4 webm mov txt json md docx pptx epub csv ttf html svg pdf xlsx zip fig'.split(' '));
+let dlAPI = null, dlReady = !(window.claude && window.claude.use);
+if (!dlReady) window.claude.use('downloads').then(d => { dlAPI = d; }).catch(() => {}).finally(() => { dlReady = true; });
+async function saveBlob(blob, filename) {
+  for (let i = 0; i < 60 && !dlReady; i++) await sleep(50);
+  if (dlAPI) {
+    let name = filename, data = blob;
+    if (!DL_OK.has(extOf(filename))) { data = (await zipItems([{ path: filename, get: async () => new Uint8Array(await blob.arrayBuffer()) }], null, true)).blob; name = stemOf(filename) + '.zip'; toast('Saved inside a ZIP, because this viewer only saves some file types.'); }
+    try { await dlAPI.save({ filename: name, data }); return; }
+    catch (e) { if (e && (e.code === 'declined')) return; if (e && e.code === 'rate_limited') { toast('Another save is still waiting for you.', 'warn'); return; } if (e && e.code === 'host_unavailable') { toast('This app can’t save files. Open it in a browser instead.', 'warn'); return; } }
+  }
+  const u = URL.createObjectURL(blob); const a = el('a', { href: u, download: filename }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+
+// ---------- reading packages ----------
+class ByteQueue {
+  constructor() { this.chunks = []; this.length = 0; this.off = 0; }
+  push(c) { if (c.byteLength) { this.chunks.push(c); this.length += c.byteLength; } }
+  parts(n) { const out = []; let o = 0; while (o < n) { const c = this.chunks[0], k = Math.min(c.byteLength - this.off, n - o); out.push(c.subarray(this.off, this.off + k)); o += k; this.off += k; if (this.off === c.byteLength) { this.chunks.shift(); this.off = 0; } } this.length -= n; return out; }
+  take(n) { return concat(this.parts(n)).slice(); }
+}
+function cstr(b, off, len) { let e = off; while (e < off + len && b[e]) e++; return td.decode(b.subarray(off, e)); }
+function octal(b, off, len) { if (b[off] & 0x80) { let n = 0; for (let i = off + 1; i < off + len; i++) n = n * 256 + b[i]; return n; } const s = cstr(b, off, len).trim(); return s ? parseInt(s, 8) : 0; }
+async function untar(reader, onEntry) {
+  const q = new ByteQueue(); let ended = false, longName = null, pax = null, zeros = 0;
+  const fill = async n => { while (q.length < n && !ended) { const r = await reader.read(); if (r.done) ended = true; else q.push(r.value); } return q.length >= n; };
+  while (await fill(512)) {
+    const h = q.take(512);
+    if (h.every(b => b === 0)) { if (++zeros >= 2) break; continue; }
+    zeros = 0;
+    const size = octal(h, 124, 12), type = h[156] ? String.fromCharCode(h[156]) : '0';
+    let name = cstr(h, 0, 100);
+    if (cstr(h, 257, 5) === 'ustar') { const pre = cstr(h, 345, 155); if (pre) name = pre + '/' + name; }
+    const padded = Math.ceil(size / 512) * 512;
+    if (!(await fill(padded))) { onEntry(null); break; }
+    if (type === 'L') { longName = cstr(q.take(padded), 0, size); continue; }
+    if (type === 'x') { const m = td.decode(q.take(padded).subarray(0, size)).match(/\d+ path=([^\n]*)\n/); if (m) pax = m[1]; continue; }
+    if (longName) { name = longName; longName = null; }
+    if (pax) { name = pax; pax = null; }
+    if (type === '0' || type === '7') { onEntry(name, q.parts(size)); q.parts(padded - size); } else q.parts(padded);
+  }
+}
+async function readUnityPackage(blob, onProgress) {
+  const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  let read = 0;
+  let stream = blob.stream().pipeThrough(new TransformStream({ transform(c, ctl) { read += c.byteLength; if (onProgress) onProgress(read / (blob.size || 1)); ctl.enqueue(c); } }));
+  if (head[0] === 0x1f && head[1] === 0x8b) {
+    if ('DecompressionStream' in window) stream = stream.pipeThrough(new DecompressionStream('gzip'));
+    else { const f = await fflateLib(); stream = new Blob([f.gunzipSync(new Uint8Array(await blob.arrayBuffer()))]).stream(); }
+  }
+  const map = new Map(); let truncated = false;
+  await untar(stream.getReader(), (name, parts) => {
+    if (name === null) { truncated = true; return; }
+    const p = name.replace(/^\.?\//, '').split('/').filter(Boolean);
+    if (p.length !== 2) return;
+    const guid = p[0].toLowerCase(); let e = map.get(guid); if (!e) map.set(guid, e = { guid });
+    if (p[1] === 'asset') e.blob = new Blob(parts);
+    else if (p[1] === 'asset.meta') e.meta = td.decode(concat(parts));
+    else if (p[1] === 'pathname') e.path = td.decode(concat(parts)).split('\n')[0].trim();
+    else if (p[1] === 'preview.png') e.preview = new Blob(parts, { type: 'image/png' });
+  });
+  return { entries: [...map.values()], truncated };
+}
+function projectPath(p) { p = p.replace(/\\/g, '/'); if (p.startsWith('Assets/')) return p; const j = p.indexOf('/Assets/'); return j >= 0 ? p.slice(j + 1) : p; }
+async function readLoose(list) {
+  const entries = [], metas = new Map();
+  for (const f of list) if (f.path.toLowerCase().endsWith('.meta')) metas.set(f.path.slice(0, -5), f);
+  for (const f of list) {
+    if (f.path.toLowerCase().endsWith('.meta') || /(^|\/)(\.DS_Store|Thumbs\.db)$/i.test(f.path) || f.path.startsWith('__MACOSX/')) continue;
+    if (extOf(f.path) === 'unitypackage') { const r = await readUnityPackage(f.blob, p => busy.set(p, 'Unpacking ' + baseOf(f.path))); entries.push(...r.entries); continue; }
+    const mf = metas.get(f.path); const meta = mf ? await mf.blob.text() : null;
+    const g = meta && meta.match(/guid:\s*([0-9a-fA-F]{32})/);
+    entries.push({ guid: g ? g[1].toLowerCase() : 'x' + hashStr(f.path), path: projectPath(f.path), blob: f.blob, meta });
+  }
+  return entries;
+}
+async function readZip(file) {
+  const f = await fflateLib();
+  let files;
+  try { files = f.unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: x => !x.name.endsWith('/') }); }
+  catch (e) { throw new Error('This ZIP file couldn’t be opened (' + (e.message || e) + ').'); }
+  return readLoose(Object.entries(files).map(([path, bytes]) => ({ path, blob: new Blob([bytes]) })));
+}
+async function filesFromDrop(dt) {
+  const items = [...(dt.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!items.length || items.every(e => e.isFile)) return [...dt.files];
+  const out = [];
+  const walk = async (entry, path) => {
+    if (entry.isFile) { const f = await new Promise((res, rej) => entry.file(res, rej)); f._path = path + entry.name; out.push(f); }
+    else if (entry.isDirectory) { const r = entry.createReader(); let batch; do { batch = await new Promise((res, rej) => r.readEntries(res, rej)); for (const e of batch) await walk(e, path + entry.name + '/'); } while (batch.length); }
+  };
+  for (const e of items) await walk(e, '');
+  return out;
+}
+function buildPackage(name, entries) {
+  const seen = new Set(), assets = [];
+  for (const e of entries) {
+    if (!e.blob || !e.path) continue;
+    const path = e.path.replace(/\\/g, '/').replace(/^\/+/, '');
+    let guid = (e.guid || '').toLowerCase(); if (!guid || seen.has(guid)) guid = 'x' + hashStr(path + assets.length); seen.add(guid);
+    const ext = extOf(path);
+    assets.push({ guid, path, name: baseOf(path), stem: stemOf(path), ext, kind: kindOf(ext), blob: e.blob, size: e.blob.size, meta: e.meta || null, preview: e.preview || null, folder: dirOf(path) });
+  }
+  assets.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' }));
+  const pkg = { name, assets, byGuid: new Map(), byPath: new Map(), byName: new Map(), byStem: new Map(), mats: new Map(), matByName: new Map(), size: 0 };
+  assets.forEach((a, i) => { a.i = i; pkg.byGuid.set(a.guid, a); pkg.byPath.set(a.path.toLowerCase(), a); push(pkg.byName, a.name.toLowerCase(), a); push(pkg.byStem, a.stem.toLowerCase(), a); pkg.size += a.size; });
+  return pkg;
+}
+
+// ---------- Unity text formats ----------
+const NUM = '(-?[\\d.]+(?:[eE][-+]?\\d+)?)';
+function unityDocs(text) {
+  const docs = new Map(), marks = [];
+  for (const m of text.matchAll(/^--- !u!(\d+) &(-?\d+)( stripped)?.*$/gm)) marks.push({ cls: +m[1], id: m[2], stripped: !!m[3], start: m.index, bodyStart: m.index + m[0].length + 1 });
+  marks.forEach((k, i) => { const body = text.slice(k.bodyStart, i + 1 < marks.length ? marks[i + 1].start : text.length); docs.set(k.id, { ...k, body, type: (body.match(/^(\w+):/) || [])[1] }); });
+  return docs;
+}
+function refIn(body, key) { const m = body.match(new RegExp('\\b' + key + ':\\s*\\{fileID:\\s*(-?\\d+)(?:,\\s*guid:\\s*([0-9a-fA-F]{32}))?')); return m ? { fileID: m[1], guid: m[2] ? m[2].toLowerCase() : null } : null; }
+function vecIn(body, key) { const m = body.match(new RegExp('\\b' + key + ':\\s*\\{x:\\s*' + NUM + ',\\s*y:\\s*' + NUM + '(?:,\\s*z:\\s*' + NUM + ')?(?:,\\s*w:\\s*' + NUM + ')?\\}')); return m ? m.slice(1).filter(v => v !== undefined).map(Number) : null; }
+function colorIn(body, key) { const m = body.match(new RegExp('\\b' + key + ':\\s*\\{r:\\s*' + NUM + ',\\s*g:\\s*' + NUM + ',\\s*b:\\s*' + NUM + ',\\s*a:\\s*' + NUM + '\\}')); return m ? m.slice(1, 5).map(Number) : null; }
+function listRefs(body, key) {
+  const i = body.search(new RegExp('^\\s*' + key + ':', 'm')); if (i < 0) return [];
+  const lines = body.slice(i).replace(/^\n/, '').split('\n'); if (/:\s*\[\]/.test(lines[0])) return [];
+  const ind = lines[0].match(/^\s*/)[0].length, out = [];
+  for (let k = 1; k < lines.length; k++) {
+    const L = lines[k]; if (!L.trim()) continue; const li = L.match(/^\s*/)[0].length;
+    if (li < ind || (li === ind && !L.trimStart().startsWith('-'))) break;
+    const m = L.match(/\{fileID:\s*(-?\d+)(?:,\s*guid:\s*([0-9a-fA-F]{32}))?/); if (m) out.push({ fileID: m[1], guid: m[2] ? m[2].toLowerCase() : null });
+  }
+  return out;
+}
+const nameOf = body => unq((body.match(/m_Name:\s*(.*)/) || [])[1] || '');
+function parseMods(body) {
+  const out = [];
+  for (const m of body.matchAll(/-\s*target:\s*\{fileID:\s*(-?\d+)(?:,\s*guid:\s*([0-9a-fA-F]{32}))?[^}\n]*\}\s*\n\s*propertyPath:\s*(.*)\n\s*value:\s*(.*)\n\s*objectReference:\s*\{fileID:\s*(-?\d+)(?:,\s*guid:\s*([0-9a-fA-F]{32}))?/g))
+    out.push({ target: { fileID: m[1], guid: m[2] ? m[2].toLowerCase() : null }, path: m[3].trim(), value: m[4], ref: m[6] ? { fileID: m[5], guid: m[6].toLowerCase() } : null });
+  return out;
+}
+function parseMat(text) {
+  if (!/^%YAML/.test(text) && !/^\s*Material:/m.test(text.slice(0, 400))) return null;
+  const tex = {}, colors = {}, floats = {};
+  const T2 = '\\s*\\n\\s*m_Texture:\\s*\\{fileID:\\s*(-?\\d+)(?:,\\s*guid:\\s*([0-9a-fA-F]{32}))?[^\\n]*\\n\\s*m_Scale:\\s*\\{x:\\s*' + NUM + ',\\s*y:\\s*' + NUM + '\\}\\s*\\n\\s*m_Offset:\\s*\\{x:\\s*' + NUM + ',\\s*y:\\s*' + NUM + '\\}';
+  for (const re of [new RegExp('-\\s+(_\\w+):' + T2, 'g'), new RegExp('name:\\s*(_\\w+)\\s*\\n\\s*second:' + T2, 'g')])
+    for (const m of text.matchAll(re)) if (m[3] && m[2] !== '0') tex[m[1]] = { guid: m[3].toLowerCase(), scale: [+m[4], +m[5]], offset: [+m[6], +m[7]] };
+  const C = '\\{r:\\s*' + NUM + ',\\s*g:\\s*' + NUM + ',\\s*b:\\s*' + NUM + ',\\s*a:\\s*' + NUM + '\\}';
+  for (const re of [new RegExp('-\\s+(_\\w+):\\s*' + C, 'g'), new RegExp('name:\\s*(_\\w+)\\s*\\n\\s*second:\\s*' + C, 'g')])
+    for (const m of text.matchAll(re)) colors[m[1]] = [+m[2], +m[3], +m[4], +m[5]];
+  for (const re of [new RegExp('^\\s*-\\s+(_\\w+):\\s*' + NUM + '\\s*$', 'gm'), new RegExp('name:\\s*(_\\w+)\\s*\\n\\s*second:\\s*' + NUM + '\\s*$', 'gm')])
+    for (const m of text.matchAll(re)) floats[m[1]] = +m[2];
+  const kw = new Set(((text.match(/m_ShaderKeywords:\s*(.*)/) || [])[1] || '').split(/\s+/).filter(Boolean));
+  const vk = text.match(/m_ValidKeywords:\s*\n((?:\s*-\s*\S+\s*\n)*)/); if (vk) for (const m of vk[1].matchAll(/-\s*(\S+)/g)) kw.add(m[1]);
+  return { name: nameOf(text), tex, colors, floats, kw, renderType: (text.match(/RenderType:\s*(\w+)/) || [])[1] || '' };
+}
+function metaInfo(a) {
+  if (a._mi) return a._mi;
+  const t = a.meta || '', ids = new Map(), ext = new Map(), clips = [], sprites = [];
+  const fr = t.indexOf('fileIDToRecycleName:');
+  if (fr >= 0) for (const line of t.slice(fr).split('\n').slice(1)) { const m = line.match(/^\s+(-?\d+):\s*(.*)$/); if (!m) break; ids.set(m[1], unq(m[2])); }
+  for (const m of t.matchAll(/-\s*first:\s*\n\s*(\d+):\s*(-?\d+)\s*\n\s*second:\s*(.*)/g)) ids.set(m[2], unq(m[3]));
+  for (const m of t.matchAll(/type:\s*UnityEngine:Material\s*\n\s*assembly:[^\n]*\n\s*name:\s*(.*)\n\s*second:\s*\{fileID:\s*-?\d+,\s*guid:\s*([0-9a-fA-F]{32})/g)) ext.set(unq(m[1]), m[2].toLowerCase());
+  const num = (k, d) => { const m = t.match(new RegExp('\\n\\s*' + k + ':\\s*' + NUM)); return m ? +m[1] : d; };
+  const ci = t.indexOf('clipAnimations:');
+  if (ci >= 0) for (const m of t.slice(ci).matchAll(/\n(\s*)- serializedVersion: \d+\s*\n\1  name: (.*)\n\1  takeName: (.*)\n[\s\S]*?\n\1  firstFrame: (-?[\d.]+)\s*\n\1  lastFrame: (-?[\d.]+)/g)) clips.push({ name: unq(m[2]), take: unq(m[3]), first: +m[4], last: +m[5] });
+  const ss = t.indexOf('spriteSheet:');
+  if (ss >= 0) {
+    let block = t.slice(ss + 12); const e = block.search(/\n {2}[A-Za-z]/); if (e >= 0) block = block.slice(0, e);
+    for (const it of block.split(/\n\s*- serializedVersion: \d+\s*(?=\n)/).slice(1)) {
+      const g = k => { const m = it.match(new RegExp('\\n\\s*' + k + ':\\s*(.*)')); return m ? unq(m[1]) : null; };
+      const s = { name: g('name'), x: +g('x'), y: +g('y'), w: +g('width'), h: +g('height'), id: g('internalID') };
+      if (s.name != null && s.w > 0 && s.h > 0) sprites.push(s);
+    }
+  }
+  return a._mi = { ids, ext, clips, globalScale: num('globalScale', 1) || 1, useFileScale: num('useFileScale', 1) !== 0,
+    tex: { normal: num('textureType', 0) === 1, height: num('convertToNormalMap', 0) === 1, point: num('filterMode', 1) === 0, clamp: num('wrapU', num('wrapMode', 0)) === 1, ppu: num('spritePixelsToUnits', 100) || 100, sprites } };
+}
+
+// ---------- pictures ----------
+function decodeTGA(buf) {
+  const d = new Uint8Array(buf), idLen = d[0], cmType = d[1], type = d[2];
+  const cmStart = d[3] | d[4] << 8, cmLen = d[5] | d[6] << 8, cmDepth = d[7];
+  const w = d[12] | d[13] << 8, h = d[14] | d[15] << 8, bpp = d[16], desc = d[17];
+  if (!w || !h) throw new Error('Not a TGA picture');
+  let p = 18 + idLen; const cmB = Math.ceil(cmDepth / 8), pal = cmType === 1 ? d.subarray(p, p + cmLen * cmB) : null; if (pal) p += cmLen * cmB;
+  const base = type & 7, rle = type >= 9, B = Math.ceil(bpp / 8), out = new Uint8ClampedArray(w * h * 4);
+  const useA = bpp === 32 && (desc & 15) > 0;
+  const color = (src, i, o, bits) => {
+    if (bits >= 24) { out[o] = src[i + 2]; out[o + 1] = src[i + 1]; out[o + 2] = src[i]; out[o + 3] = bits === 32 && useA ? src[i + 3] : 255; }
+    else if (bits === 16 || bits === 15) { const v = src[i] | src[i + 1] << 8; out[o] = (v >> 10 & 31) * 255 / 31; out[o + 1] = (v >> 5 & 31) * 255 / 31; out[o + 2] = (v & 31) * 255 / 31; out[o + 3] = 255; }
+    else { out[o] = out[o + 1] = out[o + 2] = src[i]; out[o + 3] = 255; }
+  };
+  const put = (si, k) => {
+    let x = k % w, y = (k / w) | 0; if (!(desc & 0x20)) y = h - 1 - y; if (desc & 0x10) x = w - 1 - x; const o = (y * w + x) * 4;
+    if (base === 1) { const idx = (B === 2 ? d[si] | d[si + 1] << 8 : d[si]) - cmStart; color(pal, idx * cmB, o, cmDepth); }
+    else if (base === 3) { out[o] = out[o + 1] = out[o + 2] = d[si]; out[o + 3] = B === 2 ? d[si + 1] : 255; }
+    else color(d, si, o, bpp);
+  };
+  const n = w * h;
+  if (!rle) for (let k = 0; k < n; k++) put(p + k * B, k);
+  else { let k = 0; while (k < n && p < d.length) { const c = d[p++], cnt = (c & 127) + 1; if (c & 128) { for (let j = 0; j < cnt && k < n; j++) put(p, k++); p += B; } else for (let j = 0; j < cnt && k < n; j++) { put(p, k++); p += B; } } }
+  if (useA) { let any = false; for (let i = 3; i < out.length; i += 4) if (out[i]) { any = true; break; } if (!any) for (let i = 3; i < out.length; i += 4) out[i] = 255; }
+  return new ImageData(out, w, h);
+}
+function decodePSD(buf) {
+  const dv = new DataView(buf), d = new Uint8Array(buf);
+  if (dv.getUint32(0) !== 0x38425053) throw new Error('Not a PSD picture');
+  const ver = dv.getUint16(4), ch = dv.getUint16(12), h = dv.getUint32(14), w = dv.getUint32(18), depth = dv.getUint16(22), mode = dv.getUint16(24);
+  let p = 26; const cmLen = dv.getUint32(p), cmData = d.subarray(p + 4, p + 4 + cmLen); p += 4 + cmLen;
+  p += 4 + dv.getUint32(p);
+  let mergedAlpha = null;
+  const lmLen = ver === 2 ? Number(dv.getBigUint64(p)) : dv.getUint32(p), lmStart = p + (ver === 2 ? 8 : 4);
+  if (lmLen > 0) { const liLen = ver === 2 ? Number(dv.getBigUint64(lmStart)) : dv.getUint32(lmStart); if (liLen > 0) mergedAlpha = dv.getInt16(lmStart + (ver === 2 ? 8 : 4)) < 0; }
+  p = lmStart + lmLen;
+  const comp = dv.getUint16(p); p += 2;
+  if (depth === 1) throw new Error('1-bit PSD pictures aren’t supported');
+  const bpc = depth / 8, plane = w * h * bpc, planes = [];
+  if (comp === 0) for (let c = 0; c < ch; c++) { planes.push(d.subarray(p, p + plane)); p += plane; }
+  else if (comp === 1) {
+    const cs = ver === 2 ? 4 : 2, counts = new Array(ch * h);
+    for (let i = 0; i < ch * h; i++) { counts[i] = cs === 4 ? dv.getUint32(p) : dv.getUint16(p); p += cs; }
+    for (let c = 0; c < ch; c++) {
+      const o8 = new Uint8Array(w * h * bpc); let o = 0;
+      for (let y = 0; y < h; y++) { const end = p + counts[c * h + y], rowEnd = o + w * bpc; while (p < end && o < rowEnd) { let n = d[p++]; if (n > 127) n -= 256; if (n >= 0) { for (let k = 0; k <= n; k++) o8[o++] = d[p++]; } else if (n !== -128) { const v = d[p++]; for (let k = 0; k < 1 - n; k++) o8[o++] = v; } } p = end; o = rowEnd; }
+      planes.push(o8);
+    }
+  } else throw new Error('This PSD uses ZIP compression, which isn’t supported');
+  const get = (pl, i) => bpc === 1 ? pl[i] : bpc === 2 ? pl[i * 2] : Math.round(Math.pow(Math.min(1, Math.max(0, new DataView(pl.buffer, pl.byteOffset).getFloat32(i * 4))), 1 / 2.2) * 255);
+  const img = new ImageData(w, h), o = img.data;
+  const rgbA = ch > 3 && (mergedAlpha === true || mergedAlpha === null), grayA = ch > 1 && (mergedAlpha === true || mergedAlpha === null);
+  for (let i = 0; i < w * h; i++) {
+    let r, g, b, a = 255;
+    if (mode === 3) { r = get(planes[0], i); g = get(planes[1], i); b = get(planes[2], i); if (rgbA) a = get(planes[3], i); }
+    else if (mode === 1 || mode === 8) { r = g = b = get(planes[0], i); if (grayA) a = get(planes[1], i); }
+    else if (mode === 2) { const x = planes[0][i]; r = cmData[x]; g = cmData[256 + x]; b = cmData[512 + x]; }
+    else if (mode === 4) { const C = 255 - get(planes[0], i), M = 255 - get(planes[1], i), Y = 255 - get(planes[2], i), K = 255 - get(planes[3], i); r = 255 * (1 - C / 255) * (1 - K / 255); g = 255 * (1 - M / 255) * (1 - K / 255); b = 255 * (1 - Y / 255) * (1 - K / 255); }
+    else throw new Error('This PSD color mode isn’t supported');
+    o[i * 4] = r; o[i * 4 + 1] = g; o[i * 4 + 2] = b; o[i * 4 + 3] = a;
+  }
+  return img;
+}
+async function decodeTIFF(buf) {
+  const UTIF = (await lib(ADD + 'libs/utif.module.js')).default;
+  const ifds = UTIF.decode(buf); const page = ifds[0]; UTIF.decodeImage(buf, page);
+  const rgba = UTIF.toRGBA8(page); return new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), page.width, page.height);
+}
+const loadImg = url => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Picture couldn’t load')); i.src = url; });
+async function decodeRaw(a) {
+  const e = a.ext;
+  if (e === 'svg') { const i = await loadImg(urlOf(a.blob, 'svg')); return { src: i, w: i.naturalWidth || 512, h: i.naturalHeight || 512 }; }
+  if (BROWSER_IMG.has(e)) { const bm = await createImageBitmap(a.blob); return { src: bm, w: bm.width, h: bm.height }; }
+  const buf = await a.blob.arrayBuffer(); let id;
+  if (e === 'tga') id = decodeTGA(buf);
+  else if (e === 'psd' || e === 'psb') id = decodePSD(buf);
+  else if (e === 'tif' || e === 'tiff') { try { const bm = await createImageBitmap(a.blob); return { src: bm, w: bm.width, h: bm.height }; } catch { id = await decodeTIFF(buf); } }
+  else return null;
+  const c = document.createElement('canvas'); c.width = id.width; c.height = id.height; c.getContext('2d').putImageData(id, 0, 0);
+  return { src: c, w: id.width, h: id.height };
+}
+const imgCache = new Map();
+function decodeImage(a, max = 2048) {
+  const key = a.guid + '@' + max;
+  if (imgCache.has(key)) { const v = imgCache.get(key); imgCache.delete(key); imgCache.set(key, v); return v; }
+  const p = decodeRaw(a).then(r => {
+    if (!r) return null;
+    const s = Math.min(1, max / Math.max(r.w, r.h)); let c;
+    if (r.src instanceof HTMLCanvasElement && s === 1) c = r.src;
+    else { c = document.createElement('canvas'); c.width = Math.max(1, Math.round(r.w * s)); c.height = Math.max(1, Math.round(r.h * s)); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(r.src, 0, 0, c.width, c.height); if (r.src.close) r.src.close(); }
+    c._w = r.w; c._h = r.h; return c;
+  }).catch(err => { console.warn('Picture', a.path, err); return null; });
+  imgCache.set(key, p); while (imgCache.size > 30) imgCache.delete(imgCache.keys().next().value);
+  return p;
+}
+
+// ---------- materials ----------
+const COLOR_KEYS = ['_BaseColor', '_Color', '_MainColor', '_Tint', '_TintColor', '_Albedo_Color', '_ColorTint', '_DiffuseColor'];
+const MAIN_KEYS = ['_BaseMap', '_BaseColorMap', '_MainTex', '_Albedo', '_AlbedoMap', '_MainTexture', '_BaseTexture', '_Base_Texture', '_Diffuse', '_DiffuseMap', '_DiffuseTexture', '_Texture', '_ColorMap', '_Tex', '_Atlas'];
+const NOT_MAIN = /normal|bump|mask|metal|emiss|occl|detail|height|parallax|spec|rough|smooth|_ao\b|light|noise|dissolve|flow|cube|reflect|ramp|matcap|rim|outline|shadow|splat|blend/i;
+function mainTex(mi) {
+  const has = k => mi.tex[k] && S.pkg.byGuid.has(mi.tex[k].guid);
+  for (const k of MAIN_KEYS) if (has(k)) return mi.tex[k];
+  const ks = Object.keys(mi.tex).filter(k => has(k) && !NOT_MAIN.test(k));
+  return ks.length ? mi.tex[ks.find(k => /base|main|albedo|diffuse|color|tex/i.test(k)) || ks[0]] : null;
+}
+const matColor = mi => { for (const k of COLOR_KEYS) if (mi.colors[k]) return mi.colors[k]; return null; };
+const texCache = new Map();
+function textureFor(guid, srgb, scale, offset) {
+  const key = [guid, srgb ? 1 : 0, scale || '', offset || ''].join('|');
+  if (!texCache.has(key)) texCache.set(key, (async () => {
+    const a = S.pkg.byGuid.get(guid); if (!a || a.kind !== 'image') return null;
+    const c = await decodeImage(a, 2048); if (!c) return null;
+    const T = await three(); const t = new T.Texture(c); t.needsUpdate = true; t.name = a.stem; t.userData.asset = a.guid;
+    t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace;
+    const ti = metaInfo(a).tex; t.wrapS = t.wrapT = ti.clamp ? T.ClampToEdgeWrapping : T.RepeatWrapping;
+    if (ti.point) { t.magFilter = T.NearestFilter; t.minFilter = T.NearestMipmapNearestFilter; } else t.anisotropy = 8;
+    if (scale) t.repeat.set(scale[0], scale[1]); if (offset) t.offset.set(offset[0], offset[1]);
+    return t;
+  })());
+  return texCache.get(key);
+}
+const matCache = new Map();
+let defMat = null;
+async function defaultMat() { const T = await three(); return defMat || (defMat = new T.MeshStandardMaterial({ name: 'Default', color: 0xbfbfbf, roughness: 0.6 })); }
+function unityMaterial(guid) { if (!matCache.has(guid)) matCache.set(guid, buildUnityMat(guid)); return matCache.get(guid); }
+async function buildUnityMat(guid) {
+  const T = await three(), a = S.pkg.byGuid.get(guid), mi = S.pkg.mats.get(guid);
+  const m = new T.MeshStandardMaterial({ name: (mi && mi.name) || (a && a.stem) || 'Material', roughness: 0.6, metalness: 0 });
+  if (!mi) { m.color.set(0xbfbfbf); return m; }
+  const f = mi.floats, col = matColor(mi);
+  if (col) { m.color.setRGB(col[0], col[1], col[2], T.SRGBColorSpace); m.opacity = col[3]; }
+  const main = mainTex(mi), sc = main && main.scale, of = main && main.offset;
+  if (main) m.map = await textureFor(main.guid, true, sc, of);
+  const nrm = mi.tex._BumpMap || mi.tex._NormalMap;
+  if (nrm) { const ta = S.pkg.byGuid.get(nrm.guid); if (ta && !metaInfo(ta).tex.height) { m.normalMap = await textureFor(nrm.guid, false, sc || nrm.scale, of || nrm.offset); const bs = f._BumpScale ?? f._NormalScale; if (bs != null) m.normalScale.set(bs, bs); } }
+  const ec = mi.colors._EmissionColor || mi.colors._EmissiveColor, em = mi.tex._EmissionMap || mi.tex._EmissiveColorMap;
+  if (ec && (mi.kw.has('_EMISSION') || em) && ec[0] + ec[1] + ec[2] > 0.001) { const mx = Math.max(ec[0], ec[1], ec[2], 1); m.emissive.setRGB(ec[0] / mx, ec[1] / mx, ec[2] / mx, T.SRGBColorSpace); m.emissiveIntensity = mx; if (em) m.emissiveMap = await textureFor(em.guid, true, sc, of); }
+  if (mi.tex._OcclusionMap) { m.aoMap = await textureFor(mi.tex._OcclusionMap.guid, false, sc, of); m.aoMapIntensity = f._OcclusionStrength ?? 1; }
+  m.metalness = Math.min(1, Math.max(0, f._Metallic ?? 0));
+  const sm = f._Smoothness ?? f._Glossiness; if (sm != null) m.roughness = Math.min(1, Math.max(0.04, 1 - sm));
+  const cut = mi.kw.has('_ALPHATEST_ON') || f._AlphaClip === 1 || f._Mode === 1 || mi.renderType === 'TransparentCutout';
+  const trans = mi.kw.has('_ALPHABLEND_ON') || mi.kw.has('_ALPHAPREMULTIPLY_ON') || mi.kw.has('_SURFACE_TYPE_TRANSPARENT') || f._Surface === 1 || f._Mode === 2 || f._Mode === 3 || mi.renderType === 'Transparent';
+  if (cut) m.alphaTest = f._Cutoff ?? 0.5;
+  if (trans) { m.transparent = true; m.depthWrite = false; } else if (!cut) m.opacity = 1;
+  if (f._Cull === 0 || f._CullMode === 0 || f._DoubleSidedEnable === 1) m.side = T.DoubleSide;
+  return m;
+}
+const fileMatCache = new WeakMap();
+async function fileMaterial(fm, M) {
+  if (!fm) return defaultMat();
+  if (fileMatCache.has(fm)) return fileMatCache.get(fm);
+  const T = await three();
+  const good = t => t && t.image && t.image.src !== MISSING_PNG && (t.image.width || t.image.videoWidth || (t.image.data && t.image.data.length)) ? t : null;
+  let m;
+  if (fm.isMeshStandardMaterial) { m = fm; for (const k of ['map', 'normalMap', 'emissiveMap', 'aoMap', 'roughnessMap', 'metalnessMap', 'alphaMap']) if (m[k] && !good(m[k])) m[k] = null; }
+  else {
+    m = new T.MeshStandardMaterial({ name: fm.name || 'Material', roughness: 0.7, metalness: 0 });
+    if (fm.color) m.color.copy(fm.color);
+    const map = good(fm.map); if (map) { m.map = map; map.colorSpace = T.SRGBColorSpace; }
+    const nm = good(fm.normalMap); if (nm) m.normalMap = nm;
+    if (fm.emissive) m.emissive.copy(fm.emissive); const emm = good(fm.emissiveMap); if (emm) m.emissiveMap = emm;
+    const am = good(fm.alphaMap); if (am) m.alphaMap = am;
+    m.opacity = fm.opacity ?? 1; m.transparent = !!fm.transparent && m.opacity < 1; m.alphaTest = fm.alphaTest || 0; m.side = fm.side; m.vertexColors = !!fm.vertexColors;
+    if (m.map && M) { const asset = M.urlAsset.get(m.map.image.currentSrc || m.map.image.src); if (asset && metaInfo(asset).tex.point) { m.map.magFilter = T.NearestFilter; m.map.minFilter = T.NearestMipmapNearestFilter; m.map.needsUpdate = true; } }
+  }
+  fileMatCache.set(fm, m); return m;
+}
+function nearest(list, path) { if (list.length === 1) return list[0]; let best = list[0], bs = -1; for (const x of list) { let i = 0; const n = Math.min(x.path.length, path.length); while (i < n && x.path[i] === path[i]) i++; if (i > bs) { bs = i; best = x; } } return best; }
+function autoMaterial(slot, a, M, fm) {
+  const ext = metaInfo(a).ext.get(slot); if (ext && S.pkg.mats.has(ext)) return { guid: ext, how: 'link' };
+  const tex = fm && fm.map && fm.map.image && M.urlAsset.get(fm.map.image.currentSrc || fm.map.image.src);
+  const names = [[slot, 'name'], [a.stem + '-' + slot, 'name'], [a.stem + '_' + slot, 'name'], [a.stem + ' ' + slot, 'name']]; if (tex) names.push([tex.stem, 'texture']);
+  for (const [n, how] of names) { const c = S.pkg.matByName.get(n.toLowerCase()); if (c && c.length) return { guid: nearest(c, a.path).guid, how }; }
+  const norm = s => s.toLowerCase().replace(/[\s_\-.]+/g, '').replace(/(material|mat)$/, '');
+  const ns = norm(slot); if (ns.length >= 3) for (const [k, list] of S.pkg.matByName) if (norm(k) === ns) return { guid: nearest(list, a.path).guid, how: 'name' };
+  if (M.slotCount === 1) { const here = [...S.pkg.mats.keys()].map(g => S.pkg.byGuid.get(g)).filter(x => x && x.folder === a.folder); if (here.length === 1) return { guid: here[0].guid, how: 'folder' }; }
+  return null;
+}
+async function materialForRef(r) {
+  if (!r || !r.guid || r.fileID === '0') return defaultMat();
+  if (S.pkg.mats.has(r.guid)) return unityMaterial(r.guid);
+  const src = S.pkg.byGuid.get(r.guid);
+  if (src && src.kind === 'model' && MODEL_OK.has(src.ext)) {
+    try {
+      const M = await loadModel(src), nm = metaInfo(src).ids.get(r.fileID); let fm = null, first = null;
+      M.scene.traverse(o => { if (o.isMesh) for (const x of [].concat(o.material)) { if (!first) first = x; if (!fm && nm && x && x.name === nm) fm = x; } });
+      fm = fm || first; const auto = fm && autoMaterial(fm.name, src, M, fm);
+      return auto ? unityMaterial(auto.guid) : fileMaterial(fm, M);
+    } catch { /* fall through */ }
+  }
+  return defaultMat();
+}
+
+// ---------- models ----------
+const refKey = u => { let s = String(u || ''); try { s = decodeURIComponent(s); } catch { /* keep */ } return s.replace(/\\/g, '/').replace(/^[a-z]:\//i, '/').replace(/^\.\//, '').trim().toLowerCase(); };
+function normPath(p) { const out = []; for (const s of p.split('/')) { if (!s || s === '.') continue; if (s === '..') out.pop(); else out.push(s); } return out.join('/'); }
+function findRef(ref, base) {
+  const k = refKey(ref); if (!k) return null; const b = baseOf(k);
+  if (!k.startsWith('/')) { const hit = S.pkg.byPath.get(normPath((base.folder ? base.folder + '/' : '') + k).toLowerCase()); if (hit) return hit; }
+  let list = S.pkg.byName.get(b);
+  if (!list || !list.length) list = (S.pkg.byStem.get(stemOf(b)) || []).filter(x => x.kind === 'image');
+  return list && list.length ? nearest(list, base.path) : null;
+}
+const isBinFBX = b => b.length > 20 && td.decode(b.subarray(0, 18)) === 'Kaydara FBX Binary';
+function fbxRefs(b) {
+  const s = new TextDecoder('latin1').decode(b), out = new Set();
+  for (const key of ['RelativeFilename', 'FileName', 'Filename']) { let i = 0; while ((i = s.indexOf(key, i)) >= 0) { i += key.length; if (s.charCodeAt(i) === 83 && i + 5 < b.length) { const len = b[i + 1] | b[i + 2] << 8 | b[i + 3] << 16 | b[i + 4] << 24; if (len > 0 && len < 2048) out.add(td.decode(b.subarray(i + 5, i + 5 + len))); } } }
+  return [...out];
+}
+function textRefs(s) { const out = new Set(); for (const m of s.matchAll(/[^"'<>|\r\n\t*?\x00]{1,260}?\.(?:png|jpe?g|tga|psd|psb|tiff?|bmp|gif|webp|bin)(?![\w])/gi)) { const r = m[0].trim(); out.add(r); if (/\s/.test(r)) out.add(r.split(/\s+/).pop()); } return [...out]; }
+function splitClips(clips, mi, T) {
+  if (!mi.clips.length || !clips.length) return clips;
+  const out = [];
+  for (const c of mi.clips) {
+    const src = clips.find(k => k.name === c.take) || clips.find(k => k.name.endsWith('|' + c.take)) || clips[0];
+    const tr = src.tracks.find(t => t.times.length > 2); let fps = 30;
+    if (tr) { const f = 1 / Math.max(1e-6, tr.times[1] - tr.times[0]); fps = [24, 25, 30, 48, 50, 60, 120].reduce((b, x) => Math.abs(x - f) < Math.abs(b - f) ? x : b, 30); }
+    try { const sub = T.AnimationUtils.subclip(src, c.name, Math.round(c.first), Math.round(c.last), fps); if (sub.duration > 0) out.push(sub); } catch { /* skip */ }
+  }
+  return out.length ? out : clips;
+}
+const modelCache = new Map();
+const loadModel = a => { if (!modelCache.has(a.guid)) modelCache.set(a.guid, loadModelNow(a)); return modelCache.get(a.guid); };
+async function loadModelNow(a) {
+  if (!MODEL_OK.has(a.ext)) throw new Error(appMsg(a.ext));
+  const T = await three(); const buf = await a.blob.arrayBuffer(), bytes = new Uint8Array(buf);
+  const urlMap = new Map(), urlAsset = new Map();
+  const addRef = async ref => {
+    const key = refKey(ref); if (!key || urlMap.has(key)) return;
+    const asset = findRef(ref, a); if (!asset) return;
+    let url;
+    if (asset.kind === 'image' && !BROWSER_IMG.has(asset.ext)) { const c = await decodeImage(asset, 4096); if (!c) return; url = URL.createObjectURL(await canvasBlob(c)); urls.push(url); }
+    else url = urlOf(asset.blob, asset.ext);
+    urlMap.set(key, url); if (!urlMap.has(baseOf(key))) urlMap.set(baseOf(key), url); urlAsset.set(url, asset);
+  };
+  let refs = [], mtlText = null;
+  if (a.ext === 'fbx' && isBinFBX(bytes)) refs = fbxRefs(bytes);
+  else if (!['glb', 'stl', 'ply'].includes(a.ext)) refs = textRefs(new TextDecoder('latin1').decode(bytes.length > 64e6 ? bytes.subarray(0, 64e6) : bytes));
+  if (a.ext === 'obj') { const ml = td.decode(bytes).match(/^mtllib\s+(.+?)\s*$/m); const mtl = ml && findRef(ml[1], a); if (mtl) { mtlText = await mtl.blob.text(); refs.push(...textRefs(mtlText)); } }
+  for (const r of refs) await addRef(r);
+  const mgr = new T.LoadingManager(), st = { total: 0, done: 0 };
+  mgr.onStart = (u, l, t) => { st.total = t; st.done = l; }; mgr.onProgress = (u, l, t) => { st.total = t; st.done = l; };
+  mgr.setURLModifier(u => { if (/^(blob|data):/i.test(u)) return u; const k = refKey(u); return urlMap.get(k) || urlMap.get(baseOf(k)) || (/\.(png|jpe?g|tga|psd|psb|tiff?|bmp|gif|webp|dds|exr|hdr)$/i.test(k) ? MISSING_PNG : u); });
+  mgr.addHandler(/\.(tga|tiff?|psd|psb|bmp|gif|webp)$/i, new T.TextureLoader(mgr));
+  let scene, clips = [];
+  if (a.ext === 'fbx') {
+    const { FBXLoader } = await lib(ADD + 'loaders/FBXLoader.js');
+    try { scene = new FBXLoader(mgr).parse(buf, ''); } catch (e) { throw new Error(/version/i.test(String(e && e.message)) ? 'This FBX file uses an old version of the format that web tools can’t read. You can still download it and open it in Blender.' : 'This FBX file couldn’t be read (' + ((e && e.message) || e) + ').'); }
+    clips = scene.animations || [];
+  } else if (a.ext === 'obj') {
+    const { OBJLoader } = await lib(ADD + 'loaders/OBJLoader.js'); const ol = new OBJLoader(mgr);
+    if (mtlText) { const { MTLLoader } = await lib(ADD + 'loaders/MTLLoader.js'); const mc = new MTLLoader(mgr).parse(mtlText, ''); mc.preload(); ol.setMaterials(mc); }
+    scene = ol.parse(td.decode(bytes));
+  } else if (a.ext === 'gltf' || a.ext === 'glb') {
+    const { GLTFLoader } = await lib(ADD + 'loaders/GLTFLoader.js');
+    const g = await new Promise((res, rej) => new GLTFLoader(mgr).parse(a.ext === 'glb' ? buf : td.decode(bytes), '', res, rej)).catch(e => { throw new Error('This glTF model couldn’t be read (' + ((e && e.message) || e) + ').'); });
+    scene = g.scene; clips = g.animations || [];
+  } else if (a.ext === 'dae') {
+    const { ColladaLoader } = await lib(ADD + 'loaders/ColladaLoader.js'); const r = new ColladaLoader(mgr).parse(td.decode(bytes), ''); scene = r.scene; clips = r.scene.animations || [];
+  } else if (a.ext === 'stl' || a.ext === 'ply') {
+    const L = a.ext === 'stl' ? (await lib(ADD + 'loaders/STLLoader.js')).STLLoader : (await lib(ADD + 'loaders/PLYLoader.js')).PLYLoader;
+    const g = new L().parse(buf); if (!g.attributes.normal) g.computeVertexNormals();
+    const vc = !!g.attributes.color; scene = new T.Group(); scene.add(new T.Mesh(g, new T.MeshStandardMaterial({ name: a.stem, color: vc ? 0xffffff : 0xc8c8c8, vertexColors: vc, roughness: 0.6 })));
+  } else if (a.ext === '3ds') { const { TDSLoader } = await lib(ADD + 'loaders/TDSLoader.js'); scene = new TDSLoader(mgr).parse(buf, ''); }
+  const t0 = performance.now(); while (st.done < st.total && performance.now() - t0 < 20000) await sleep(40);
+  const drop = []; scene.traverse(o => { if (o.isLight || o.isCamera) drop.push(o); }); drop.forEach(o => o.parent && o.parent.remove(o));
+  const meshes = []; scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const mi = metaInfo(a), usf = scene.userData && scene.userData.unitScaleFactor;
+  const importScale = (a.ext === 'fbx' && mi.useFileScale && usf ? usf / 100 : 1) * mi.globalScale;
+  const slots = new Set(); for (const m of meshes) for (const x of [].concat(m.material)) slots.add((x && x.name) || 'Material');
+  return { scene, clips: splitClips(clips, mi, T), meshes, importScale, urlAsset, slotCount: slots.size };
+}
+function hideExtras(meshes) {
+  const nm = m => m.userData.originalName || m.name || '', names = meshes.map(nm), hidden = { lod: 0, col: 0 };
+  for (const m of meshes) {
+    const n = nm(m);
+    if (/^(UCX|UBX|USP|UCP)_/i.test(n) || /(^|[_\s.-])(collider|collision|col)\d*$/i.test(n)) { m.visible = false; hidden.col++; continue; }
+    const lod = n.match(/^(.*?)[_\s.-]?LOD(\d+)$/i);
+    if (lod && +lod[2] > 0 && names.some(x => { const l = x.match(/^(.*?)[_\s.-]?LOD0$/i); return l && l[1].toLowerCase() === lod[1].toLowerCase(); })) { m.visible = false; hidden.lod++; }
+  }
+  if (meshes.length && meshes.every(m => !m.visible)) { meshes.forEach(m => { m.visible = true; }); hidden.lod = hidden.col = 0; }
+  return hidden;
+}
+const meshNameIs = (o, n) => !!n && (o.userData.originalName === n || o.name === n || (o.geometry && o.geometry.name === n) || o.name === n.replace(/\s/g, '_').replace(/[[\]./:]/g, ''));
+async function instantiateModel(a, opts = {}) {
+  const M = await loadModel(a); const { clone } = await lib(ADD + 'utils/SkeletonUtils.js');
+  const object = clone(M.scene); object.name = a.stem; object.scale.multiplyScalar(M.importScale);
+  const meshes = []; object.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const hidden = hideExtras(meshes), ov = opts.overrides || S.overrides.get(a.guid) || {}, slots = new Map();
+  for (const mesh of meshes) {
+    const out = [];
+    for (const fm of [].concat(mesh.material)) {
+      const key = (fm && fm.name) || 'Material'; let s = slots.get(key);
+      if (!s) {
+        s = { name: key, pick: ov[key] || 'auto', guid: null, how: 'file' };
+        if (s.pick === 'auto') { const r = autoMaterial(key, a, M, fm); if (r) { s.guid = r.guid; s.how = r.how; } }
+        else if (s.pick !== 'file' && S.pkg.mats.has(s.pick)) { s.guid = s.pick; s.how = 'picked'; }
+        s.mat = s.guid ? await unityMaterial(s.guid) : await fileMaterial(fm, M);
+        slots.set(key, s);
+      }
+      out.push(s.mat);
+    }
+    mesh.material = Array.isArray(mesh.material) ? out : out[0];
+  }
+  return { object, clips: M.clips, slots: [...slots.values()], hidden, M };
+}
+function setMatAt(mesh, i, mat) { if (Array.isArray(mesh.material)) { if (i < mesh.material.length) { const arr = mesh.material.slice(); arr[i] = mat; mesh.material = arr; } } else if (i === 0) mesh.material = mat; }
+function findNode(root, name) { let f = null; if (name) root.traverse(o => { if (!f && meshNameIs(o, name)) f = o; }); return f; }
+
+// ---------- prefabs ----------
+const builtinGeos = new Map();
+async function builtinGeo(id) {
+  if (builtinGeos.has(id)) return builtinGeos.get(id);
+  const T = await three(); let g = null;
+  if (id === '10202') g = new T.BoxGeometry(1, 1, 1); else if (id === '10207') g = new T.SphereGeometry(0.5, 32, 16);
+  else if (id === '10206') g = new T.CylinderGeometry(0.5, 0.5, 2, 24); else if (id === '10208') g = new T.CapsuleGeometry(0.5, 1, 8, 16);
+  else if (id === '10209') { g = new T.PlaneGeometry(10, 10); g.rotateX(-Math.PI / 2); } else if (id === '10210') { g = new T.PlaneGeometry(1, 1); g.rotateY(Math.PI); }
+  builtinGeos.set(id, g); return g;
+}
+function applyTR(node, body) {
+  const p = vecIn(body, 'm_LocalPosition'), q = vecIn(body, 'm_LocalRotation'), s = vecIn(body, 'm_LocalScale');
+  if (p) node.position.set(-p[0], p[1], p[2]); if (q && q.length === 4) node.quaternion.set(q[0], -q[1], -q[2], q[3]); if (s) node.scale.set(s[0], s[1], s[2]);
+}
+async function meshFromRef(ref, matRefs, goName, notes) {
+  const T = await three();
+  if (!ref || ref.fileID === '0') return null;
+  let geo, scale = 1;
+  if (ref.guid === BUILTIN) { geo = await builtinGeo(ref.fileID); if (!geo) return null; }
+  else {
+    const src = ref.guid && S.pkg.byGuid.get(ref.guid);
+    if (!src) { notes.add('Some parts use meshes that aren’t in this package.'); return null; }
+    if (src.kind !== 'model' || !MODEL_OK.has(src.ext)) return null;
+    const M = await loadModel(src), nm = metaInfo(src).ids.get(ref.fileID);
+    let m = (nm && M.meshes.find(x => meshNameIs(x, nm))) || (goName && M.meshes.find(x => meshNameIs(x, goName))) || (M.meshes.length === 1 ? M.meshes[0] : null);
+    if (!m) { const r = await instantiateModel(src); if (matRefs.length) { const mats = await Promise.all(matRefs.map(materialForRef)); r.object.traverse(o => { if (o.isMesh) mats.forEach((mt, i) => setMatAt(o, i, mt)); }); } return r.object; }
+    geo = m.geometry; scale = M.importScale;
+  }
+  const mats = await Promise.all(matRefs.map(materialForRef));
+  if (!mats.length) mats.push(await defaultMat());
+  let mat = mats[0];
+  if (geo.groups.length > 1) { const n = Math.max(...geo.groups.map(g => g.materialIndex)) + 1; mat = Array.from({ length: n }, (_, i) => mats[i] || mats[mats.length - 1]); }
+  const mesh = new T.Mesh(geo, mat); mesh.name = goName; mesh.scale.setScalar(scale);
+  return mesh;
+}
+async function spriteMesh(body) {
+  const T = await three(), ref = refIn(body, 'm_Sprite'); if (!ref || !ref.guid) return null;
+  const ta = S.pkg.byGuid.get(ref.guid); if (!ta || ta.kind !== 'image') return null;
+  const ti = metaInfo(ta).tex, nm = metaInfo(ta).ids.get(ref.fileID), c = await decodeImage(ta, 2048); if (!c) return null;
+  let r = { x: 0, y: 0, w: c._w, h: c._h };
+  if (ti.sprites.length) r = ti.sprites.find(s => s.id === ref.fileID) || (nm && ti.sprites.find(s => s.name === nm)) || ti.sprites[0];
+  const geo = new T.PlaneGeometry(r.w / ti.ppu, r.h / ti.ppu), uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (r.x + uv.getX(i) * r.w) / c._w, (r.y + uv.getY(i) * r.h) / c._h);
+  const m = new T.MeshBasicMaterial({ name: ta.stem, map: await textureFor(ta.guid, true), transparent: true, alphaTest: 0.02, side: T.DoubleSide });
+  const col = colorIn(body, 'm_Color'); if (col) { m.color.setRGB(col[0], col[1], col[2], T.SRGBColorSpace); m.opacity = col[3]; }
+  const mesh = new T.Mesh(geo, m); if (/m_FlipX:\s*1/.test(body)) mesh.scale.x = -1; if (/m_FlipY:\s*1/.test(body)) mesh.scale.y = -1;
+  return mesh;
+}
+const TP = /^m_Local(Position|Rotation|Scale)\.([xyzw])$/;
+function applyTransformMods(node, mods, posScale = 1, scaleMul = 1) {
+  const p = [-node.position.x / posScale, node.position.y / posScale, node.position.z / posScale];
+  const q = [node.quaternion.x, -node.quaternion.y, -node.quaternion.z, node.quaternion.w];
+  const s = [node.scale.x / scaleMul, node.scale.y / scaleMul, node.scale.z / scaleMul];
+  for (const m of mods) { const k = m.path.match(TP); const v = parseFloat(m.value); if (!k || !isFinite(v)) continue; const i = 'xyzw'.indexOf(k[2]); if (k[1] === 'Position') p[i] = v; else if (k[1] === 'Rotation') q[i] = v; else s[i] = v; }
+  node.position.set(-p[0] * posScale, p[1] * posScale, p[2] * posScale);
+  node.quaternion.set(q[0], -q[1], -q[2], q[3]).normalize();
+  node.scale.set(s[0] * scaleMul, s[1] * scaleMul, s[2] * scaleMul);
+}
+async function applyMods(sub, src, mods) {
+  const groups = new Map(); for (const m of mods) push(groups, m.target.fileID, m);
+  const tTargets = [...groups].filter(([, l]) => l.some(m => TP.test(m.path)));
+  const rootFid = (tTargets.find(([, l]) => l.some(m => m.path === 'm_RootOrder' || m.path.startsWith('m_LocalEulerAnglesHint'))) || (tTargets.length === 1 ? tTargets[0] : null) || [])[0];
+  const isModel = src.kind === 'model', ids = metaInfo(src).ids;
+  for (const [fid, list] of groups) {
+    const tm = list.filter(m => TP.test(m.path));
+    if (tm.length) {
+      let node = sub.nodes ? sub.nodes.get(fid) : null, posScale = 1, scaleMul = 1;
+      if (!node && isModel) node = findNode(sub.object, ids.get(fid));
+      if (!node && fid === rootFid) node = isModel ? (sub.object.children.length === 1 ? sub.object.children[0] : sub.object) : (sub.object.children.length === 1 ? sub.object.children[0] : sub.object);
+      if (node) { if (isModel) { if (node === sub.object) scaleMul = sub.M.importScale; else posScale = 1 / sub.M.importScale; } applyTransformMods(node, tm, posScale, scaleMul); }
+    }
+    for (const m of list) {
+      if (m.path === 'm_IsActive' && m.value.trim() === '0') { const n = (sub.gos && sub.gos.get(fid)) || (isModel && findNode(sub.object, ids.get(fid))); if (n) n.visible = false; }
+      if (m.path === 'm_Enabled' && m.value.trim() === '0' && sub.rends && sub.rends.get(fid)) sub.rends.get(fid).visible = false;
+      if (m.path === 'm_Name' && m.value.trim()) sub.object.name = unq(m.value);
+    }
+  }
+  const matMods = mods.filter(m => /^m_Materials\.Array\.data\[\d+\]$/.test(m.path) && m.ref && m.ref.guid && S.pkg.mats.has(m.ref.guid));
+  if (!matMods.length) return;
+  const byT = new Map(); for (const m of matMods) push(byT, m.target.fileID, m);
+  const meshes = []; sub.object.traverse(o => { if (o.isMesh && o.visible) meshes.push(o); });
+  let k = 0;
+  for (const [fid, list] of byT) {
+    let ms = sub.rends && sub.rends.get(fid) ? [sub.rends.get(fid)] : [];
+    if (!ms.length && isModel) { const nm = ids.get(fid); ms = nm ? meshes.filter(o => meshNameIs(o, nm) || (o.parent && meshNameIs(o.parent, nm))) : []; }
+    if (!ms.length) ms = byT.size === 1 ? meshes : (meshes[k] ? [meshes[k]] : []);
+    k++;
+    for (const m of list) { const i = +m.path.match(/\[(\d+)\]/)[1], mat = await unityMaterial(m.ref.guid); for (const o of ms) setMatAt(o, i, mat); }
+  }
+}
+async function buildPrefab(a, stack = []) {
+  const T = await three();
+  const out = { object: new T.Group(), nodes: new Map(), gos: new Map(), rends: new Map(), clips: [], notes: new Set() };
+  out.object.name = a.stem;
+  if (stack.includes(a.guid) || stack.length > 8) return out;
+  const text = await a.blob.text();
+  if (!/^%YAML/.test(text)) throw new Error('This prefab is saved in Unity’s binary format, so it can only be opened inside Unity.');
+  const docs = unityDocs(text), goDoc = new Map(), trDoc = new Map(), comps = new Map(), insts = [], stripped = [];
+  for (const d of docs.values()) {
+    if (d.cls === 1 && !d.stripped) goDoc.set(d.id, d);
+    else if (d.cls === 4 || d.cls === 224) { if (d.stripped) stripped.push(d); else trDoc.set(d.id, d); }
+    else if (d.cls === 1001 && d.type === 'PrefabInstance') insts.push(d);
+    if (!d.stripped && ![1, 4, 224, 1001].includes(d.cls)) { const g = refIn(d.body, 'm_GameObject'); if (g) push(comps, g.fileID, d); }
+  }
+  const skinned = [];
+  const build = async t => {
+    const node = new T.Group(); out.nodes.set(t.id, node);
+    const gr = refIn(t.body, 'm_GameObject'), g = gr && goDoc.get(gr.fileID);
+    node.name = g ? nameOf(g.body) : 'GameObject'; if (g) out.gos.set(g.id, node);
+    applyTR(node, t.body);
+    if (g && /m_IsActive:\s*0/.test(g.body)) node.visible = false;
+    const cs = (g && comps.get(g.id)) || [];
+    const mf = cs.find(c => c.cls === 33), mr = cs.find(c => c.cls === 23), smr = cs.find(c => c.cls === 137), sr = cs.find(c => c.cls === 212);
+    if (mf && mr && !/m_Enabled:\s*0/.test(mr.body)) { const mesh = await meshFromRef(refIn(mf.body, 'm_Mesh'), listRefs(mr.body, 'm_Materials'), node.name, out.notes); if (mesh) { node.add(mesh); out.rends.set(mr.id, mesh); } }
+    if (smr && !/m_Enabled:\s*0/.test(smr.body)) skinned.push({ mesh: refIn(smr.body, 'm_Mesh'), mats: listRefs(smr.body, 'm_Materials'), name: node.name });
+    if (sr && !/m_Enabled:\s*0/.test(sr.body)) { const sp = await spriteMesh(sr.body); if (sp) { node.add(sp); out.rends.set(sr.id, sp); } }
+    for (const c of listRefs(t.body, 'm_Children')) { const ct = trDoc.get(c.fileID); if (ct && !out.nodes.has(ct.id)) node.add(await build(ct)); }
+    return node;
+  };
+  for (const t of trDoc.values()) { const f = refIn(t.body, 'm_Father'); if (!f || f.fileID === '0') out.object.add(await build(t)); }
+  for (const inst of insts) {
+    const sr = refIn(inst.body, 'm_SourcePrefab'), src = sr && sr.guid && S.pkg.byGuid.get(sr.guid), mods = parseMods(inst.body);
+    let sub = null;
+    try {
+      if (src && src.kind === 'model' && MODEL_OK.has(src.ext)) { const r = await instantiateModel(src); sub = { object: r.object, M: r.M, clips: r.clips }; }
+      else if (src && src.kind === 'prefab') { sub = await buildPrefab(src, [...stack, a.guid]); sub.notes.forEach(n => out.notes.add(n)); }
+    } catch (e) { out.notes.add('A part couldn’t be read: ' + friendly(e)); }
+    if (!sub) { out.notes.add('Some parts come from files that aren’t in this package.'); continue; }
+    await applyMods(sub, src, mods);
+    out.clips.push(...(sub.clips || []));
+    const pr = refIn(inst.body, 'm_TransformParent');
+    ((pr && pr.fileID !== '0' && out.nodes.get(pr.fileID)) || out.object).add(sub.object);
+    for (const s of stripped) { const pi = refIn(s.body, 'm_PrefabInstance'); if (pi && pi.fileID === inst.id) { const co = refIn(s.body, 'm_CorrespondingSourceObject'); out.nodes.set(s.id, (co && sub.nodes && sub.nodes.get(co.fileID)) || sub.object); } }
+  }
+  for (let more = true; more;) { more = false; for (const t of trDoc.values()) { if (out.nodes.has(t.id)) continue; const f = refIn(t.body, 'm_Father'), pn = f && out.nodes.get(f.fileID); if (pn) { pn.add(await build(t)); more = true; } } }
+  if (skinned.length) {
+    const byModel = new Map(); for (const s of skinned) if (s.mesh && s.mesh.guid) push(byModel, s.mesh.guid, s);
+    for (const [g, list] of byModel) {
+      const src = S.pkg.byGuid.get(g);
+      if (!src || src.kind !== 'model' || !MODEL_OK.has(src.ext)) { out.notes.add('A character’s mesh isn’t in this package.'); continue; }
+      const r = await instantiateModel(src);
+      for (const s of list) { const mats = await Promise.all(s.mats.map(materialForRef)); r.object.traverse(o => { if (o.isMesh && (meshNameIs(o, s.name) || list.length === 1)) mats.forEach((mt, i) => setMatAt(o, i, mt)); }); }
+      out.object.add(r.object); out.clips.push(...r.clips);
+    }
+  }
+  return out;
+}
+
+// ---------- 3D view ----------
+const V = {};
+function visibleBox(obj) {
+  const T = THREE, box = new T.Box3(); obj.updateMatrixWorld(true);
+  obj.traverse(o => { if (!o.isMesh) return; let v = true; for (let p = o; p; p = p.parent) if (!p.visible) { v = false; break; } if (v) box.expandByObject(o); });
+  if (box.isEmpty()) box.setFromObject(obj);
+  if (box.isEmpty()) box.set(new T.Vector3(-0.5, -0.5, -0.5), new T.Vector3(0.5, 0.5, 0.5));
+  return box;
+}
+async function env(T, r) { const { RoomEnvironment } = await lib(ADD + 'environments/RoomEnvironment.js'); return new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; }
+async function viewer(host) {
+  const T = await three();
+  if (!V.r) {
+    const r = V.r = new T.WebGLRenderer({ antialias: true, alpha: true });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NeutralToneMapping;
+    V.scene = new T.Scene(); V.cam = new T.PerspectiveCamera(40, 1, 0.01, 2000);
+    V.scene.environment = await env(T, r); V.scene.environmentIntensity = 0.55;
+    V.scene.add(new T.HemisphereLight(0xfff4f8, 0x3a2b40, 0.9)); V.sun = new T.DirectionalLight(0xffffff, 1.7); V.scene.add(V.sun);
+    V.pivot = new T.Group(); V.scene.add(V.pivot);
+    const { OrbitControls } = await lib(ADD + 'controls/OrbitControls.js'); V.ctl = new OrbitControls(V.cam, r.domElement); V.ctl.enableDamping = true;
+    V.clock = new T.Clock(); V.ro = new ResizeObserver(fitSize);
+    const tick = () => { requestAnimationFrame(tick); if (!r.domElement.isConnected || document.hidden) return; const dt = Math.min(V.clock.getDelta(), 0.1); if (V.mixer && V.playing) V.mixer.update(dt); V.ctl.update(); r.render(V.scene, V.cam); };
+    tick();
+  }
+  host.prepend(V.r.domElement); V.ro.disconnect(); V.ro.observe(host); fitSize(); V.clock.getDelta();
+  return V;
+}
+function fitSize() { const h = V.r.domElement.parentElement; if (!h || !h.clientWidth) return; V.r.setSize(h.clientWidth, h.clientHeight, false); V.cam.aspect = h.clientWidth / h.clientHeight; V.cam.updateProjectionMatrix(); }
+function viewShow(obj, clips, keep) {
+  const T = THREE; V.pivot.clear(); V.mixer = null; V.playing = false; V.clips = clips || [];
+  if (V.grid) { V.scene.remove(V.grid); V.grid.geometry.dispose(); V.grid = null; }
+  V.pivot.position.set(0, 0, 0); V.pivot.add(obj);
+  const box = visibleBox(obj), size = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3());
+  V.pivot.position.set(-c.x, -box.min.y, -c.z);
+  V.rad = Math.max(size.length() / 2, 1e-4); V.h = size.y;
+  V.grid = new T.GridHelper(V.rad * 5, 20, 0x8a6f92, 0x3d2f44); V.grid.material.transparent = true; V.grid.material.opacity = 0.5; V.scene.add(V.grid);
+  V.sun.position.set(V.rad * 2, V.rad * 4, V.rad * 3);
+  if (!keep) resetView();
+  if (V.clips.length) V.mixer = new T.AnimationMixer(obj);
+}
+function resetView() { const r = V.rad || 1; V.cam.near = r / 200; V.cam.far = r * 200; V.cam.position.set(r * 1.4, V.h * 0.5 + r * 0.8, r * 2.2); V.ctl.target.set(0, V.h * 0.5, 0); V.cam.updateProjectionMatrix(); V.ctl.update(); }
+function viewTools(clips, extra) {
+  const bar = el('div', { class: 'vtools' }, btn('⟲ Reset view', resetView));
+  if (clips && clips.length) {
+    const sel = el('select', { title: 'Animations', onchange: e => play(+e.target.value) }, el('option', { value: -1, text: `🏃 ${clips.length} animation${clips.length > 1 ? 's' : ''}` }), ...clips.map((c, i) => el('option', { value: i, text: c.name || 'Animation ' + (i + 1) })));
+    const play = i => { if (!V.mixer) return; V.mixer.stopAllAction(); V.playing = i >= 0; if (i >= 0) V.mixer.clipAction(clips[i]).reset().play(); };
+    bar.append(sel);
+  }
+  if (extra) bar.append(extra);
+  return bar;
+}
+let TR = null, trLock = Promise.resolve();
+function render3DThumb(a) { const job = trLock.then(() => doThumb(a)); trLock = job.catch(() => {}); return job; }
+async function doThumb(a) {
+  const T = await three();
+  if (!TR) { const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(220, 220, false); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NeutralToneMapping; const sc = new T.Scene(); sc.environment = await env(T, r); sc.environmentIntensity = 0.55; sc.add(new T.HemisphereLight(0xffffff, 0x444444, 0.9)); const d = new T.DirectionalLight(0xffffff, 1.6); sc.add(d); TR = { r, sc, d, cam: new T.PerspectiveCamera(32, 1, 0.01, 2000) }; }
+  const built = a.kind === 'prefab' ? await buildPrefab(a) : await instantiateModel(a);
+  const g = new T.Group(); g.add(built.object); TR.sc.add(g);
+  const box = visibleBox(g), size = box.getSize(new T.Vector3()); g.position.sub(box.getCenter(new T.Vector3()));
+  const r = Math.max(size.length() / 2, 1e-4), dist = r / Math.sin(T.MathUtils.degToRad(16)) * 1.04;
+  TR.cam.position.copy(new T.Vector3(1, 0.75, 1.35).normalize().multiplyScalar(dist)); TR.cam.near = dist / 100; TR.cam.far = dist * 10; TR.cam.lookAt(0, 0, 0); TR.cam.updateProjectionMatrix(); TR.d.position.set(r * 2, r * 4, r * 3);
+  TR.r.render(TR.sc, TR.cam); const blob = await new Promise(res => TR.r.domElement.toBlob(res, 'image/png')); TR.sc.remove(g);
+  if (!blob) return null; const u = URL.createObjectURL(blob); urls.push(u); return u;
+}
+
+// ---------- export ----------
+async function zipItems(items, label, quiet) {
+  const ff = await fflateLib(), chunks = []; let zerr = null, fails = 0;
+  const zip = new ff.Zip((err, data) => { if (err) zerr = err; else chunks.push(data); });
+  const used = new Set();
+  for (let i = 0; i < items.length; i++) {
+    if (!quiet && busy.cancelled) { zip.terminate(); throw new Cancel(); }
+    const it = items[i]; if (!quiet) busy.set(i / items.length, (label || 'Adding') + ' ' + baseOf(it.path));
+    let data = null; try { data = await it.get(); } catch (e) { console.warn(it.path, e); fails++; }
+    if (!data) continue;
+    let p = it.path, n = 2; while (used.has(p.toLowerCase())) p = it.path.replace(/(\.[^./]*)?$/, ` (${n++})$1`); used.add(p.toLowerCase());
+    const f = it.store ? new ff.ZipPassThrough(p) : new ff.ZipDeflate(p, { level: 6 });
+    zip.add(f); f.push(data, true); if (zerr) throw zerr;
+    if (i % 3 === 2) await sleep(0);
+  }
+  zip.end(); return { blob: new Blob(chunks, { type: 'application/zip' }), fails };
+}
+async function exportGLB(obj, clips, maxTex = 2048) {
+  const { GLTFExporter } = await lib(ADD + 'exporters/GLTFExporter.js');
+  obj.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of ['map', 'normalMap', 'emissiveMap', 'aoMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'bumpMap']) if (m && m[k] && !(m[k].image && (m[k].image.width || (m[k].image.data && m[k].image.data.length)))) m[k] = null; });
+  const seen = new Set(), anims = (clips || []).filter(c => !seen.has(c) && seen.add(c));
+  const res = await new GLTFExporter().parseAsync(obj, { binary: true, animations: anims, onlyVisible: true, maxTextureSize: maxTex });
+  return new Blob([res], { type: 'model/gltf-binary' });
+}
+async function glbOf(a, maxTex) { const b = a.kind === 'prefab' ? await buildPrefab(a) : await instantiateModel(a); return exportGLB(b.object, b.clips, maxTex); }
+const zipBase = () => safeName(stemOf(S.pkg.name));
+const canGLB = a => a.kind === 'prefab' || (a.kind === 'model' && MODEL_OK.has(a.ext));
+async function runExport(title, fn) {
+  busy.show(title, true);
+  try { await fn(); } catch (e) { if (!(e instanceof Cancel)) { console.error(e); showError(friendly(e)); } } finally { busy.hide(); }
+}
+function downloadAllDialog() {
+  const o = { png: true, glb: false, meta: false };
+  const chk = (k, text) => el('label', {}, el('input', { type: 'checkbox', checked: o[k], onchange: e => { o[k] = e.target.checked; } }), el('span', { text }));
+  modal('Download everything', el('div', {}, el('p', { text: `${S.pkg.assets.length} files (${fmtSize(S.pkg.size)}), in the same folders as in Unity, packed in one ZIP.` }),
+    chk('png', 'Also save TGA, PSD and TIFF pictures as PNG, so any app can open them'), chk('glb', 'Also make .glb copies of models and prefabs, with textures on (slower)'), chk('meta', 'Keep Unity’s .meta files (only needed to bring the files back into Unity)')),
+  close => [btn('Cancel', close, 'ghost'), btn('⬇ Make ZIP', () => { close(); runExport('Making your ZIP…', async () => {
+    const items = [];
+    for (const a of S.pkg.assets) {
+      items.push({ path: a.path, store: STORED.has(a.ext), get: async () => new Uint8Array(await a.blob.arrayBuffer()) });
+      if (o.meta && a.meta) items.push({ path: a.path + '.meta', get: async () => te.encode(a.meta) });
+      if (o.png && DECODE_IMG.has(a.ext)) items.push({ path: a.path.replace(/\.[^./]+$/, '') + '.png', store: true, get: async () => { const c = await decodeImage(a, 16384); return c && canvasBytes(c); } });
+      if (o.glb && canGLB(a)) items.push({ path: 'GLB models/' + a.path.replace(/^Assets\//, '').replace(/\.[^./]+$/, '') + '.glb', get: async () => new Uint8Array(await (await glbOf(a)).arrayBuffer()) });
+    }
+    const { blob, fails } = await zipItems(items); busy.set(1, 'Saving…');
+    await saveBlob(blob, zipBase() + '.zip'); if (fails) toast(`${fails} file${fails > 1 ? 's' : ''} couldn’t be converted and ${fails > 1 ? 'were' : 'was'} left out.`, 'warn');
+  }); }, 'primary')]);
+}
+function glbDialog() {
+  const prefabs = S.pkg.assets.filter(a => a.kind === 'prefab'), models = S.pkg.assets.filter(a => a.kind === 'model' && MODEL_OK.has(a.ext)), sel = [...S.sel].filter(canGLB);
+  if (!prefabs.length && !models.length) return showError('This package has no models or prefabs to turn into .glb files.');
+  let pick = sel.length ? 'sel' : prefabs.length ? 'prefabs' : 'models', max = 2048;
+  const radio = (v, text, n) => n ? el('label', {}, el('input', { type: 'radio', name: 'src', checked: pick === v, onchange: () => { pick = v; } }), el('span', {}, el('b', { text }), ` (${n})`)) : null;
+  modal('Make GLB models', el('div', {}, el('p', { text: '.glb is the model format the web uses. Each one has its textures and animations inside, so it works in Fizz Studio, Blender, Godot and most other tools.' }),
+    radio('prefabs', 'Prefabs: best, they know which material goes on which part', prefabs.length), radio('models', 'Model files (.fbx, .obj…)', models.length), radio('sel', 'Only what I selected', sel.length),
+    el('label', {}, el('span', { text: 'Biggest texture size:' }), el('select', { onchange: e => { max = +e.target.value; } }, el('option', { value: 1024, text: '1024 px (smaller files)' }), el('option', { value: 2048, text: '2048 px', selected: true }), el('option', { value: 4096, text: '4096 px (sharpest)' })))),
+  close => [btn('Cancel', close, 'ghost'), btn('🧊 Make GLB files', () => { close(); runExport('Making GLB models…', async () => {
+    const list = pick === 'sel' ? sel : pick === 'prefabs' ? prefabs : models;
+    if (list.length === 1) { busy.set(0.5, list[0].name); await saveBlob(await glbOf(list[0], max), safeName(list[0].stem) + '.glb'); return; }
+    const { blob, fails } = await zipItems(list.map(a => ({ path: a.path.replace(/^Assets\//, '').replace(/\.[^./]+$/, '') + '.glb', get: async () => new Uint8Array(await (await glbOf(a, max)).arrayBuffer()) })), 'Converting');
+    busy.set(1, 'Saving…'); await saveBlob(blob, zipBase() + ' GLB models.zip'); if (fails) toast(`${fails} couldn’t be converted and ${fails > 1 ? 'were' : 'was'} left out.`, 'warn');
+  }); }, 'primary')]);
+}
+function downloadSelected() {
+  const list = [...S.sel]; if (list.length === 1) return saveBlob(list[0].blob, list[0].name);
+  runExport(`Zipping ${list.length} files…`, async () => { const { blob } = await zipItems(list.map(a => ({ path: a.path, store: STORED.has(a.ext), get: async () => new Uint8Array(await a.blob.arrayBuffer()) }))); await saveBlob(blob, zipBase() + ' (selected).zip'); });
+}
+
+// ---------- browsing ----------
+const S = { pkg: null, kind: 'all', folder: '', query: '', sort: 'path', sel: new Set(), cur: null, shown: [], limit: 300, overrides: new Map(), open: new Set() };
+function filtered() {
+  const q = S.query.trim().toLowerCase();
+  const list = S.pkg.assets.filter(a => (S.kind === 'all' || a.kind === S.kind) && (!S.folder || a.folder === S.folder || a.folder.startsWith(S.folder + '/')) && (!q || a.path.toLowerCase().includes(q)));
+  const cmp = { path: (x, y) => x.i - y.i, name: (x, y) => x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' }), kind: (x, y) => x.kind.localeCompare(y.kind) || x.i - y.i, size: (x, y) => y.size - x.size }[S.sort];
+  return list.sort(cmp);
+}
+function buildTree(assets) {
+  const root = { name: '', path: '', kids: new Map(), count: 0 };
+  for (const a of assets) { let n = root, p = ''; n.count++; for (const part of a.folder ? a.folder.split('/') : []) { p = p ? p + '/' + part : part; if (!n.kids.has(part)) n.kids.set(part, { name: part, path: p, kids: new Map(), count: 0 }); n = n.kids.get(part); n.count++; } }
+  return root;
+}
+const goFolder = p => { S.folder = p; S.limit = 300; let x = p; while (x) { S.open.add(x); x = dirOf(x); } renderSide(); renderGrid(); };
+function renderSide() {
+  const side = $('#side'), counts = {}; side.replaceChildren();
+  for (const a of S.pkg.assets) counts[a.kind] = (counts[a.kind] || 0) + 1;
+  const kinds = [['all', 'Everything', '✨', S.pkg.assets.length], ...Object.entries(KINDS).filter(([k]) => counts[k]).map(([k, v]) => [k, v[0], v[1], counts[k]])];
+  side.append(el('div', { class: 'side-h', text: 'Show' }));
+  for (const [k, label, icon, n] of kinds) side.append(el('button', { class: 'kind' + (S.kind === k ? ' on' : ''), onclick: () => { S.kind = k; S.limit = 300; renderSide(); renderGrid(); } }, el('span', { text: icon }), label, el('span', { class: 'c', text: n })));
+  $('#kindsel').replaceChildren(...kinds.map(([k, label, icon, n]) => el('option', { value: k, text: `${icon} ${label} (${n})`, selected: S.kind === k })));
+  side.append(el('div', { class: 'side-h', text: 'Folders' }));
+  const tree = buildTree(S.pkg.assets), wrap = el('div', { class: 'tree' });
+  const row = (n, kids) => el('div', { class: 'f' + (S.folder === n.path ? ' on' : ''), title: n.path || 'All folders', onclick: e => { if (kids && e.target.closest('.tw')) return; e.preventDefault(); goFolder(n.path); } }, el('span', { class: 'tw', text: kids ? '▸' : '' }), el('span', { text: n.path ? '📁' : '🗂️' }), el('span', { class: 'fn', text: n.name || 'All folders' }), el('span', { class: 'c', text: n.count }));
+  const add = (node, host, depth) => {
+    for (const k of [...node.kids.values()].sort((x, y) => x.name.localeCompare(y.name))) {
+      if (!k.kids.size) { host.append(row(k, false)); continue; }
+      const d = el('details', { open: S.open.has(k.path) || depth < 1 }); d.addEventListener('toggle', () => { if (d.open) S.open.add(k.path); else S.open.delete(k.path); });
+      const kids = el('div', { class: 'kids' }); add(k, kids, depth + 1); d.append(el('summary', {}, row(k, true)), kids); host.append(d);
+    }
+  };
+  wrap.append(row(tree, false)); add(tree, wrap, 0); side.append(wrap);
+}
+const thumbQ = { running: 0, list: [] };
+function queueThumb(a, box) { thumbQ.list.push([a, box]); pumpThumbs(); }
+function pumpThumbs() {
+  while (thumbQ.running < 3 && thumbQ.list.length) {
+    const [a, box] = thumbQ.list.shift(); if (!box.isConnected) continue;
+    thumbQ.running++;
+    makeThumb(a).then(u => { if (u && box.isConnected) setThumb(box, a, u); }).catch(() => {}).finally(() => { thumbQ.running--; pumpThumbs(); });
+  }
+}
+async function makeThumb(a) {
+  if (a._thumb !== undefined) return a._thumb;
+  let u = null;
+  try {
+    if (a.preview) u = urlOf(a.preview);
+    else if (a.kind === 'image') { if (BROWSER_IMG.has(a.ext)) u = urlOf(a.blob, a.ext); else if (DECODE_IMG.has(a.ext)) { const c = await decodeImage(a, 256); if (c) { u = URL.createObjectURL(await canvasBlob(c)); urls.push(u); } } }
+    else if (a.kind === 'material') { const mi = S.pkg.mats.get(a.guid), mt = mi && mainTex(mi), ta = mt && S.pkg.byGuid.get(mt.guid); if (ta) u = await makeThumb(ta); else if (mi) { const c = matColor(mi) || [0.75, 0.75, 0.75, 1]; u = 'color:rgb(' + c.slice(0, 3).map(v => Math.round(Math.min(1, v) * 255)).join(',') + ')'; } }
+    else if (canGLB(a)) u = await render3DThumb(a);
+  } catch (e) { u = null; }
+  return (a._thumb = u);
+}
+function setThumb(box, a, u) {
+  if (u.startsWith('color:')) { box.replaceChildren(el('div', { style: { width: '62%', height: '62%', borderRadius: '50%', background: `radial-gradient(circle at 35% 30%, #fff8, transparent 45%), ${u.slice(6)}`, boxShadow: '0 6px 16px #0008' } })); return; }
+  box.replaceChildren(el('img', { src: u, alt: '', loading: 'lazy' }));
+  if (a.kind === 'image' && metaInfo(a).tex.point) box.classList.add('pixel');
+}
+function card(a) {
+  const th = el('div', { class: 'thumb' + (a.kind === 'image' ? ' checker' : '') }, el('span', { class: 'ic', text: KINDS[a.kind][1] }));
+  const c = el('div', { class: `card k-${a.kind}${S.cur === a ? ' on' : ''}${S.sel.has(a) ? ' sel' : ''}`, tabindex: 0, 'data-i': a.i, title: a.path },
+    th, el('input', { type: 'checkbox', class: 'pick', checked: S.sel.has(a), title: 'Select', onclick: e => { e.stopPropagation(); if (e.target.checked) S.sel.add(a); else S.sel.delete(a); c.classList.toggle('sel', e.target.checked); updateSelInfo(); } }),
+    el('div', { class: 'nm', text: a.name }), el('div', { class: 'sub' }, el('span', { class: 'badge', text: (a.ext || '?').toUpperCase() }), fmtSize(a.size)));
+  c.addEventListener('click', () => openAsset(a));
+  c.addEventListener('keydown', e => { if (e.key === 'Enter') openAsset(a); });
+  if (a._thumb) setThumb(th, a, a._thumb);
+  return c;
+}
+function renderGrid(keepScroll) {
+  const g = $('#grid'), top = g.scrollTop; g.replaceChildren(); if (S.io) S.io.disconnect(); thumbQ.list.length = 0;
+  const list = S.shown = filtered();
+  S.io = new IntersectionObserver(ents => { for (const e of ents) if (e.isIntersecting) { S.io.unobserve(e.target); const a = S.pkg.assets[+e.target.dataset.i]; if (a._thumb === undefined) queueThumb(a, e.target.querySelector('.thumb')); } }, { root: g, rootMargin: '300px' });
+  if (!list.length) g.append(el('div', { class: 'empty', text: S.query ? 'Nothing matches your search.' : 'Nothing here.' }));
+  for (const a of list.slice(0, S.limit)) { const c = card(a); g.append(c); if (a._thumb === undefined) S.io.observe(c); }
+  if (list.length > S.limit) g.append(el('button', { class: 'btn more', text: `Show more (${list.length - S.limit} left)`, onclick: () => { S.limit += 300; renderGrid(true); } }));
+  if (keepScroll) g.scrollTop = top; else g.scrollTop = 0;
+  updateSelInfo();
+}
+function updateSelInfo() {
+  const si = $('#selinfo'); si.replaceChildren(); document.body.classList.toggle('selecting', S.sel.size > 0);
+  if (S.sel.size) si.append(el('b', { text: `${S.sel.size} selected` }), btn('⬇ Download', downloadSelected, 'primary'), btn('Clear', () => { S.sel.clear(); renderGrid(true); }, 'ghost'));
+  else if (S.shown.length > 1) si.append(btn('Select all', () => { S.shown.forEach(a => S.sel.add(a)); renderGrid(true); }, 'ghost'));
+}
+
+// ---------- preview ----------
+let openToken = 0;
+const spinner = text => el('div', { class: 'vmsg' }, el('div', {}, el('div', { class: 'spin' }), text));
+const note = (text, cls = 'note') => el('div', { class: cls, text });
+function crumbs(a) {
+  const parts = a.folder ? a.folder.split('/') : [], c = el('div', { class: 'crumbs' }); let p = '';
+  parts.forEach(part => { p = p ? p + '/' + part : part; const path = p; c.append(el('a', { text: part, onclick: () => goFolder(path) }), ' / '); });
+  c.append(a.name); return c;
+}
+async function openAsset(a) {
+  S.cur = a; const tok = ++openToken, live = () => tok === openToken;
+  document.querySelectorAll('.card.on').forEach(c => c.classList.remove('on'));
+  const cd = document.querySelector(`.card[data-i="${a.i}"]`); if (cd) cd.classList.add('on');
+  document.body.classList.add('show-preview');
+  const pv = el('div', { class: 'pv' }), body = el('div'), acts = el('div', { class: 'actions' }, btn('⬇ Download file', () => saveBlob(a.blob, a.name)));
+  pv.append(el('button', { class: 'btn small ghost close', text: '← Back to files', onclick: () => document.body.classList.remove('show-preview') }), el('h2', { text: a.name }), crumbs(a),
+    el('div', { class: 'chips' }, el('span', { class: 'chip', text: `${KINDS[a.kind][1]} ${KINDS[a.kind][3]}` }), el('span', { class: 'chip', text: fmtSize(a.size) })), body, acts);
+  $('#preview').replaceChildren(pv); $('#preview').scrollTop = 0;
+  try { await (VIEWS[a.kind] || viewText)(a, body, acts, live); } catch (e) { console.error(e); if (live()) body.append(note(friendly(e))); }
+  if (!live()) return;
+  const uses = await usesSection(a); if (uses && live()) pv.append(uses);
+  pv.append(el('details', { class: 'meta sect' }, el('summary', { text: 'Unity details' }), el('dl', { class: 'kv' }, el('dt', { text: 'Unity ID' }), el('dd', { text: a.guid.startsWith('x') ? '(none)' : a.guid }), el('dt', { text: 'Path' }), el('dd', { text: a.path })), a.meta ? el('pre', { class: 'code', style: { marginTop: '10px', maxHeight: '240px' }, text: a.meta.slice(0, 20000) }) : ''));
+}
+async function usesSection(a) {
+  if (a.size > 8e6 || !['material', 'prefab', 'scene', 'anim', 'other'].includes(a.kind)) return null;
+  const t = await a.blob.text(); if (!t.startsWith('%YAML')) return null;
+  const gs = new Set(); for (const m of t.matchAll(/guid:\s*([0-9a-fA-F]{32})/g)) gs.add(m[1].toLowerCase());
+  const list = [...gs].map(g => S.pkg.byGuid.get(g)).filter(x => x && x !== a); if (!list.length) return null;
+  return el('div', { class: 'sect' }, el('h3', { text: `Uses ${list.length} file${list.length > 1 ? 's' : ''} from this package` }), el('div', { class: 'uses' }, ...list.slice(0, 60).map(x => el('span', { class: 'chip', text: KINDS[x.kind][1] + ' ' + x.name, onclick: () => openAsset(x) }))));
+}
+function swatchOf(mat) {
+  const sw = el('div', { class: 'sw' });
+  if (mat && mat.map && mat.map.userData.asset) { const ta = S.pkg.byGuid.get(mat.map.userData.asset); if (ta) makeThumb(ta).then(u => { if (u && !u.startsWith('color:')) sw.style.backgroundImage = `url("${u}")`; }); }
+  else if (mat && mat.map && mat.map.image && mat.map.image.src) sw.style.backgroundImage = `url("${mat.map.image.src}")`;
+  if (mat && mat.color) sw.style.backgroundColor = '#' + mat.color.getHexString(THREE.SRGBColorSpace);
+  return sw;
+}
+const HOW = { link: 'matched by Unity’s import settings', name: 'matched by name', texture: 'matched by its texture’s name', folder: 'the only material in this folder', picked: 'picked by you', file: 'from the model file (no Unity material found)' };
+function countTris(obj) { let n = 0, meshes = 0; obj.traverse(o => { if (o.isMesh && o.visible) { meshes++; const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3; } }); return { tris: Math.round(n), meshes }; }
+const TIP = () => note('Tip: a .glb has its textures and animations inside, so you can drop it straight into Fizz Studio, Blender or Godot.', 'tip');
+async function viewModel(a, body, acts, live) {
+  if (!MODEL_OK.has(a.ext)) { body.append(note(appMsg(a.ext))); return; }
+  const vbox = el('div', { class: 'viewer' }, spinner('Loading the 3D model…')), info = el('div'); body.append(vbox, info);
+  acts.append(btn('🧊 Download .glb', () => runExport('Making ' + a.stem + '.glb…', async () => saveBlob(await glbOf(a), safeName(a.stem) + '.glb')), 'primary'),
+    btn('📦 Model + its textures (ZIP)', () => runExport('Packing…', async () => { const inst = await instantiateModel(a), set = new Set([a]); inst.object.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of ['map', 'normalMap', 'emissiveMap', 'aoMap']) { const g = m && m[k] && m[k].userData.asset; if (g && S.pkg.byGuid.get(g)) set.add(S.pkg.byGuid.get(g)); const u = m && m[k] && m[k].image && inst.M.urlAsset.get(m[k].image.src); if (u) set.add(u); } }); const { blob } = await zipItems([...set].map(x => ({ path: x.name, store: STORED.has(x.ext), get: async () => new Uint8Array(await x.blob.arrayBuffer()) }))); await saveBlob(blob, safeName(a.stem) + '.zip'); })));
+  const draw = async keep => {
+    const inst = await instantiateModel(a); if (!live()) return;
+    await viewer(vbox); vbox.querySelectorAll('.vmsg,.vtools').forEach(x => x.remove()); viewShow(inst.object, inst.clips, keep); vbox.append(viewTools(inst.clips));
+    const st = countTris(inst.object), extra = [];
+    if (inst.hidden.lod) extra.push(`${inst.hidden.lod} lower-detail version${inst.hidden.lod > 1 ? 's' : ''} (LOD)`); if (inst.hidden.col) extra.push(`${inst.hidden.col} collision shape${inst.hidden.col > 1 ? 's' : ''}`);
+    info.replaceChildren(el('dl', { class: 'kv' }, el('dt', { text: 'Triangles' }), el('dd', { text: st.tris.toLocaleString() }), el('dt', { text: 'Parts' }), el('dd', { text: st.meshes }), el('dt', { text: 'Animations' }), el('dd', { text: inst.clips.length || 'none' }), el('dt', { text: 'Size' }), el('dd', { text: (() => { const s = visibleBox(inst.object).getSize(new THREE.Vector3()); return `${s.x.toFixed(2)} × ${s.y.toFixed(2)} × ${s.z.toFixed(2)} m`; })() })),
+      extra.length ? note('Hidden, like in Unity: ' + extra.join(' and ') + '.', 'tip') : '');
+    const mats = [...S.pkg.mats.keys()].map(g => S.pkg.byGuid.get(g)).filter(Boolean).sort((x, y) => x.name.localeCompare(y.name));
+    const sec = el('div', { class: 'sect' }, el('h3', { text: `Materials (${inst.slots.length})` }));
+    for (const s of inst.slots) {
+      const sel = el('select', { onchange: e => { const ov = { ...(S.overrides.get(a.guid) || {}) }; if (e.target.value === 'auto') delete ov[s.name]; else ov[s.name] = e.target.value; S.overrides.set(a.guid, ov); draw(true); } },
+        el('option', { value: 'auto', text: 'Automatic' }), el('option', { value: 'file', text: 'Use the material inside the model file' }), ...mats.map(m => el('option', { value: m.guid, text: m.stem + (m.folder ? '   (' + m.folder.replace(/^Assets\//, '') + ')' : '') })));
+      sel.value = s.pick;
+      const ma = s.guid && S.pkg.byGuid.get(s.guid);
+      sec.append(el('div', { class: 'slot' }, swatchOf(s.mat), el('div', {}, el('b', { text: s.name }), el('div', { class: 'how', text: (ma ? '→ ' + ma.stem + ', ' : '') + HOW[s.how] })), sel));
+    }
+    if (inst.slots.length) { sec.append(el('div', { class: 'how', text: 'Wrong texture on a part? Pick a different material above. Your choice is used for downloads too.' })); info.append(sec); }
+    info.append(TIP());
+  };
+  await draw(false);
+}
+async function viewPrefab(a, body, acts, live) {
+  const vbox = el('div', { class: 'viewer' }, spinner('Building the prefab…')), info = el('div'); body.append(vbox, info);
+  acts.append(btn('🧊 Download .glb', () => runExport('Making ' + a.stem + '.glb…', async () => saveBlob(await glbOf(a), safeName(a.stem) + '.glb')), 'primary'));
+  const b = await buildPrefab(a); if (!live()) return;
+  await viewer(vbox); vbox.querySelectorAll('.vmsg').forEach(x => x.remove()); viewShow(b.object, b.clips); vbox.append(viewTools(b.clips));
+  const st = countTris(b.object);
+  if (!st.meshes) vbox.append(el('div', { class: 'vmsg', text: 'This prefab has nothing visible in it (it might be a sound, light, script or effect).' }));
+  info.append(el('dl', { class: 'kv' }, el('dt', { text: 'Triangles' }), el('dd', { text: st.tris.toLocaleString() }), el('dt', { text: 'Parts' }), el('dd', { text: st.meshes }), el('dt', { text: 'Animations' }), el('dd', { text: b.clips.length || 'none' })), ...[...b.notes].map(n => note(n)));
+  if (st.meshes) info.append(TIP());
+}
+const TEX_ROLE = k => /BaseMap|BaseColorMap|MainTex|Albedo|Diffuse|BaseTex/i.test(k) ? 'Main picture' : /Bump|Normal/i.test(k) ? 'Normal map (bumps)' : /Emiss/i.test(k) ? 'Glow (emission)' : /Metal|Mask|Spec|Gloss/i.test(k) ? 'Metal & shine' : /Occlusion/i.test(k) ? 'Shadows (occlusion)' : /Parallax|Height/i.test(k) ? 'Height' : /Detail/i.test(k) ? 'Detail' : k;
+async function viewMaterial(a, body, acts, live) {
+  const mi = S.pkg.mats.get(a.guid);
+  if (!mi) { body.append(note('This material is saved in Unity’s binary format, so its settings can only be read inside Unity.')); return; }
+  const vbox = el('div', { class: 'viewer' }, spinner('Mixing the paint…')); body.append(vbox);
+  const T = await three(), mat = await unityMaterial(a.guid); if (!live()) return;
+  const geos = { '⚪ Sphere': new T.SphereGeometry(1, 64, 32), '🟫 Cube': new T.BoxGeometry(1.5, 1.5, 1.5), '▭ Flat': new T.PlaneGeometry(2, 2) };
+  const mesh = new T.Mesh(geos['⚪ Sphere'], mat);
+  await viewer(vbox); vbox.querySelector('.vmsg').remove(); viewShow(mesh);
+  vbox.append(viewTools(null, el('select', { onchange: e => { mesh.geometry = geos[e.target.value]; viewShow(mesh, null, true); } }, ...Object.keys(geos).map(k => el('option', { value: k, text: k })))));
+  const texs = Object.entries(mi.tex).filter(([, t]) => S.pkg.byGuid.has(t.guid));
+  const sec = el('div', { class: 'sect' }, el('h3', { text: texs.length ? `Textures (${texs.length})` : 'Textures' }));
+  if (!texs.length) sec.append(el('div', { class: 'how', text: 'This material is just a color.' }));
+  for (const [k, t] of texs) { const ta = S.pkg.byGuid.get(t.guid), img = el('img', { alt: '' }); makeThumb(ta).then(u => { if (u && !u.startsWith('color:')) img.src = u; }); sec.append(el('div', { class: 'texrow', onclick: () => openAsset(ta) }, img, el('div', {}, el('b', { text: TEX_ROLE(k) }), el('div', { class: 'how', text: ta.name + (t.scale[0] !== 1 || t.scale[1] !== 1 ? `  · repeats ${t.scale[0]} × ${t.scale[1]}` : '') })))); }
+  const col = matColor(mi), f = mi.floats, sm = f._Smoothness ?? f._Glossiness;
+  const kv = el('dl', { class: 'kv' });
+  if (col) kv.append(el('dt', { text: 'Color' }), el('dd', {}, el('span', { class: 'sw', style: { display: 'inline-block', verticalAlign: 'middle', width: '16px', height: '16px', marginRight: '6px', background: '#' + mat.color.getHexString(T.SRGBColorSpace) } }), '#' + mat.color.getHexString(T.SRGBColorSpace).toUpperCase()));
+  if (sm != null) kv.append(el('dt', { text: 'Shininess' }), el('dd', { text: Math.round(sm * 100) + '%' }));
+  if (f._Metallic) kv.append(el('dt', { text: 'Metal' }), el('dd', { text: Math.round(f._Metallic * 100) + '%' }));
+  kv.append(el('dt', { text: 'See-through' }), el('dd', { text: mat.transparent ? 'Yes (transparent)' : mat.alphaTest ? 'Cut-out (holes where the picture is clear)' : 'No' }));
+  body.append(sec, el('div', { class: 'sect' }, el('h3', { text: 'Settings' }), kv));
+  if (texs.length) acts.append(btn('⬇ Its textures (ZIP)', () => runExport('Packing…', async () => { const { blob } = await zipItems(texs.map(([, t]) => S.pkg.byGuid.get(t.guid)).filter((x, i, arr) => arr.indexOf(x) === i).map(x => ({ path: x.name, store: STORED.has(x.ext), get: async () => new Uint8Array(await x.blob.arrayBuffer()) }))); await saveBlob(blob, safeName(a.stem) + ' textures.zip'); })));
+}
+async function viewImage(a, body, acts, live) {
+  if (!BROWSER_IMG.has(a.ext) && !DECODE_IMG.has(a.ext)) { body.append(note(`${a.ext.toUpperCase()} pictures (often used for lighting or skies) can’t be shown in a browser, but you can download the file.`)); return; }
+  const box = el('div', { class: 'imgbox checker' }, spinner('Opening the picture…')); body.append(box);
+  const c = await decodeImage(a, 2048); if (!live()) return;
+  if (!c) { box.replaceChildren(el('div', { class: 'vmsg', text: 'This picture couldn’t be read.' })); return; }
+  const ti = metaInfo(a).tex, disp = el('canvas', { width: c.width, height: c.height });
+  const draw = boxes => { const g = disp.getContext('2d'); g.clearRect(0, 0, disp.width, disp.height); g.drawImage(c, 0, 0); if (!boxes) return; const k = c.width / c._w; g.lineWidth = Math.max(1, c.width / 300); g.strokeStyle = '#ff4f5a'; for (const s of ti.sprites) g.strokeRect(s.x * k, (c._h - s.y - s.h) * k, s.w * k, s.h * k); };
+  if (ti.point) disp.style.imageRendering = 'pixelated';
+  box.replaceChildren(disp); draw(ti.sprites.length > 1);
+  const kv = el('dl', { class: 'kv' }, el('dt', { text: 'Size' }), el('dd', { text: `${c._w} × ${c._h} pixels` }));
+  const uses = []; if (ti.normal) uses.push('normal map (adds bumps)'); if (ti.point) uses.push('pixel art (kept sharp)'); if (ti.sprites.length) uses.push(`${ti.sprites.length} sprite${ti.sprites.length > 1 ? 's' : ''}`);
+  if (uses.length) kv.append(el('dt', { text: 'Used as' }), el('dd', { text: uses.join(', ') }));
+  body.append(kv);
+  if (ti.sprites.length > 1) {
+    body.append(el('label', { style: { display: 'flex', gap: '8px', marginTop: '10px', fontWeight: 700, fontSize: '13.5px' } }, el('input', { type: 'checkbox', checked: true, onchange: e => draw(e.target.checked) }), 'Show sprite outlines'));
+    acts.append(btn(`✂️ Cut into ${ti.sprites.length} sprites (ZIP)`, () => runExport('Cutting sprites…', async () => {
+      const full = await decodeImage(a, 16384), k = full.width / full._w;
+      const { blob } = await zipItems(ti.sprites.map(s => ({ path: safeName(s.name) + '.png', store: true, get: async () => { const cv = el('canvas', { width: Math.max(1, Math.round(s.w)), height: Math.max(1, Math.round(s.h)) }); const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(full, s.x * k, (full._h - s.y - s.h) * k, s.w * k, s.h * k, 0, 0, cv.width, cv.height); return canvasBytes(cv); } })), 'Cutting');
+      await saveBlob(blob, safeName(a.stem) + ' sprites.zip');
+    }), 'primary'));
+  }
+  if (a.ext !== 'png') acts.append(btn('⬇ Save as PNG', () => runExport('Converting…', async () => { const full = await decodeImage(a, 16384); await saveBlob(await canvasBlob(full), safeName(a.stem) + '.png'); })));
+}
+function viewAudio(a, body) { const au = el('audio', { controls: true, src: urlOf(a.blob, a.ext), style: { width: '100%', marginTop: '6px' } }); au.addEventListener('error', () => body.append(note('This browser can’t play ' + a.ext.toUpperCase() + ' sounds, but you can download the file.'))); body.append(au); }
+function viewVideo(a, body) { body.append(el('video', { controls: true, playsInline: true, src: urlOf(a.blob, a.ext), style: { width: '100%', borderRadius: '12px', background: '#000' } })); }
+async function viewFont(a, body) {
+  const fam = 'pv' + a.guid.slice(0, 12), ff = new FontFace(fam, await a.blob.arrayBuffer()); await ff.load(); document.fonts.add(ff);
+  body.append(el('div', { style: { fontFamily: fam, background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: '14px', padding: '16px', lineHeight: 1.2 } }, el('div', { style: { fontSize: '40px' }, text: 'Game Over!' }), el('div', { style: { fontSize: '22px', margin: '8px 0' }, text: 'The quick brown fox jumps over the lazy dog' }), el('div', { style: { fontSize: '16px' }, text: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 !?' })));
+}
+async function viewText(a, body) {
+  const head = new Uint8Array(await a.blob.slice(0, 2048).arrayBuffer());
+  let bin = 0; for (const b of head) if (b === 0) bin++;
+  if (bin > 2) { body.append(note('This file is in a format that only Unity understands, so there’s nothing to show, but you can download it.')); return; }
+  const t = await a.blob.slice(0, 400000).text();
+  if (a.ext === 'cs') body.append(note('C# scripts only run inside Unity. In Fizz Studio you’d write the same idea in Fizz code.', 'tip'));
+  if (a.kind === 'scene') body.append(note('Scenes only open inside Unity, but the models, textures and prefabs they use are in this package.', 'tip'));
+  if (a.kind === 'anim') body.append(note('Unity animation files only play inside Unity. Animations inside .fbx models do play here and go into .glb downloads.', 'tip'));
+  body.append(el('pre', { class: 'code', text: t + (a.size > 400000 ? '\n…' : '') }));
+}
+const VIEWS = { model: viewModel, prefab: viewPrefab, material: viewMaterial, image: viewImage, audio: viewAudio, video: viewVideo, font: viewFont };
+
+// ---------- opening ----------
+async function clearPackage() {
+  for (const p of texCache.values()) p.then(t => t && t.dispose()).catch(() => {});
+  for (const p of modelCache.values()) p.then(M => M.scene.traverse(o => { if (o.isMesh) o.geometry.dispose(); })).catch(() => {});
+  texCache.clear(); matCache.clear(); modelCache.clear(); imgCache.clear(); thumbQ.list.length = 0;
+  urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  if (V.pivot) { V.pivot.clear(); V.mixer = null; }
+  Object.assign(S, { kind: 'all', folder: '', query: '', cur: null, limit: 300, overrides: new Map(), open: new Set() }); S.sel.clear();
+}
+async function setPackage(pkg) {
+  await clearPackage(); S.pkg = pkg;
+  const mats = pkg.assets.filter(a => a.kind === 'material');
+  for (let i = 0; i < mats.length; i++) {
+    const a = mats[i];
+    try { const mi = parseMat(await a.blob.text()); if (mi) { pkg.mats.set(a.guid, mi); push(pkg.matByName, a.stem.toLowerCase(), a); if (mi.name && mi.name.toLowerCase() !== a.stem.toLowerCase()) push(pkg.matByName, mi.name.toLowerCase(), a); } } catch { /* skip */ }
+    if (i % 40 === 0) busy.set(0.95, 'Reading materials…');
+  }
+  $('#welcome').hidden = true; $('#browser').hidden = false; $('#topacts').hidden = false;
+  $('#pkginfo').textContent = `${pkg.name} · ${pkg.assets.length} files · ${fmtSize(pkg.size)}`;
+  $('#q').value = ''; $('#sort').value = S.sort;
+  renderSide(); renderGrid();
+  const first = pkg.assets.find(a => a.kind === 'prefab') || pkg.assets.find(a => a.kind === 'model' && MODEL_OK.has(a.ext)) || pkg.assets.find(a => a.kind === 'image') || pkg.assets[0];
+  if (first && window.innerWidth > 860) openAsset(first); else $('#preview').replaceChildren(el('div', { class: 'pv-empty', text: 'Click a file to see it here.' }));
+}
+async function openFiles(files) {
+  files = [...files]; if (!files.length) return;
+  const one = files.length === 1 ? files[0] : null;
+  const name = one ? one.name : ((files[0]._path || files[0].webkitRelativePath || '').split('/')[0] || 'Files');
+  busy.show('Opening ' + name + '…');
+  try {
+    const entries = [], loose = []; let truncated = false;
+    for (const f of files) {
+      const e = extOf(f.name);
+      if (e === 'unitypackage' || e === 'tgz' || (e === 'gz' && one)) { const r = await readUnityPackage(f, p => busy.set(p * 0.9, 'Unpacking ' + f.name + '… ' + Math.round(p * 100) + '%')); entries.push(...r.entries); truncated = truncated || r.truncated; }
+      else if (e === 'zip') { busy.set(0.3, 'Opening ZIP…'); entries.push(...await readZip(f)); }
+      else loose.push({ path: f._path || f.webkitRelativePath || f.name, blob: f });
+    }
+    if (loose.length) entries.push(...await readLoose(loose));
+    if (!entries.some(e => e.blob && e.path)) throw new Error('No files were found inside. Make sure this is a .unitypackage, a ZIP of a Unity project, or a folder with files in it.');
+    await setPackage(buildPackage(name, entries));
+    if (truncated) toast('This package seems cut short (maybe the download didn’t finish). Showing what could be read.', 'warn');
+  } catch (e) { console.error(e); showError(friendly(e)); }
+  finally { busy.hide(); }
+}
+
+// ---------- sample pack ----------
+async function makeSample() {
+  const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  const gid = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const G = { crateTex: gid(), barrelTex: gid(), slimeTex: gid(), crateMat: gid(), barrelMat: gid(), slimeMat: gid(), barrelObj: gid(), crate: gid(), barrel: gid(), stack: gid(), slime: gid(), pop: gid(), spin: gid(), readme: gid() };
+  const cv = (w, h, fn) => { const c = el('canvas', { width: w, height: h }); fn(c.getContext('2d')); return canvasBytes(c); };
+  const crate = await cv(256, 256, g => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#c48d54' : '#ae7843'; g.fillRect(0, i * 32, 256, 32); g.fillStyle = '#00000022'; g.fillRect(0, i * 32 + 30, 256, 2); } for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(80,45,15,${rnd() * 0.18})`; g.fillRect(rnd() * 256, rnd() * 256, 10 + rnd() * 40, 1); } g.strokeStyle = '#6e4420'; g.lineWidth = 24; g.strokeRect(12, 12, 232, 232); g.lineWidth = 20; g.beginPath(); g.moveTo(24, 24); g.lineTo(232, 232); g.moveTo(232, 24); g.lineTo(24, 232); g.stroke(); g.fillStyle = '#3d2a1a'; for (const [x, y] of [[12, 12], [244, 12], [12, 244], [244, 244]]) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); } });
+  const barrel = await cv(128, 128, g => { for (let i = 0; i < 8; i++) { g.fillStyle = ['#9b6236', '#a8703f', '#8f5a31', '#a46a3b'][i % 4]; g.fillRect(i * 16, 0, 16, 128); g.fillStyle = '#00000030'; g.fillRect(i * 16 + 15, 0, 1, 128); } for (const y of [18, 98]) { g.fillStyle = '#4a4f57'; g.fillRect(0, y, 128, 12); g.fillStyle = '#7d848e'; g.fillRect(0, y + 2, 128, 3); } });
+  const SL = ['................', '................', '................', '.....######.....', '....#gggggg#....', '...#gggggggg#...', '..#ggwwggwwgg#..', '..#ggwkggwkgg#..', '.#gggggggggggg#.', '.#gggggkkggggg#.', '.#gggggggggggg#.', '.#hgggggggggg h#'.replace(' ', 'g'), '..##gggggggg##..', '....########....', '................', '................'];
+  const slime = await cv(64, 32, g => { const pal = { '#': '#1f5e2e', g: '#57d16a', w: '#ffffff', k: '#16161d', h: '#9cf0a8' }; for (let f = 0; f < 2; f++) SL.forEach((row, y) => [...row].forEach((ch, x) => { if (pal[ch]) { g.fillStyle = pal[ch]; const yy = f ? Math.min(15, y + (y < 8 ? 1 : 0)) : y; g.fillRect(f * 32 + x * 2, yy * 2, 2, 2); } })); });
+  const pop = (() => { const sr = 22050, n = Math.floor(sr * 0.28), b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0))); w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true); let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr; ph += 2 * Math.PI * (900 * Math.exp(-t * 9) + 180) / sr; v.setInt16(44 + i * 2, Math.sin(ph) * Math.min(1, t * 200) * Math.exp(-t * 14) * 26000, true); } return new Uint8Array(b); })();
+  const obj = (() => { const seg = 20, H = 1.2, rings = 6, L = ['# Barrel made by Fizz Unpacker', 'o Barrel'], V = [], VT = [], F = []; for (let i = 0; i <= rings; i++) { const y = H * i / rings, r = 0.42 + 0.08 * Math.sin(Math.PI * i / rings); for (let j = 0; j <= seg; j++) { const t = j / seg * Math.PI * 2; V.push(`v ${(r * Math.cos(t)).toFixed(4)} ${y.toFixed(4)} ${(r * Math.sin(t)).toFixed(4)}`); VT.push(`vt ${(j / seg).toFixed(4)} ${(i / rings).toFixed(4)}`); } } const id = (i, j) => i * (seg + 1) + j + 1; for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const a = id(i, j), b = id(i, j + 1), c = id(i + 1, j + 1), d = id(i + 1, j); F.push(`f ${a}/${a} ${c}/${c} ${b}/${b}`, `f ${a}/${a} ${d}/${d} ${c}/${c}`); } const cb = V.length + 1, ct = V.length + 2; V.push('v 0 0 0', `v 0 ${H} 0`); VT.push('vt 0.5 0.1', 'vt 0.5 0.9'); for (let j = 0; j < seg; j++) { F.push(`f ${cb}/${cb} ${id(0, j)}/${cb} ${id(0, j + 1)}/${cb}`, `f ${ct}/${ct} ${id(rings, j + 1)}/${ct} ${id(rings, j)}/${ct}`); } return [...L, ...V, ...VT, 'usemtl Barrel_Wood', 's 1', ...F].join('\n') + '\n'; })();
+  const HEAD = '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n';
+  const texMeta = (g, extra = '') => `fileFormatVersion: 2\nguid: ${g}\nTextureImporter:\n${extra}  serializedVersion: 11\n  textureType: 0\n  filterMode: 1\n  spriteMode: 0\n  spritePixelsToUnits: 100\n`;
+  const plain = (g, imp = 'DefaultImporter') => `fileFormatVersion: 2\nguid: ${g}\n${imp}:\n  externalObjects: {}\n`;
+  const crateMat = `${HEAD}--- !u!21 &2100000\nMaterial:\n  serializedVersion: 6\n  m_Name: Crate\n  m_Shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}\n  m_ShaderKeywords: \n  stringTagMap:\n    RenderType: Opaque\n  m_SavedProperties:\n    serializedVersion: 3\n    m_TexEnvs:\n    - _BaseMap:\n        m_Texture: {fileID: 2800000, guid: ${G.crateTex}, type: 3}\n        m_Scale: {x: 1, y: 1}\n        m_Offset: {x: 0, y: 0}\n    - _BumpMap:\n        m_Texture: {fileID: 0}\n        m_Scale: {x: 1, y: 1}\n        m_Offset: {x: 0, y: 0}\n    m_Floats:\n    - _Metallic: 0\n    - _Smoothness: 0.15\n    - _Surface: 0\n    m_Colors:\n    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}\n`;
+  const barrelMat = `${HEAD}--- !u!21 &2100000\nMaterial:\n  serializedVersion: 6\n  m_Name: Barrel_Wood\n  m_Shader: {fileID: 46, guid: ${BUILTIN_F}, type: 0}\n  m_ShaderKeywords: \n  m_SavedProperties:\n    serializedVersion: 3\n    m_TexEnvs:\n    - _MainTex:\n        m_Texture: {fileID: 2800000, guid: ${G.barrelTex}, type: 3}\n        m_Scale: {x: 2, y: 1}\n        m_Offset: {x: 0, y: 0}\n    m_Floats:\n    - _Glossiness: 0.3\n    - _Metallic: 0\n    - _Mode: 0\n    m_Colors:\n    - _Color: {r: 1, g: 0.9, b: 0.8, a: 1}\n`;
+  const slimeMat = `${HEAD}--- !u!21 &2100000\nMaterial:\n  serializedVersion: 6\n  m_Name: Slime\n  m_Shader: {fileID: 10750, guid: ${BUILTIN_F}, type: 0}\n  m_ShaderKeywords: _ALPHATEST_ON\n  m_SavedProperties:\n    serializedVersion: 2\n    m_TexEnvs:\n    - first:\n        name: _MainTex\n      second:\n        m_Texture: {fileID: 2800000, guid: ${G.slimeTex}, type: 3}\n        m_Scale: {x: 0.5, y: 1}\n        m_Offset: {x: 0, y: 0}\n    m_Floats:\n    - first:\n        name: _Cutoff\n      second: 0.5\n    m_Colors:\n    - first:\n        name: _Color\n      second: {r: 1, g: 1, b: 1, a: 1}\n`;
+  const go = (id, comps, name) => `--- !u!1 &${id}\nGameObject:\n  serializedVersion: 6\n  m_Component:\n${comps.map(c => `  - component: {fileID: ${c}}`).join('\n')}\n  m_Layer: 0\n  m_Name: ${name}\n  m_IsActive: 1\n`;
+  const tr = (id, goId, pos, kids = [], father = 0) => `--- !u!4 &${id}\nTransform:\n  m_GameObject: {fileID: ${goId}}\n  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}\n  m_LocalPosition: {x: ${pos[0]}, y: ${pos[1]}, z: ${pos[2]}}\n  m_LocalScale: {x: 1, y: 1, z: 1}\n  m_Children:${kids.length ? '\n' + kids.map(k => `  - {fileID: ${k}}`).join('\n') : ' []'}\n  m_Father: {fileID: ${father}}\n`;
+  const crateP = HEAD + go(100000, [400000, 3300000, 2300000], 'Crate') + tr(400000, 100000, [0, 0.5, 0]) + `--- !u!33 &3300000\nMeshFilter:\n  m_GameObject: {fileID: 100000}\n  m_Mesh: {fileID: 10202, guid: ${BUILTIN}, type: 0}\n--- !u!23 &2300000\nMeshRenderer:\n  m_GameObject: {fileID: 100000}\n  m_Enabled: 1\n  m_Materials:\n  - {fileID: 2100000, guid: ${G.crateMat}, type: 2}\n`;
+  const barrelP = HEAD + go(100000, [400000, 3300000, 2300000], 'Barrel') + tr(400000, 100000, [0, 0, 0]) + `--- !u!33 &3300000\nMeshFilter:\n  m_GameObject: {fileID: 100000}\n  m_Mesh: {fileID: 4300000, guid: ${G.barrelObj}, type: 3}\n--- !u!23 &2300000\nMeshRenderer:\n  m_GameObject: {fileID: 100000}\n  m_Enabled: 1\n  m_Materials:\n  - {fileID: 2100000, guid: ${G.barrelMat}, type: 2}\n`;
+  const inst = (id, src, pos, ry, parent) => { const q = [0, Math.sin(ry * Math.PI / 360), 0, Math.cos(ry * Math.PI / 360)], m = (p, v) => `    - target: {fileID: 400000, guid: ${src}, type: 3}\n      propertyPath: ${p}\n      value: ${v}\n      objectReference: {fileID: 0}\n`; return `--- !u!1001 &${id}\nPrefabInstance:\n  m_ObjectHideFlags: 0\n  serializedVersion: 2\n  m_Modification:\n    m_TransformParent: {fileID: ${parent}}\n    m_Modifications:\n${m('m_LocalPosition.x', pos[0])}${m('m_LocalPosition.y', pos[1])}${m('m_LocalPosition.z', pos[2])}${m('m_LocalRotation.y', q[1].toFixed(5))}${m('m_LocalRotation.w', q[3].toFixed(5))}${m('m_RootOrder', 0)}    m_RemovedComponents: []\n  m_SourcePrefab: {fileID: 100100000, guid: ${src}, type: 3}\n--- !u!4 &${id + 1} stripped\nTransform:\n  m_CorrespondingSourceObject: {fileID: 400000, guid: ${src}, type: 3}\n  m_PrefabInstance: {fileID: ${id}}\n`; };
+  const stackP = HEAD + go(1000, [4000], 'Crate Stack') + tr(4000, 1000, [0, 0, 0], [5002, 5012, 5022, 5032]) + inst(5001, G.crate, [-0.56, 0.5, 0], 6, 4000) + inst(5011, G.crate, [0.56, 0.5, 0.08], -12, 4000) + inst(5021, G.crate, [0, 1.5, 0.04], 24, 4000) + inst(5031, G.barrel, [1.75, 0, -0.2], 0, 4000);
+  const slimeP = HEAD + go(100000, [400000, 21200000], 'Slime') + tr(400000, 100000, [0, 0.5, 0]) + `--- !u!212 &21200000\nSpriteRenderer:\n  m_GameObject: {fileID: 100000}\n  m_Enabled: 1\n  m_Sprite: {fileID: 21300000, guid: ${G.slimeTex}, type: 3}\n  m_Color: {r: 1, g: 1, b: 1, a: 1}\n  m_FlipX: 0\n`;
+  const sprite = (n, x) => `    - serializedVersion: 2\n      name: ${n}\n      rect:\n        serializedVersion: 2\n        x: ${x}\n        y: 0\n        width: 32\n        height: 32\n      alignment: 0\n      pivot: {x: 0.5, y: 0.5}\n`;
+  const slimeMeta = `fileFormatVersion: 2\nguid: ${G.slimeTex}\nTextureImporter:\n  fileIDToRecycleName:\n    21300000: slime_0\n    21300002: slime_1\n  serializedVersion: 4\n  textureType: 8\n  filterMode: 0\n  spriteMode: 2\n  spritePixelsToUnits: 32\n  spriteSheet:\n    serializedVersion: 2\n    sprites:\n${sprite('slime_0', 0)}${sprite('slime_1', 32)}    outline: []\n  spritePackingTag: \n`;
+  const P = 'Assets/Sample Pack/';
+  const files = [
+    [G.crateTex, P + 'Textures/Crate.png', crate, texMeta(G.crateTex)], [G.barrelTex, P + 'Textures/Barrel Planks.png', barrel, texMeta(G.barrelTex)], [G.slimeTex, P + 'Textures/Slime Sheet.png', slime, slimeMeta],
+    [G.crateMat, P + 'Materials/Crate.mat', crateMat, plain(G.crateMat, 'NativeFormatImporter')], [G.barrelMat, P + 'Materials/Barrel_Wood.mat', barrelMat, plain(G.barrelMat, 'NativeFormatImporter')], [G.slimeMat, P + 'Materials/Slime.mat', slimeMat, plain(G.slimeMat, 'NativeFormatImporter')],
+    [G.barrelObj, P + 'Models/Barrel.obj', obj, `fileFormatVersion: 2\nguid: ${G.barrelObj}\nModelImporter:\n  serializedVersion: 19\n  fileIDToRecycleName:\n    100000: Barrel\n    400000: Barrel\n    2300000: Barrel\n    3300000: Barrel\n    4300000: Barrel\n  meshes:\n    globalScale: 1\n    useFileScale: 1\n`],
+    [G.crate, P + 'Prefabs/Crate.prefab', crateP, plain(G.crate, 'PrefabImporter')], [G.barrel, P + 'Prefabs/Barrel.prefab', barrelP, plain(G.barrel, 'PrefabImporter')], [G.stack, P + 'Prefabs/Crate Stack.prefab', stackP, plain(G.stack, 'PrefabImporter')], [G.slime, P + 'Prefabs/Slime.prefab', slimeP, plain(G.slime, 'PrefabImporter')],
+    [G.pop, P + 'Audio/Pop.wav', pop, plain(G.pop, 'AudioImporter')],
+    [G.spin, P + 'Scripts/Spin.cs', 'using UnityEngine;\n\n// Spins the object it is on. Scripts like this only run inside Unity.\npublic class Spin : MonoBehaviour\n{\n    public float speed = 90f;\n\n    void Update()\n    {\n        transform.Rotate(0f, speed * Time.deltaTime, 0f);\n    }\n}\n', plain(G.spin, 'MonoImporter')],
+    [G.readme, P + 'Read Me.txt', 'Sample Pack for Fizz Unpacker\n\nA tiny Unity package with a crate, a barrel, a pixel-art slime and a pop sound.\nMade from scratch, free to use for anything.\n', plain(G.readme, 'TextScriptImporter')]
+  ];
+  const tar = [];
+  const add = (name, data) => { const h = new Uint8Array(512), o = (n, len) => te.encode(n.toString(8).padStart(len - 1, '0') + '\0'); h.set(te.encode(name).subarray(0, 100)); h.set(o(0o644, 8), 100); h.set(o(0, 8), 108); h.set(o(0, 8), 116); h.set(o(data.length, 12), 124); h.set(o(Math.floor(Date.now() / 1000), 12), 136); h.fill(32, 148, 156); h[156] = 48; h.set(te.encode('ustar\0'), 257); h.set(te.encode('00'), 263); let sum = 0; for (const b of h) sum += b; h.set(te.encode(sum.toString(8).padStart(6, '0') + '\0 '), 148); tar.push(h, data, new Uint8Array((512 - data.length % 512) % 512)); };
+  for (const [g, path, data, meta] of files) { add(`${g}/asset`, typeof data === 'string' ? te.encode(data) : data); add(`${g}/asset.meta`, te.encode(meta)); add(`${g}/pathname`, te.encode(path + '\n00')); }
+  tar.push(new Uint8Array(1024));
+  const gz = await new Response(new Blob(tar).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  return new File([gz], 'Sample Pack.unitypackage');
+}
+
+// ---------- wiring ----------
+$('#w-pick').onclick = $('#b-open').onclick = () => $('#pick').click();
+$('#w-dir').onclick = () => $('#pickdir').click();
+$('#w-sample').onclick = async () => { busy.show('Making the sample pack…'); try { const f = await makeSample(); busy.hide(); await openFiles([f]); } catch (e) { busy.hide(); showError(friendly(e)); } };
+$('#pick').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
+$('#pickdir').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
+$('#b-all').onclick = downloadAllDialog;
+$('#b-glb').onclick = glbDialog;
+$('#q').oninput = e => { S.query = e.target.value; S.limit = 300; renderGrid(); };
+$('#sort').onchange = e => { S.sort = e.target.value; renderGrid(); };
+$('#kindsel').onchange = e => { S.kind = e.target.value; S.limit = 300; renderSide(); renderGrid(); };
+let dragDepth = 0;
+addEventListener('dragenter', e => { if ([...(e.dataTransfer && e.dataTransfer.types || [])].includes('Files')) { dragDepth++; $('#dropover').hidden = false; $('#drop').classList.add('hover'); } });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#dropover').hidden = true; $('#drop').classList.remove('hover'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', async e => { e.preventDefault(); dragDepth = 0; $('#dropover').hidden = true; $('#drop').classList.remove('hover'); if (e.dataTransfer) openFiles(await filesFromDrop(e.dataTransfer)); });
+addEventListener('keydown', e => {
+  if (!S.pkg || $('.modal-back') || /INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName)) return;
+  if (e.key === '/') { e.preventDefault(); $('#q').focus(); return; }
+  if (e.key === 'Escape') document.body.classList.remove('show-preview');
+  const i = S.shown.indexOf(S.cur);
+  if ((e.key === 'ArrowRight' || e.key === 'ArrowDown') && i < S.shown.length - 1) { e.preventDefault(); openAsset(S.shown[i + 1]); document.querySelector(`.card[data-i="${S.shown[i + 1].i}"]`)?.scrollIntoView({ block: 'nearest' }); }
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowUp') && i > 0) { e.preventDefault(); openAsset(S.shown[i - 1]); document.querySelector(`.card[data-i="${S.shown[i - 1].i}"]`)?.scrollIntoView({ block: 'nearest' }); }
+});
+
+// ---------- free asset finder ----------
+const SOURCES = [
+  { n: 'Kenney', k: ['3d', '2d', 'audio', 'ui'], lic: 'CC0: free for anything', f: 'FBX, GLB, OBJ, PNG, OGG', u: q => `https://www.google.com/search?q=site%3Akenney.nl+${q}` , d: 'Thousands of clean low-poly and 2D game assets.' },
+  { n: 'Quaternius', k: ['3d', 'characters'], lic: 'CC0: free for anything', f: 'FBX, GLB, OBJ', u: q => `https://www.google.com/search?q=site%3Aquaternius.com+${q}`, d: 'Low-poly characters, animals, weapons and nature, many animated.' },
+  { n: 'Poly Pizza', k: ['3d'], lic: 'Mostly CC0 / CC-BY', f: 'GLB, FBX, OBJ', u: q => `https://poly.pizza/search/${q}`, d: 'Search thousands of free low-poly models.' },
+  { n: 'Sketchfab (downloadable)', k: ['3d', 'characters'], lic: 'Varies: check each model', f: 'GLB, FBX, OBJ', u: q => `https://sketchfab.com/search?q=${q}&type=models&features=downloadable`, d: 'Huge library. Filter shows only free downloads.' },
+  { n: 'itch.io game assets', k: ['3d', '2d', 'audio', 'characters', 'ui'], lic: 'Varies: many free', f: 'Anything', u: q => `https://itch.io/search?q=${q}+asset`, d: 'Indie asset packs, lots of pixel art and low-poly.' },
+  { n: 'OpenGameArt', k: ['2d', '3d', 'audio'], lic: 'CC0 / CC-BY / GPL', f: 'PNG, WAV, OGG, Blend', u: q => `https://opengameart.org/art-search-advanced?keys=${q}`, d: 'Community sprites, tiles, music and sound effects.' },
+  { n: 'Poly Haven', k: ['3d', 'textures'], lic: 'CC0: free for anything', f: 'GLB, FBX, PNG, HDR', u: q => `https://polyhaven.com/models?s=${q}`, d: 'Realistic models, textures and skies.' },
+  { n: 'ambientCG', k: ['textures'], lic: 'CC0: free for anything', f: 'PNG, JPG', u: q => `https://ambientcg.com/list?q=${q}`, d: 'Tileable textures: bricks, wood, tiles, grass, metal.' },
+  { n: 'Mixamo', k: ['characters', 'animations'], lic: 'Free with an Adobe account', f: 'FBX', u: q => `https://www.mixamo.com/#/?page=1&query=${q}`, d: 'Rigged characters and thousands of animations.' },
+  { n: 'Freesound', k: ['audio'], lic: 'CC0 / CC-BY', f: 'WAV, MP3', u: q => `https://freesound.org/search/?q=${q}`, d: 'Sound effects for anything.' },
+  { n: 'Google Fonts', k: ['ui'], lic: 'Open Font License', f: 'TTF', u: q => `https://fonts.google.com/?query=${q}`, d: 'Free fonts for menus and titles.' },
+  { n: 'GitHub (.unitypackage)', k: ['unity'], lic: 'Varies: check the repo', f: '.unitypackage', u: q => `https://github.com/search?q=${q}+unitypackage&type=repositories`, d: 'Open-source Unity projects and packages. Open them right here.' },
+  { n: 'Unity Asset Store (free)', k: ['unity'], lic: 'Unity Asset Store license', f: 'Needs Unity to download', u: q => `https://assetstore.unity.com/search#q=${q}&price=0-0`, d: 'Browse only: the store hands downloads to the Unity Editor.' }
+];
+const KINDS_F = [['all', 'Everything'], ['3d', '3D models'], ['characters', 'Characters'], ['animations', 'Animations'], ['2d', '2D & pixel art'], ['textures', 'Textures'], ['audio', 'Sounds & music'], ['ui', 'UI & fonts'], ['unity', 'Unity packs']];
+let fKind = 'all';
+function renderFinder() {
+  const q = encodeURIComponent(($('#f-q').value || '').trim() || 'game asset').replace(/%20/g, '+');
+  $('#f-kinds').replaceChildren(...KINDS_F.map(([k, l]) => el('button', { type: 'button', class: k === fKind ? 'on' : '', text: l, onclick: () => { fKind = k; renderFinder(); } })));
+  $('#f-grid').replaceChildren(...SOURCES.filter(s => fKind === 'all' || s.k.includes(fKind)).map(s => el('a', { class: 'f-card', href: s.u(q), target: '_blank', rel: 'noopener' }, el('b', { text: s.n + ' ↗' }), el('span', { text: s.d }), el('i', { text: s.lic + ' · ' + s.f }))));
+}
+$('#f-form').addEventListener('submit', e => { e.preventDefault(); renderFinder(); const first = $('#f-grid').querySelector('a'); if (first) first.focus(); });
+$('#f-q').addEventListener('input', () => renderFinder());
+renderFinder();
+
+window.FizzUnpacker = { openFiles, makeSample, S, glbOf, buildPrefab, instantiateModel, zipItems };
+</script>
+</body>
+</html>

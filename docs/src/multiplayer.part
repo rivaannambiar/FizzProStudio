@@ -1,0 +1,78 @@
+<!--title: Multiplayer & Web APIs · Fizz Docs-->
+<div class="eyebrow">Go further</div>
+<h1>Multiplayer and web APIs</h1>
+<p class="lead">Fizz games can be online: players in the same room see each other walk around, chat (also by distance, called proximity chat), and send messages to each other's games. It uses Firebase, which is free for small games. You paste one setting and it works.</p>
+
+<h2>Turn on multiplayer</h2>
+<ol class="steps">
+  <li><b>Make a Firebase project.</b> Go to <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a>, sign in with a Google account, and click <em>Create a project</em> (you can say no to Analytics).</li>
+  <li><b>Add a Realtime Database.</b> In the menu: <em>Build › Realtime Database › Create database</em>. Pick a location and choose <em>Start in test mode</em>.</li>
+  <li><b>Copy the database address.</b> It's at the top of the database page and looks like <code>https://my-game-default-rtdb.firebaseio.com</code>. (You can also paste the whole <code>firebaseConfig</code> from <em>Project settings</em>; Fizz finds the address in it.)</li>
+  <li><b>Paste it into Fizz.</b> Click empty space in the Scene view so the Inspector shows the scene settings. In <b>Multiplayer</b>, tick <b>Turn on multiplayer</b> and paste it. Pick a room name, how other players look, and the chat range.</li>
+  <li><b>Export your game</b> (File › Export game) and open it in two browser windows. You'll see each other.</li>
+</ol>
+<div class="note warn"><b>Test mode rules</b><p>Test mode lets anyone read and write your database for 30 days. That's fine for trying things with friends. When you share your game, set these rules in the Rules tab so only Fizz rooms can be used:</p></div>
+<pre><code class="js">{
+  "rules": {
+    "fizz": { ".read": true, ".write": true },
+    ".read": false,
+    ".write": false
+  }
+}</code></pre>
+<div class="note"><b>Inside previews</b><p>Websites that show Fizz Studio inside a frame can block the internet. Then multiplayer, getJSON and askAI won't connect in the editor. They work in your exported game, or when you open Fizz Studio from your own computer or website.</p></div>
+
+<h2>What you get</h2>
+<ul>
+  <li>Other players appear as characters with name tags and walk with smooth animation. They only show when you are in the same scene.</li>
+  <li>Press <b>Enter</b> or <b>T</b> to chat. With a <b>chat range</b> above 0, only players that close can read your message (proximity chat); it also shows as a speech bubble over your character.</li>
+  <li>The <b>Chess board</b> component has an <em>online</em> mode: the first player at the table is white, the second black, everyone else watches.</li>
+  <li>Scripts hear <code>when message "player joined"</code> and <code>when message "player left"</code> (the name is in <code>data</code>).</li>
+</ul>
+
+<h2>Your own online rules</h2>
+<p>You decide what multiplayer does. Send a message to every player's game with <code>netSend</code>; it arrives as a normal <code>when message</code>. Share a value everyone can read with <code>netSet</code> and <code>netGet</code>.</p>
+<pre><code># Ring a bell in everyone's game
+when interact
+    netSend "bell"
+    playSound "bell"
+end
+
+when message "bell"
+    playSound "bell"
+    showMessage "Someone rang the bell!"
+end
+
+# A shared high score
+when message "game over"
+    if score > netGet("best")
+        netSet "best", score
+    end
+end</code></pre>
+<div class="tbl"><table>
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td><code>netSend "name", data</code></td><td>Sends a message to every player in the room.</td></tr>
+  <tr><td><code>netSet "name", value</code> · <code>netGet("name")</code></td><td>Saves and reads values everyone shares.</td></tr>
+  <tr><td><code>playersOnline()</code></td><td>How many players are in the room.</td></tr>
+  <tr><td><code>myName()</code> · <code>setMyName "Sam"</code></td><td>Your name above your character.</td></tr>
+  <tr><td><code>chat "Hi!"</code> · <code>isOnline()</code></td><td>Send a chat message. Check the connection.</td></tr>
+</table></div>
+
+<h2>Web APIs: plug and play</h2>
+<p>Any web API that answers with JSON works with <code>getJSON</code>. The answer is a <b>record</b> you read with dots and brackets.</p>
+<pre><code>when start
+    fact = getJSON("https://catfact.ninja/fact")
+    say fact.fact for 6 seconds
+end</code></pre>
+<p>If an API needs a key, add it in <b>Project settings › Web & AI</b> with a name, then write its name in angle brackets, like <code>&lt;Weather&gt;</code>, inside the address. <code>postJSON(url, data)</code> sends data and gives back the answer.</p>
+<pre><code>w = getJSON("https://api.example.com/weather?city=Paris&amp;key=&lt;Weather&gt;")
+TempText.text = "It is {w.main.temp} degrees"</code></pre>
+
+<h2>AI characters</h2>
+<p>Choose an AI (Claude, OpenAI, Gemini, or any OpenAI-style address) in <b>Project settings › Web & AI</b>, add its key, and write what the AI should be told (for example <em>You are a grumpy janitor in a video game</em>). Then:</p>
+<pre><code>when interact
+    question = ask("Ask the janitor something")
+    say "..." for 1 seconds
+    answer = askAI(question)
+    say answer for 6 seconds
+end</code></pre>
+<div class="note warn"><b>Keys are not secret in games</b><p>Your game runs on the player's computer, so anyone with your game file can find the keys inside it. Only use free keys, or keys with a small spending limit, and never your main account key. For real secret keys you need your own server.</p></div>

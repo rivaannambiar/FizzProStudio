@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Start Here · Fizz Docs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../css/docs.css">
+</head>
+<body>
+<div class="shell">
+<aside class="side" aria-label="Docs pages"></aside>
+<article>
+<div class="eyebrow">Start here</div>
+<h1>Make your first 3D game</h1>
+<p class="lead">Fizz Studio is a game engine that runs in your web browser. It works like Unity, but simpler: you build a 3D world by adding objects, give them abilities, and bring them to life with Fizz, a programming language made of plain words.</p>
+
+<div class="note tip"><b>What you need</b><p>A browser (Chrome, Edge, Firefox or Safari) and an internet connection the first time it loads. Nothing to install, no account, and it's free.</p></div>
+
+<div class="cards">
+  <a class="card" href="#your-first-game-in-10-minutes"><b>Build a game now</b><span>A coin collector in about 10 minutes.</span></a>
+  <a class="card" href="language.html"><b>Learn Fizz</b><span>The language, explained from zero.</span></a>
+  <a class="card" href="school-game.html"><b>The school game</b><span>A full chase game, step by step.</span></a>
+</div>
+
+<h2>New in Fizz Studio 2</h2>
+<div class="tbl"><table>
+  <tr><th>New</th><th>Where</th></tr>
+  <tr><td><b>13 starter games</b>: school horror (Grinner's School), island survival, a village RPG, an office story with an elevator, a robot shooter, a chess club with online play, Flappy-style 2D and a kart race</td><td>The hub (File › New project)</td></tr>
+  <tr><td><b>Characters that animate themselves</b> (walk, run, crawl, dance, jumpscare, talking mouths) and an <b>AI Brain</b> you build step by step</td><td>Add › Characters, <a href="gameplay-kit.html">Gameplay kit</a></td></tr>
+  <tr><td><b>Doors &amp; keys, keypads, combination locks, popups, inspecting, hiding spots, jumpscares, flickering lights, fire, TVs, elevators, cars, whiteboards, chess</b></td><td>Add › Asset Library, Add Component</td></tr>
+  <tr><td><b>Inventory, hunger/water/energy bars, money, shops, health, weapons</b></td><td><a href="gameplay-kit.html#items-inventory-stats-and-money">Gameplay kit</a></td></tr>
+  <tr><td><b>Cutscenes, branching dialogue, Paint, a building Workshop and a Sound Lab</b></td><td>Tools menu, <a href="tools.html">Studio tools</a></td></tr>
+  <tr><td><b>2D games</b>, pictures that face you, pictures turned into 3D, videos on screens, scene transitions, full screen</td><td>Scene settings, Add menu</td></tr>
+  <tr><td><b>Multiplayer</b> with proximity chat, <b>web APIs</b> and <b>AI characters</b></td><td><a href="multiplayer.html">Multiplayer &amp; web APIs</a></td></tr>
+  <tr><td><b>Backpack</b>: keep objects to reuse in every project</td><td>Right-click an object › Put in Backpack</td></tr>
+</table></div>
+
+<h2>A tour of the studio</h2>
+<p>When you open Fizz Studio you first see the hub, where you pick a starter game. Pick <b>Schoolyard Scramble</b> and press the red <b>Play</b> button to try a finished game, then press <b>Stop</b> to go back to editing. Here is what each part of the studio does:</p>
+<div class="panel-map" aria-hidden="true">
+  <div class="pm-top">Top bar: menus · tools · Play · scenes</div>
+  <div class="pm-h">Hierarchy</div>
+  <div class="pm-v">Scene / Game view</div>
+  <div class="pm-i">Inspector</div>
+  <div class="pm-b">Project · Console</div>
+</div>
+<div class="tbl"><table>
+  <tr><th>Part</th><th>What it's for</th></tr>
+  <tr><td><b>Hierarchy</b> (left)</td><td>A list of every object in your scene. Click to select. Drag one object onto another to put it inside (like grouping). Right-click for more.</td></tr>
+  <tr><td><b>Scene view</b> (middle)</td><td>Your 3D world, where you build. Click an object to select it, then drag the colored arrows to move it.</td></tr>
+  <tr><td><b>Game view</b> (middle tab)</td><td>What the player sees when the game runs.</td></tr>
+  <tr><td><b>Inspector</b> (right)</td><td>All the settings of the selected object: where it is, what it looks like, and its abilities (components).</td></tr>
+  <tr><td><b>Project</b> (bottom)</td><td>Your scripts, scenes, prefabs, and imported models, pictures and sounds.</td></tr>
+  <tr><td><b>Console</b> (bottom tab)</td><td>Messages from your game, and friendly explanations when code has a mistake. Click the blue link on an error to jump to the line.</td></tr>
+</table></div>
+
+<h3>Moving around the Scene view</h3>
+<div class="tbl"><table>
+  <tr><th>Do this</th><th>To</th></tr>
+  <tr><td>Left-drag on empty space</td><td>Orbit around</td></tr>
+  <tr><td>Hold right mouse + <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Fly like in a game (<kbd>Q</kbd>/<kbd>E</kbd> down and up, <kbd>Shift</kbd> to go faster)</td></tr>
+  <tr><td>Middle-drag (or Shift + right-drag)</td><td>Slide the view</td></tr>
+  <tr><td>Scroll</td><td>Zoom</td></tr>
+  <tr><td><kbd>F</kbd></td><td>Zoom to the selected object</td></tr>
+  <tr><td><kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd></td><td>Move, rotate, scale tools (arrows, rings, boxes)</td></tr>
+  <tr><td>Hold <kbd>Ctrl</kbd> while dragging</td><td>Snap to the grid</td></tr>
+  <tr><td>The little axis ball (bottom right)</td><td>Click X, Y or Z to look straight along that axis</td></tr>
+</table></div>
+
+<h2>Objects and components</h2>
+<p>Everything in your game is an <b>object</b>: the ground, a coin, the player, a light. Objects get their abilities from <b>components</b>, which you add in the Inspector with <b>Add Component</b>. Mix and match them like stickers.</p>
+<div class="tbl"><table>
+  <tr><th>Component</th><th>What it gives the object</th></tr>
+  <tr><td><b>Shape</b></td><td>How it looks: cube, sphere, ramp, imported model… plus color, style (cartoon, shiny, glowing, glass) and patterns like bricks, grass or tiles.</td></tr>
+  <tr><td><b>Collider</b></td><td>Makes it solid. Tick <b>Trigger</b> to make it something you pass through that still notices touches, like a coin or a finish line.</td></tr>
+  <tr><td><b>Rigidbody</b></td><td>Physics: it falls, bounces, tumbles and can be pushed.</td></tr>
+  <tr><td><b>Player Controller</b></td><td>Turns it into the player: WASD to walk, mouse to look, Space to jump, Shift to run. First or third person.</td></tr>
+  <tr><td><b>Light</b> / <b>Camera</b></td><td>A sun, light bulb or spotlight / a fixed camera for games without a player.</td></tr>
+  <tr><td><b>Script</b></td><td>Your Fizz code: what the object does.</td></tr>
+  <tr><td><b>UI Text</b> / <b>UI Button</b></td><td>Words and buttons on the screen, like a score.</td></tr>
+</table></div>
+
+<h2>Your first game in 10 minutes</h2>
+<p>You'll make a game where you collect coins. Open the studio, and on the hub pick <b>Empty 3D</b>.</p>
+<ol class="steps">
+  <li><b>Add a player.</b> Click <b>Add › Player</b> in the top menu. Select <b>Main Camera</b> in the Hierarchy and press <kbd>Delete</kbd>, because the player brings its own camera. Press <b>Play</b>, click the game, and walk around with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. Press <kbd>Esc</kbd> to free your mouse, then <b>Stop</b>.</li>
+  <li><b>Make a coin.</b> Click <b>Add › Cylinder</b>. In the Inspector, change its name to <code>Coin</code>, set <b>Scale</b> to 0.8, 0.12, 0.8 and <b>Rotation</b> X to 90 so it stands up. Set the color to gold and the style to <b>Shiny</b>. In the <b>Collider</b> card, tick <b>Trigger</b>.</li>
+  <li><b>Give it a script.</b> Click <b>Add Component › New script</b>. A code tab opens. Replace the code with this:
+<pre><code># A coin that spins and gets collected
+when start
+    spin 140
+    float 0.25
+end
+
+when touch "Player"
+    playSound "coin"
+    burst "sparkle"
+    destroy
+end</code></pre></li>
+  <li><b>Try it.</b> Press <b>Play</b> and walk into the coin. It sparkles and disappears.</li>
+  <li><b>Make more.</b> Press <b>Stop</b>, select the coin and press <kbd>Ctrl</kbd>+<kbd>D</kbd> a few times. Drag each copy somewhere new with the arrows. They all share the same script.</li>
+  <li><b>Count them.</b> Click <b>Add › UI Text</b>. It is named <code>ScoreText</code> and shows on the screen. Then <b>Add › Empty</b>, name it <code>Game Manager</code>, and give it this script:
+<pre><code>global coins = 0
+total = 0
+
+when start
+    total = count("Coin")
+    ScoreText.text = "Coins: 0 / {total}"
+end
+
+when message "coin"
+    coins = coins + 1
+    ScoreText.text = "Coins: {coins} / {total}"
+    if coins >= total
+        win "You found them all!"
+    end
+end</code></pre>
+    Finally, add one line to the coin's <code>when touch</code> block, right before <code>destroy</code>: <code>broadcast "coin"</code>. Now each coin tells the Game Manager it was collected.</li>
+</ol>
+<p>That's a real game. From here, try adding a ramp, a moving platform from the script library (<b>New script › From the library</b>), or an enemy that chases you with <code>chase Player, 3</code>.</p>
+
+<h2>Saving your work</h2>
+<ul>
+  <li>Your project <b>saves itself</b> in this browser as you work (the chip in the top bar says so). Your projects appear on the hub next time.</li>
+  <li><b>File › Download project</b> saves a <code>.fizz.json</code> file you can keep, email or open on another computer with <b>File › Open project file</b>.</li>
+  <li><b>File › Export game</b> makes a single <code>.html</code> file anyone can play. See <a href="assets.html#publish-your-game-for-free">publishing for free</a>.</li>
+</ul>
+<div class="note warn"><b>Good habit</b><p>Browser storage can be cleared by the browser. Download your project now and then so you always have a copy.</p></div>
+</article>
+<aside class="toc" aria-label="On this page"></aside>
+</div>
+<script src="../js/fizz-lang.js"></script>
+<script src="../js/fizz-docs-data.js"></script>
+<script src="../js/docs.js"></script>
+</body>
+</html>

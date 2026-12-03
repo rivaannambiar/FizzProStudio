@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>School Game Tutorial · Fizz Docs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../css/docs.css">
+</head>
+<body>
+<div class="shell">
+<aside class="side" aria-label="Docs pages"></aside>
+<article>
+<div class="eyebrow">Tutorial</div>
+<h1>Build Schoolyard Scramble</h1>
+<p class="lead">Recess is over and your homework pages are scattered around the school. Grab all five while the janitor chases you, then run out through the front gate. You'll build the whole game, step by step, and every script is under 30 lines.</p>
+<div class="note tip"><b>Want to peek first?</b><p>The finished game is on the hub as <b>Schoolyard Scramble</b>. Open it, press Play, then come back here to learn how each part works. You can also follow along in that project and read its scripts in the Project panel.</p></div>
+
+<h2>1. The schoolyard</h2>
+<ol class="steps">
+  <li>On the hub, pick <b>Empty 3D</b>. Delete the <b>Cube</b> and the <b>Main Camera</b>.</li>
+  <li>Select <b>Ground</b>. Set its <b>Scale</b> to 110, 1, 110 and its color to green. Under <b>Pattern</b>, click <b>grass</b>. Set <b>Tiling</b> to 0.2.</li>
+  <li><b>Add › Cube</b> for a path: scale 6, 0.04, 50, position 0, 0.02, -15, light gray, pattern <b>tiles</b>. Remove its <b>Collider</b> (component menu › Remove) since it's flat.</li>
+  <li>Build a fence: <b>Add › Cube</b>, name it <code>Fence North</code>, scale 80, 2.6, 0.3, position 0, 1.3, 40. Use <kbd>Ctrl</kbd>+<kbd>D</kbd> and the arrows to make the other sides. Leave a 6-unit gap in the south side at z = -40 for the gate.</li>
+</ol>
+
+<h2>2. The school building</h2>
+<ol class="steps">
+  <li>Click <b>Add › Empty</b> and name it <code>School Building</code>. Everything you put inside it moves together.</li>
+  <li>Add a cube for the back wall: scale 40, 6, 0.6, position 0, 3, 26, color brick red, pattern <b>bricks</b>. In the Hierarchy, drag it onto <code>School Building</code>.</li>
+  <li>Duplicate it for the side and front walls. Leave two 4-unit gaps in the front wall for doors, and put a short wall piece above each gap.</li>
+  <li>Add a flat cube on top as the roof, then fill the inside: lockers (tall blue cubes, pattern <b>stripes</b>), desks (small cubes, pattern <b>planks</b>) and a dark green chalkboard.</li>
+  <li>It's dark under the roof, so <b>Add › Point Light</b> inside each room.</li>
+</ol>
+<div class="note"><b>Tip</b><p>Snapping makes building easy. Click the magnet in the top bar (or hold <kbd>Ctrl</kbd> while dragging) so walls move in steps of half a unit and line up neatly.</p></div>
+
+<h2>3. You</h2>
+<p><b>Add › Player</b> and put it at 0, 1, -30, near the gate. In the Inspector, the <b>Player Controller</b> is set to <b>First person</b>, which makes the chase scarier. Its tag is <code>Player</code>, which the scripts below rely on. Press Play and explore your school.</p>
+
+<h2>4. Homework pages</h2>
+<p>Make one page, give it a script, then copy it.</p>
+<ol class="steps">
+  <li><b>Add › Cube</b>, name it <code>Homework Page</code>, scale 0.7, 0.9, 0.06, white, style <b>Glowing</b>. Tick <b>Trigger</b> on its Collider.</li>
+  <li>Add a new script called <code>Homework Page</code>:
+<pre><code># A homework page. Spins, floats, and gets picked up.
+
+when start
+    spin 110
+    float 0.2
+end
+
+when touch "Player"
+    playSound "coin"
+    burst "sparkle"
+    broadcast "page collected"
+    destroy
+end</code></pre></li>
+  <li>Duplicate it four times. Hide them somewhere fun: on a classroom desk, by the lockers, on top of the playground tower, behind the school.</li>
+</ol>
+
+<h2>5. Keeping score</h2>
+<ol class="steps">
+  <li><b>Add › UI Text</b> and name it <code>PagesText</code>. Set its text to <code>Homework: 0 / 5</code>.</li>
+  <li><b>Add › UI Text</b> again, name it <code>GoalText</code>, put it at the bottom, and write the goal of the game.</li>
+  <li><b>Add › Empty</b> named <code>Game Manager</code> with this script:
+<pre><code># Keeps track of the homework pages and opens the gate.
+global pages = 0
+total = 5
+
+when start
+    playSound "bell"
+    playMusic "happy", 0.45
+    showMessage "RECESS IS OVER!", 2.5
+    wait 2.5
+    showMessage "Find your 5 homework pages!", 3
+end
+
+when message "page collected"
+    pages = pages + 1
+    PagesText.text = "Homework: {pages} / {total}"
+    if pages == 1
+        playMusic "chase", 0.4
+    end
+    if pages >= total
+        broadcast "open gate"
+        GoalText.text = "RUN to the front gate!"
+        showMessage "All pages found! Get to the gate!", 3
+    end
+end</code></pre></li>
+</ol>
+<p>Every page broadcasts <code>"page collected"</code>, and only the Game Manager listens. That's the trick for keeping score: things report what happened, one object keeps track.</p>
+
+<h2>6. The janitor</h2>
+<ol class="steps">
+  <li><b>Add › Capsule</b>, name it <code>Janitor</code>, color purple, style <b>Cartoon</b>. Tag it <code>Enemy</code>.</li>
+  <li>Add a <b>Rigidbody</b>: mass 3, friction 0, and tick all three <b>Lock turn</b> boxes so he stays upright. Set the Collider shape to <b>Capsule</b>.</li>
+  <li>Add a cap and glowing eyes as children (drag small shapes onto him in the Hierarchy) so you can tell which way he's facing.</li>
+  <li>Give him this script:
+<pre><code># The janitor wanders until you grab a page.
+# Then he chases you, a little faster for every page!
+speed = 3.2
+catchLine = "Gotcha! DETENTION!"
+chasing = false
+
+when start
+    wander 1.5
+end
+
+when message "page collected"
+    speed = speed + 0.5
+    chase Player, speed
+    if not chasing
+        chasing = true
+        say "Hey! Who's out of class?!" for 2 seconds
+    end
+end
+
+every 6 seconds
+    if chasing and distanceTo(Player) &lt; 14
+        say pick(["No running in the halls!", "Get back here!", "I just mopped that!"]) for 2 seconds
+    end
+end
+
+when touch "Player"
+    stopMoving
+    say catchLine
+    lose "The janitor caught you! Detention for a week."
+end</code></pre></li>
+</ol>
+<p>Walking is speed 5 and running (<kbd>Shift</kbd>) is 9, so he can't catch you if you keep running. But each page makes him faster, so by the last page you can't just walk anymore. Change <code>speed</code> in the Inspector to make the game easier or harder.</p>
+
+<h2>7. The gate and the way out</h2>
+<ol class="steps">
+  <li>Add a cube named <code>Gate</code> in the fence gap (scale 6, 3.2, 0.4, orange, pattern <b>stripes</b>) with this script:
+<pre><code># The front gate slides down when every page is found.
+
+when message "open gate"
+    playSound "powerup"
+    shake 0.3
+    glideTo position + (0, -3.6, 0), 2
+end</code></pre></li>
+  <li>Outside the gate, add a flat glowing green cube named <code>Exit Zone</code> with <b>Trigger</b> ticked:
+<pre><code># Reaching this zone wins the game.
+
+when touch "Player"
+    burst "confetti"
+    win "You escaped with all your homework!"
+end</code></pre></li>
+</ol>
+
+<h2>8. Bring the school to life</h2>
+<p>Add a few students that stroll around and chat. Make capsules in different colors, add a Collider (capsule) to each, and this script:</p>
+<pre><code># Students wander around and chat.
+speed = 1.3
+
+when start
+    wander speed, 9
+end
+
+every 5 seconds
+    if distanceTo(Player) &lt; 5
+        say pick(["Did you do the homework?", "The janitor is SO grumpy today.", "I lost my pencil!"]) for 2.5 seconds
+    end
+end</code></pre>
+<p>The second number in <code>wander speed, 9</code> keeps them within 9 units of where they started.</p>
+
+<h2>Make it yours</h2>
+<ul>
+  <li><b>A timer:</b> add the <b>Timer</b> script from the library and a UI Text called <code>TimerText</code>.</li>
+  <li><b>A locker hiding spot:</b> a trigger inside a locker that runs <code>Janitor.stopChasing</code> on <code>when touch "Player"</code>, and <code>Janitor.chase Player, 4</code> on <code>when leave "Player"</code>.</li>
+  <li><b>Night mode:</b> <code>setSky "night"</code> in the Game Manager's start block, then add point lights around the yard.</li>
+  <li><b>A second level:</b> right-click the scene in the Project panel › Duplicate, change it, and use <code>loadScene "Level 2"</code> instead of <code>win</code>.</li>
+  <li><b>Real models:</b> import a school building or a character from a free asset site. See <a href="assets.html">Models, Unity packages &amp; publishing</a>.</li>
+</ul>
+</article>
+<aside class="toc" aria-label="On this page"></aside>
+</div>
+<script src="../js/fizz-lang.js"></script>
+<script src="../js/fizz-docs-data.js"></script>
+<script src="../js/docs.js"></script>
+</body>
+</html>

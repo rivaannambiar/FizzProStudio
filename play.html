@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play · Fizz Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff4f5a'/%3E%3Ctext x='32' y='46' font-size='38' text-anchor='middle' fill='white' font-family='Arial' font-weight='900'%3EF%3C/text%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#140f16;color:#fff;font-family:Nunito,system-ui,sans-serif;overflow:hidden}
+#game{position:fixed;inset:0}
+#load{position:fixed;inset:0;display:grid;place-items:center;text-align:center;z-index:5;background:radial-gradient(circle at 50% 35%,#2b1d33,#140f16)}
+#load h1{font-family:'Lilita One',sans-serif;font-weight:400;font-size:40px;margin:0 0 8px}
+#load p{color:#cbb8c6;max-width:440px;margin:6px auto}
+.spin{width:44px;height:44px;border-radius:50%;border:5px solid #ffffff22;border-top-color:#ff4f5a;animation:s .8s linear infinite;margin:18px auto}@keyframes s{to{transform:rotate(360deg)}}
+a{color:#ffb347}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+} }
+</script>
+</head>
+<body>
+<div id="game"></div>
+<div id="load"><div><h1 id="t">Loading game…</h1><div class="spin"></div><p id="m">Getting everything ready.</p></div></div>
+<script src="js/fizz-lang.js"></script>
+<script src="js/fizz-docs-data.js"></script>
+<script src="js/fizz-engine.js"></script>
+<script src="js/fizz-runtime.js"></script>
+<script src="js/fizz-library.js"></script>
+<script src="js/fizz-kit.js"></script>
+<script src="js/fizz-maker.js"></script>
+<script src="js/fizz-kit2.js"></script>
+<script src="js/fizz-kit3.js"></script>
+<script src="js/fizz-kit4.js"></script>
+<script src="js/fizz-kit5.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+import { OBB } from 'three/addons/math/OBB.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { TGALoader } from 'three/addons/loaders/TGALoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+window.Fizz.setLibs({ THREE, CANNON, OBB, GLTFLoader, FBXLoader, OBJLoader, TGALoader, SkeletonUtils });
+const q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const fail = (title, msg) => { $('t').textContent = title; $('m').innerHTML = msg; document.querySelector('.spin').remove(); };
+(async () => {
+  try {
+    let project = null;
+    const id = q.get('game'), db = (q.get('db') || '').replace(/\/+$/, '');
+    if (id && db) {
+      if (!/^https:\/\/[a-z0-9.-]+\.(firebaseio\.com|firebasedatabase\.app)$/i.test(db)) return fail('Bad link', 'This link does not point to a Firebase database.');
+      const r = await fetch(`${db}/fizz/published/${encodeURIComponent(id)}.json`);
+      const d = await r.json();
+      if (!d || !d.project) return fail('Game not found', 'This game was removed, or the link is wrong.');
+      project = JSON.parse(d.project); document.title = (d.name || 'Game') + ' · Fizz Studio';
+      const pu = `${db}/fizz/plays/${encodeURIComponent(id)}.json`; fetch(pu).then(r => r.json()).then(n => fetch(pu, { method: 'PUT', body: JSON.stringify((+n || 0) + 1) })).catch(() => {});
+    } else if (q.get('live') && db) {
+      // 📱 Companion: this phone shows the game being edited, and updates by itself
+      if (!/^https:\/\/[a-z0-9.-]+\.(firebaseio\.com|firebasedatabase\.app)$/i.test(db)) return fail('Bad link', 'This link does not point to a Firebase database.');
+      const code = q.get('live').replace(/[^a-z0-9]/gi, ''), base = `${db}/fizz/live/${code}`, me = Math.random().toString(36).slice(2, 8), assets = {};
+      const report = (kind, text) => fetch(base + '/log.json', { method: 'POST', body: JSON.stringify({ kind, text: String(text).slice(0, 600), t: Date.now(), phone: me }) }).catch(() => {});
+      window.addEventListener('error', e => report('error', e.message + (e.lineno ? ' (line ' + e.lineno + ')' : '')));
+      const beat = () => fetch(`${base}/phones/${me}.json`, { method: 'PUT', body: JSON.stringify({ t: Date.now(), ua: navigator.userAgent.slice(0, 80) }) }).catch(() => {});
+      beat(); setInterval(beat, 4000);
+      const fetchProject = async () => { const p = await (await fetch(base + '/project.json')).json(); if (!p || !p.json) return null; const proj = JSON.parse(p.json);
+        for (const a of proj.assets || []) if (a.liveKey && !a.data) { if (!assets[a.liveKey]) assets[a.liveKey] = await (await fetch(`${base}/assets/${a.liveKey}.json`)).json(); a.data = assets[a.liveKey]; delete a.liveKey; }
+        return { proj, v: p.v }; };
+      let rt = null, ver = null, busy = false;
+      const run = async () => { if (busy) return; busy = true; try { const got = await fetchProject(); if (!got) { fail('Waiting for the editor…', 'Keep Fizz Studio open with 📱 Test on phone.'); return; } if (got.v === ver) return; ver = got.v;
+        if ($('load')) $('load').remove(); if (rt && rt.stopPlayer) rt.stopPlayer(); document.title = (got.proj.name || 'Game') + ' · 📱 live';
+        rt = await window.Fizz.Player.boot($('game'), got.proj, { autostart: !!rt, onLog: e => { if (e && (e.kind === 'warn' || e.kind === 'error')) report(e.kind, e.text); }, onError: e => report('error', (e && (e.message || e.text)) || e) });
+        report('log', '📱 Phone is running the latest version'); } catch (e) { report('error', 'Phone could not load: ' + e.message); } finally { busy = false; } };
+      window.Fizz.whenLibsReady(() => { run(); const es = new EventSource(base + '/project/v.json'); es.addEventListener('put', () => setTimeout(run, 200)); });
+      return;
+    } else if (q.get('url') && /^https:\/\//.test(q.get('url'))) {
+      project = await (await fetch(q.get('url'))).json();
+    } else return fail('No game here', 'Open a game link from Fizz Studio (Tools › Publish online) or the <a href="community.html">Community page</a>.');
+    window.Fizz.whenLibsReady(() => { $('load').remove(); window.Fizz.Player.boot($('game'), project); });
+  } catch (e) { fail('Could not load the game', 'Check your internet connection, then reload. (' + String(e.message || e).replace(/[<>&]/g, '') + ')'); }
+})();
+</script>
+</body>
+</html>

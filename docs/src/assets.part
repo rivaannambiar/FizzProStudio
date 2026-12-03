@@ -1,0 +1,70 @@
+<!--title: Models & Publishing · Fizz Docs-->
+<div class="eyebrow">Go further</div>
+<h1>Models, Unity packages &amp; publishing</h1>
+<p class="lead">Bring in real 3D models, pictures and sounds, use assets from the Unity Asset Store, and put your finished game on the internet for free.</p>
+
+<h2>Importing files</h2>
+<p>Drag files onto the studio window, or click <b>Import</b> in the Project panel. Fizz Studio understands:</p>
+<div class="tbl"><table>
+  <tr><th>Kind</th><th>File types</th><th>Use it</th></tr>
+  <tr><td>3D models</td><td><code>.glb</code>, <code>.gltf</code> (single file), <code>.fbx</code>, <code>.obj</code></td><td>Drag it into the Scene view, or double-click it in the Project panel</td></tr>
+  <tr><td>Pictures</td><td><code>.png</code>, <code>.jpg</code>, <code>.webp</code>, <code>.gif</code>, <code>.tga</code></td><td>Drag it onto an object, or pick it as the <b>Picture</b> in the Shape component</td></tr>
+  <tr><td>Sounds</td><td><code>.mp3</code>, <code>.wav</code>, <code>.ogg</code>, <code>.m4a</code></td><td><code>playSound "name"</code> or <code>playMusic "name"</code>, using the file name without the ending</td></tr>
+  <tr><td>Unity packages</td><td><code>.unitypackage</code></td><td>Fizz opens it and imports the models, pictures and sounds inside</td></tr>
+</table></div>
+<h3>Size, collisions and animations</h3>
+<ul>
+  <li>Models made in centimeters can show up 100 times too big. Fizz shrinks very large models when you import them. To change it yourself, right-click the model in the Project panel › <b>Import size</b>.</li>
+  <li>Models get a <b>Box</b> collider. For a building you walk inside, set the Collider shape to <b>Exact mesh</b>.</li>
+  <li>If a model has animations (like a character from Mixamo), pick one under <b>Animation</b> in the Shape component to play it, or switch in code: <code>playAnimation "Run"</code>.</li>
+  <li>FBX and OBJ models often use separate picture files. Import the pictures too (or the whole Unity package) and Fizz matches them up by name.</li>
+</ul>
+<div class="note warn"><b>Keep it light</b><p>Everything you import is stored inside your project. Big files make saving slow. Models under about 10 MB work best.</p></div>
+
+<h2>Using the Unity Asset Store</h2>
+<p>The Unity Asset Store doesn't give you files directly in the browser. It sends packages to the Unity Editor: after you get an asset ("Add to My Assets" or buying it), Unity's docs say to open it in the Unity Editor's <b>Package Manager</b> under <b>My Assets</b>. So to get a <code>.unitypackage</code> file, you need the Unity Editor once, on any computer (a friend's, a school lab's).</p>
+<ol class="steps">
+  <li>In the Unity Editor, open <b>Window › Package Manager</b>, choose <b>My Assets</b>, and download the package.</li>
+  <li>Import it into any Unity project, select its folder in Unity's Project window, and choose <b>Assets › Export Package…</b> to save a <code>.unitypackage</code> file. Unity also keeps downloaded packages in its Asset Store cache folder (on Windows it's usually in <code>%APPDATA%\Unity\Asset Store-5.x</code>, on a Mac in <code>~/Library/Unity/Asset Store-5.x</code>).</li>
+  <li>Drag the <code>.unitypackage</code> onto Fizz Studio. The Console tells you what was imported.</li>
+</ol>
+<div class="tbl"><table>
+  <tr><th>Comes across</th><th>Doesn't come across</th></tr>
+  <tr><td>Models (<code>.fbx</code>, <code>.obj</code>, <code>.glb</code>), textures (<code>.png</code>, <code>.jpg</code>, <code>.tga</code>), sounds (<code>.wav</code>, <code>.mp3</code>, <code>.ogg</code>)</td><td>C# scripts, Unity materials and shaders, prefabs, scenes, animator setups, <code>.psd</code> files. Rebuild those with Fizz components and scripts.</td></tr>
+</table></div>
+<div class="note"><b>Licenses</b><p>Every asset has a license that says what you may do with it. Check the license on each asset's page before you share a game that uses it, especially when using it outside Unity.</p></div>
+
+<h3>Free models without Unity</h3>
+<p>These sites let you download models directly, often as <code>.glb</code> or <code>.fbx</code>. Always check each asset's license:</p>
+<ul>
+  <li><a href="https://kenney.nl/assets" target="_blank" rel="noopener">Kenney</a>: huge packs of game-ready models, sounds and UI</li>
+  <li><a href="https://quaternius.com/" target="_blank" rel="noopener">Quaternius</a>: stylized characters, animals, nature and buildings</li>
+  <li><a href="https://poly.pizza/" target="_blank" rel="noopener">Poly Pizza</a>: thousands of low-poly models, searchable</li>
+  <li><a href="https://www.mixamo.com/" target="_blank" rel="noopener">Mixamo</a>: animated characters (needs a free Adobe account). Download as FBX.</li>
+  <li><a href="https://sketchfab.com/" target="_blank" rel="noopener">Sketchfab</a>: filter by "Downloadable" to find free models</li>
+</ul>
+
+<h2>Publish your game for free</h2>
+<p>Click <b>File › Export game</b>. You get one <code>.html</code> file with your whole game inside: models, sounds, scripts and all. Double-click it to play. Send it to friends, or put it online:</p>
+<h3>On itch.io (made for indie games)</h3>
+<ol class="steps">
+  <li>Rename your exported file to <code>index.html</code> and put it in a <code>.zip</code> file (on Windows: right-click › Send to › Compressed folder; on a Mac: right-click › Compress).</li>
+  <li>Make a free account at <a href="https://itch.io" target="_blank" rel="noopener">itch.io</a> and choose <b>Upload new project</b>.</li>
+  <li>Set <b>Kind of project</b> to <b>HTML</b>, upload the zip, and tick <b>This file will be played in the browser</b>.</li>
+  <li>Save, then view the page. Your game plays right on itch.io.</li>
+</ol>
+<h3>On GitHub Pages (your own web address)</h3>
+<ol class="steps">
+  <li>Make a free account at <a href="https://github.com" target="_blank" rel="noopener">github.com</a> and create a new <b>public</b> repository, for example <code>my-school-game</code>.</li>
+  <li>Click <b>Add file › Upload files</b>, upload your exported game renamed to <code>index.html</code>, and click <b>Commit changes</b>.</li>
+  <li>Open <b>Settings › Pages</b>. Under <b>Build and deployment</b>, choose <b>Deploy from a branch</b>, pick the <code>main</code> branch and the <code>/ (root)</code> folder, and click <b>Save</b>.</li>
+  <li>After a minute, your game is live at <code>https://your-name.github.io/my-school-game/</code>.</li>
+</ol>
+
+<h2>Host Fizz Studio yourself</h2>
+<p>Fizz Studio is just a folder of files, so you can run your own copy:</p>
+<ul>
+  <li><b>On your computer:</b> unzip the Fizz Studio folder, open it in VS Code (<b>File › Open Folder</b>) to read or change the code, and double-click <code>index.html</code> to open the studio in your browser.</li>
+  <li><b>On the web:</b> upload the whole folder to a GitHub repository the same way as above and turn on GitHub Pages. You get your own studio link to use anywhere, free.</li>
+</ul>
+<div class="note tip"><b>Good to know</b><p>Projects are saved in the browser you use, separately for each web address. Use <b>File › Download project</b> to move a project between your computer copy and your web copy.</p></div>

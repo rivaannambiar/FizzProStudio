@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Gameplay Kit · Fizz Docs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../css/docs.css">
+</head>
+<body>
+<div class="shell">
+<aside class="side" aria-label="Docs pages"></aside>
+<article>
+<div class="eyebrow">Go further</div>
+<h1>The gameplay kit: no-code components</h1>
+<p class="lead">Fizz Studio comes with ready-made abilities you add in the Inspector: characters that animate themselves, monsters that chase you, doors and keys, keypads, inventories, hunger bars, TVs, elevators, cutscenes and more. Select an object, click <b>Add Component</b>, and pick one. Every setting has a plain-words label, and every part is optional.</p>
+
+<div class="note tip"><b>Fastest way in</b><p>Open <em>Add › Asset Library</em>. It has ready-made objects (doors with keys, lockers you can hide in, a working elevator, cars, a chess table, fire...) with the components already set up. Add one, press Play, then look at its settings.</p></div>
+
+<div class="cards">
+  <a class="card" href="#characters-and-animation"><b>Characters</b><span>Walk, run, crawl, dance, talk.</span></a>
+  <a class="card" href="#ai-brain-chasing-step-by-step"><b>AI Brain</b><span>Patrol, chase, search. Your rules.</span></a>
+  <a class="card" href="#horror-hiding-jumpscares-flickering-lights"><b>Horror</b><span>Hide, jumpscares, flicker.</span></a>
+</div>
+
+<h2>Characters and animation</h2>
+<p>Pick <b>Add › Characters</b>: students, a teacher, a janitor, office workers, a knight, a robot, a zombie, the Grinner monster, a skeleton, a ghost, a dog, a cat and a slime. Choose <b>as the player</b>, <b>as a talking NPC</b>, <b>as a monster that chases</b>, <b>wandering</b> or <b>just standing</b>.</p>
+<p>Each one has a <b>Character Rig</b>. The rig knows which part is the head, body, arms, legs, mouth and tail, so it can animate <b>anything</b>, like Mixamo but for your own creations:</p>
+<ol class="steps">
+  <li><b>Build a character from shapes</b> (or import a model). Put the parts inside one parent object and name them like <code>Head</code>, <code>Arm L</code>, <code>Leg R</code>, <code>Mouth</code>.</li>
+  <li><b>Add a Character Rig</b> to the parent. It guesses the parts from their names. Fix any it missed with the drop-downs.</li>
+  <li><b>Press Play.</b> It walks when it moves, runs when it's fast, jumps, falls and breathes when it stands still. Its mouth moves whenever it talks with <code>say</code>, a Talker or a dialogue.</li>
+</ol>
+<p>Pick the rig's <b>Type</b>: <em>Person</em>, <em>Animal (4 legs)</em>, <em>Blob</em> (hops) or <em>Floating</em> (ghosts). Arms and legs swing from the top automatically. Imported Mixamo-style skeletons are found by their bone names.</p>
+<pre><code>when clicked
+    animate "dance"       # dance, disco, wave, celebrate, clap, point,
+end                       # attack, jumpscare, scared, sit, sleep, dead,
+                          # crawl, sneak, spin, wobble, hop, float, swim, talk...
+when message "party over"
+    stopAnimation         # back to walking and standing by itself
+end</code></pre>
+
+<h2>AI Brain: chasing, step by step</h2>
+<p>An <b>AI Brain</b> is a list of <b>steps</b>. Each step says what to do (wander, follow a path, run to the player, go somewhere, flee, look around...), how fast, and which animation to play. Under each step, add <b>rules</b>: <em>when</em> something happens, <em>then</em> switch to another step (or jumpscare, say something, send a message, play a sound, win or lose). Drag steps and rules to reorder them.</p>
+<div class="tbl"><table>
+  <tr><th>Step</th><th>Does</th><th>Switch when…</th></tr>
+  <tr><td><b>Patrol</b></td><td>Wander (speed 2, walk animation)</td><td>Sees the player → <b>Chase</b>. Hears the player → <b>Search</b></td></tr>
+  <tr><td><b>Chase</b></td><td>Run to the player (speed 5, run animation)</td><td>Touches the player → <b>Jumpscare, then lose</b>. Lost the player for 3 s → <b>Search</b></td></tr>
+  <tr><td><b>Search</b></td><td>Go where the player was last seen, look around</td><td>Sees the player → <b>Chase</b>. After 6 s → <b>Patrol</b></td></tr>
+</table></div>
+<p><b>Movement</b> can be <em>Smart</em> (finds a way around walls with pathfinding) or <em>Legacy</em> (straight at the target, sliding along walls). Set how far it <b>sees</b>, its <b>view angle</b>, and how far it <b>hears</b> (running and jumping are loud; crawling is silent). It can't see you while you hide. From code: <code>Monster.aiState "Chase"</code>.</p>
+
+<h2>Moving things: Path and Mover</h2>
+<p>Add a <b>Path</b> (Add › Path) and drag its points in the Inspector; the green dashed line shows the route. Then give any object a <b>Mover</b>: follow a path (with easing, back-and-forth, loop or once, and waiting at the ends), orbit, bob, swing like a pendulum or spin. Movers can start by themselves, on a message, when touched, or when the player presses E. For code, there are curves and trajectories too:</p>
+<pre><code>followPath Route, 4, "loop"     # smooth curve through the points
+arcTo Basket, 3, 1              # a curved jump, 3 high, 1 second
+Ball.launchAt Goal, 4           # physics throw that lands on the goal
+rotateTo (0, 180, 0), 0.5       # smooth turning
+faceSmooth Player, 0.4</code></pre>
+
+<h2>Items, inventory, stats and money</h2>
+<p>Give the player an <b>Inventory</b> for a hotbar and a backpack (number keys pick, right-click uses, Q drops, Tab opens). Give pickups an <b>Item</b> component: a name, an icon (emoji or picture), how to pick it up (press E or walk into it) and what it does when used (eat, drink, heal, energy, money, flashlight). <b>Survival stats</b> adds health, hunger, water and energy bars, or your own bars with your own icons; choose what happens when one runs out. <b>Money</b> keeps a wallet with your own name and symbol; a <b>Shop</b> sells items for it.</p>
+
+<h2>Doors, keys and puzzles</h2>
+<ul>
+  <li><b>Door</b>: swings, slides, lifts or sinks. Opens with E, by walking up, on a message, or only from code. Lock it and choose the key item (it can use the key up).</li>
+  <li><b>Keypad</b>: a number pad. Pick its look (modern, rusted, old, sci-fi), the code, how many tries, and what happens: unlock a door, show or hide something, play a cutscene, start a dialogue, change scene or win.</li>
+  <li><b>Combination lock</b>: number dials right on the object. Click a dial to turn it (0 → 1 → 2...). Choose 0 and 1, 0 to 9, letters or shapes, and a clean, rusted, brass or old look.</li>
+  <li><b>Popup</b>: a note, sticky note, letter, poster, dark panel or just a picture. Opens with E, a key, a click, a touch or a message.</li>
+  <li><b>Inspectable</b>: press E to pick it up and look closely. Drag to turn, scroll to zoom.</li>
+  <li><b>Elevator</b>: press E inside to pick a floor. It moves up and down in the scene or takes you to another scene. Add flashing lights, music, shaking and trouble: stuck doors, stopping between floors, the lights going out, or the cable snapping (you fall and lose).</li>
+</ul>
+
+<h2>Horror: hiding, jumpscares, flickering lights</h2>
+<ul>
+  <li><b>Hiding spot</b>: lockers, closets, under beds, boxes. Press E to hide; you peek through slats and hear a heartbeat when the monster is near.</li>
+  <li><b>Jumpscare</b>: a scary face, a scream and a shake. Happens when you get close, look at it, press E, at random, or on a message. Then keep playing, lose or restart. AI Brains can jumpscare too.</li>
+  <li><b>Lights</b> have a <b>Flicker</b> setting: candle, broken bulb, scary flashing, strobe, slow pulse or dying. From code: <code>flickerLights 3</code>.</li>
+  <li><b>Flashlight</b>: a Player Controller setting. Always on, or F turns it on and off. A survival bar named <em>Battery</em> drains while it's on.</li>
+  <li><b>Fire</b>: flames, glowing embers, smoke and a warm flickering light. Choose the color, and how much it hurts.</li>
+</ul>
+
+<h2>Screens, stories and talking</h2>
+<ul>
+  <li><b>TV / screen</b>: shows text, a picture, a video (import an .mp4), static, color bars or a talking face on the front of an object. Old CRT, modern, security monitor, hologram or arcade looks, with a glitch slider. Each <em>show</em> starts at the start, after some seconds, when you come close, on a message, when you press E (like changing channels), or after the show before it. Shows can play a sound with subtitles, or start a dialogue.</li>
+  <li><b>Talker</b>: press E to talk. Says lines in a bubble (in order or random) or starts a dialogue with choices.</li>
+  <li><b>Cutscene trigger</b>: plays a cutscene at the start, when the player walks in, on E, or on a message. Make cutscenes and dialogues with the <a href="tools.html">studio tools</a>.</li>
+</ul>
+
+<h2>Camera</h2>
+<p>The Player Controller has five views: <b>first person</b>, <b>third person</b>, <b>top-down</b> (RPGs, chess), <b>side-on</b> (platformers) and <b>a Camera object</b> (fixed angles, like old horror games). A Camera object can stay still, watch a target, follow it, follow behind it, circle it, look down on it or look from the side, with a smoothness setting, and can be <b>flat (orthographic)</b> for 2D. A <b>Camera zone</b> switches to another camera while the player is inside it, with a smooth blend. From code: <code>useCamera SecurityCam, 1</code> and <code>playerCamera 0.5</code>.</p>
+<p>The player can <b>crawl</b> (C) to fit under desks and through vents, and the first-person camera bobs while you walk.</p>
+
+<h2>2D games</h2>
+<p>Tick <b>2D game</b> in the scene settings (click empty space in the Scene view). The editor shows a flat front view, the camera becomes flat, and physics stays on one plane (X and Y). Use <b>2D objects</b> (pictures) and the side-on player view, or write your own controls like the <b>Flappy Fizz</b> starter.</p>
+
+<h2>Pictures in a 3D world</h2>
+<div class="tbl"><table>
+  <tr><th>Shape</th><th>What it is</th><th>Add it with</th></tr>
+  <tr><td><b>sprite</b></td><td>A flat picture that always turns to face you, like classic indie horror monsters. The background can be removed for you.</td><td>Add › 2D object (faces you)</td></tr>
+  <tr><td><b>image</b></td><td>A flat picture that stays put: posters, signs, paintings.</td><td>Add › Flat picture</td></tr>
+  <tr><td><b>pixel3d</b></td><td>Your 2D drawing turned into a thick 3D object you can walk around.</td><td>Add › 3D from a picture</td></tr>
+</table></div>
+<p>Any picture in the Shape component has a <b>Remove background</b> button. There are also dozens of built-in pictures (monster, ghost, banana, keys, food, trees...).</p>
+
+<h2>Shooting and fighting</h2>
+<p><b>Health</b> gives anything hit points and a bar; at zero it can disappear, explode, fall over, or make you lose. <b>Damage</b> hurts what it touches (spikes, lava, enemies). A <b>Weapon</b> on the player shoots bolts or lasers, or swings up close, with ammo and reloading. A <b>Spawner</b> keeps making copies of something: enemy waves, coins, pipes.</p>
+
+<h2>Your own shared prefabs: the Backpack</h2>
+<p>Right-click any object in the Hierarchy and pick <b>Put in Backpack</b>. Like the Scratch backpack, it is saved in your browser, not in one project, so it shows up in the <b>Backpack</b> tab of every project, with its scripts and pictures. Export and import it as a <code>.fizzpack.json</code> file to move it to another computer.</p>
+</article>
+<aside class="toc" aria-label="On this page"></aside>
+</div>
+<script src="../js/fizz-lang.js"></script>
+<script src="../js/fizz-docs-data.js"></script>
+<script src="../js/docs.js"></script>
+</body>
+</html>

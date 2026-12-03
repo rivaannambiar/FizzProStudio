@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Studio Tools · Fizz Docs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../css/docs.css">
+</head>
+<body>
+<div class="shell">
+<aside class="side" aria-label="Docs pages"></aside>
+<article>
+<div class="eyebrow">Go further</div>
+<h1>Studio tools</h1>
+<p class="lead">The <b>Tools</b> menu opens five editors that make the things your game needs: cutscenes, conversations, 2D art, buildings and 3D shapes, and voice lines. Everything they make is saved in your project.</p>
+
+<h2>Cutscene editor</h2>
+<p>A cutscene is a list of <b>steps</b> that play from top to bottom. Add steps with the buttons at the bottom, click a step to change it, and drag ⋮⋮ to reorder.</p>
+<div class="tbl"><table>
+  <tr><th>Step</th><th>What it does</th></tr>
+  <tr><td>🎥 Camera</td><td><b>Cut</b> (jump) or <b>glide</b> to a shot, <b>circle</b> around something, <b>follow</b> it, <b>turn</b> to look at it, or go <b>back to the game camera</b>. Choose the seconds and the easing.</td></tr>
+  <tr><td>💬 Say</td><td>A line of dialogue with a name. Their mouth moves. Wait for a click or a number of seconds; add a voice line.</td></tr>
+  <tr><td>🏃 Move / 🔄 Turn</td><td>Move an object (or the player) to another object: glide, jump in an arc, or teleport. Turn it smoothly.</td></tr>
+  <tr><td>💃 Animation</td><td>Play an animation on a character.</td></tr>
+  <tr><td>🔊 Sound · 🎵 Music</td><td>Sound effects and songs.</td></tr>
+  <tr><td>🌑 Fade · 🔠 Title · 📳 Shake · ▬ Black bars</td><td>Fade to black or white, a big title card, a camera shake, movie bars on and off.</td></tr>
+  <tr><td>👁 Show · 🙈 Hide · 📣 Message · 🗨 Dialogue · 🚪 Scene</td><td>Show and hide objects, tell your scripts something happened, run a whole dialogue, or go to another scene.</td></tr>
+</table></div>
+<p>Tick <b>At the same time as the next step</b> to run two steps together, like Unity's Timeline: a character walks while the camera glides. Choose if the cutscene has black bars, can be skipped with Esc, and what happens afterwards.</p>
+<div class="note tip"><b>Making camera shots</b><p>Move around the Scene view until it looks right, then press <em>Add shot from Scene view</em>. It makes a Camera object called <em>Shot 1</em> exactly where you are looking. Press <em>Preview</em> to watch the cutscene in the game.</p></div>
+<p>Play a cutscene with a <b>Cutscene trigger</b> component, or from code: <code>playCutscene "Intro"</code>. Scripts hear <code>when message "Intro finished"</code> when it's done.</p>
+
+<h2>Dialogue editor</h2>
+<p>A dialogue is a list of <b>lines</b>. Each line has who says it (their mouth moves, and the name shows in a colored tag) and what they say. Lines play in order. Add <b>choices</b> to a line to let the player pick what to say; each choice jumps to another line by its name, or ends the dialogue.</p>
+<ul>
+  <li>A choice can need something: an item, no item, some money, or a variable (<code>quest = 2</code>). Locked choices hide, or show greyed out with a 🔒.</li>
+  <li>Lines and choices can <b>do</b> something: give or take items, give or take money, set a variable, send a message, play a cutscene, start another dialogue, change scene, play a sound, heal, win or lose.</li>
+  <li>Write <code>{money}</code> or the name of any global variable in curly brackets to show its value.</li>
+</ul>
+<p>Start a dialogue with a <b>Talker</b> component (mode: <em>A dialogue</em>), a TV show, a cutscene step, or from code: <code>startDialogue "Elder"</code>. The player picks choices with the mouse or the number keys.</p>
+
+<h2>Paint: 2D art</h2>
+<p>A small drawing app for sprites and textures in a bold cartoon style: brush, pixel pencil, eraser, fill bucket, lines, boxes, circles, text and a color picker, with a palette, size and see-through sliders, flipping, undo (Ctrl+Z) and zoom. Two magic buttons help a lot:</p>
+<ul><li><b>Add outline</b> draws a thick outline around your drawing, the classic indie game look.</li><li><b>Remove background</b> makes the plain background see-through.</li></ul>
+<p>Save it to your pictures, download it as a PNG, or press <b>Use as 2D object</b> to put it straight into your game as a sprite that faces the player. You can also open any picture from your project, or a built-in one, and edit it.</p>
+
+<h2>Workshop: buildings and shapes</h2>
+<ul>
+  <li><b>Building</b>: a whole school (hallway with classrooms, desks and lockers), office (meeting rooms), house or empty hall. Choose the size, floors (with stairs), colors, patterns, roof, windows, a front door and ceiling lights. It's made of ordinary Fizz objects, so you can still move, delete, recolor and script every wall.</li>
+  <li><b>Room</b>: one room with a doorway.</li>
+  <li><b>Extrude a shape</b>: click points on a grid to draw an outline (a star, a letter, a sign), choose the thickness and rounded edges, and it becomes a 3D model.</li>
+  <li><b>Spin a shape</b>: draw half of a side outline and it's spun around the middle like a pottery wheel: vases, columns, cups, lamps.</li>
+</ul>
+
+<h2>Sound Lab: voice lines</h2>
+<p>Press <b>Record</b> to record your voice (allow the microphone), or open a sound file or one of your project's sounds. Drag on the wave to select a part, then <b>keep only the selection</b>, delete it, silence it, or <b>trim the silence</b> at the ends. Make it louder or quieter, normalize, fade in or out, and try voice effects: <b>chipmunk, monster, robot, radio, echo, ghost, backwards, slower, faster</b>. Press <b>Save to project</b> and use it anywhere: <code>playSound "voice line"</code>, a cutscene step, a dialogue line or a TV show.</p>
+<div class="note"><b>Inside previews</b><p>Some websites that show Fizz Studio in a frame block the microphone. If recording doesn't start, open Fizz Studio from your own computer (or record with your phone's voice recorder and import the file).</p></div>
+</article>
+<aside class="toc" aria-label="On this page"></aside>
+</div>
+<script src="../js/fizz-lang.js"></script>
+<script src="../js/fizz-docs-data.js"></script>
+<script src="../js/docs.js"></script>
+</body>
+</html>

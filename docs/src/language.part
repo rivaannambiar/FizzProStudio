@@ -1,0 +1,194 @@
+<!--title: The Fizz Language · Fizz Docs-->
+<div class="eyebrow">Learn</div>
+<h1>The Fizz language</h1>
+<p class="lead">Fizz is made for people who have never coded. It reads almost like English, it never needs semicolons or curly brackets, and when something goes wrong it tells you what happened in plain words.</p>
+
+<h2>Your first script</h2>
+<p>Select any object, click <b>Add Component › New script</b>, and type:</p>
+<pre><code>when start
+    say "Hello!"
+end</code></pre>
+<p>Press <b>Play</b>. A speech bubble pops up above the object. Three ideas are hiding in those three lines:</p>
+<ul>
+  <li><code>when start</code> is an <b>event</b>: the code inside runs when the game starts.</li>
+  <li><code>say "Hello!"</code> is a <b>command</b>: an instruction. The part after it is its <b>input</b>.</li>
+  <li><code>end</code> closes the block. Every block that opens must end.</li>
+</ul>
+<div class="note tip"><b>Tip</b><p>Press <kbd>Enter</kbd> after a line like <code>when start</code> and the editor writes the <code>end</code> for you. Words in blue are commands you can hover to see what they do. Click <b>Cheat sheet</b> in the code editor to insert any command.</p></div>
+
+<h2>Events: when things happen</h2>
+<div class="tbl"><table>
+  <tr><th>Event</th><th>Runs when</th></tr>
+  <tr><td><code>when start</code></td><td>The game starts (or this object is spawned)</td></tr>
+  <tr><td><code>when update</code></td><td>Every frame, about 60 times a second</td></tr>
+  <tr><td><code>when clicked</code></td><td>The player clicks this object (or this UI button)</td></tr>
+  <tr><td><code>when touch "Player"</code></td><td>This object starts touching something named or tagged Player. Leave the name out to react to anything.</td></tr>
+  <tr><td><code>when leave "Player"</code></td><td>It stops touching it</td></tr>
+  <tr><td><code>when key pressed "e"</code></td><td>A key goes down (also <code>when key released "e"</code>)</td></tr>
+  <tr><td><code>when mouse pressed</code></td><td>The mouse button goes down anywhere</td></tr>
+  <tr><td><code>when message "door open"</code></td><td>Any object broadcasts that message</td></tr>
+  <tr><td><code>every 2 seconds</code></td><td>Again and again, with a pause in between</td></tr>
+</table></div>
+<p>An object can have as many event blocks as you like. Inside <code>when touch</code>, <code>when leave</code> and <code>when clicked</code>, the word <code>other</code> means the other object.</p>
+
+<h2>Commands</h2>
+<p>A command is a word followed by its inputs, separated by commas:</p>
+<pre><code>moveForward 2
+turn 90
+say "Nice jump!", 2
+glideTo (0, 5, 0), 1.5
+playSound "coin"</code></pre>
+<p>You can also put the inputs in brackets, like <code>say("Hi")</code>. Both work. Some commands give back an answer, like <code>random(1, 6)</code> or <code>find("Door")</code>. When you use an answer inside something else, brackets are needed:</p>
+<pre><code>dice = random(1, 6)
+door = find("Door")
+if distanceTo(Player) &lt; 3
+    say "Too close!"
+end</code></pre>
+<p>See <a href="reference.html">every command</a> with examples.</p>
+
+<h2>Variables</h2>
+<p>A variable is a named box that holds a value. Make one by giving it a value:</p>
+<pre><code>lives = 3
+playerName = "Sam"
+isOpen = false</code></pre>
+<p>Change it the same way: <code>lives = lives - 1</code>. Shortcuts: <code>lives -= 1</code>, <code>score += 10</code>.</p>
+<h3>Settings at the top become Inspector fields</h3>
+<p>Variables written at the very top of a script, outside any event, are the object's <b>settings</b>. They appear in the Inspector, so you can give each object a different value without touching the code:</p>
+<pre><code>speed = 3        # shows up in the Inspector
+greeting = "Hi!"
+
+when start
+    chase Player, speed
+    say greeting
+end</code></pre>
+<h3>Every object keeps its own variables</h3>
+<p>If two enemies use the same script, each one has its own <code>speed</code> and <code>lives</code>. Another object can read or change them: <code>Enemy.lives</code>, <code>other.lives = 0</code>.</p>
+<h3>Global variables are shared by everyone</h3>
+<pre><code>global score = 0</code></pre>
+<p>Write <code>global</code> once, in any script, and every object in the game can use <code>score</code>. Globals keep their value when you <code>loadScene</code> a new level.</p>
+
+<h2>Text</h2>
+<p>Text goes in quotes. Put a variable inside curly brackets to show its value:</p>
+<pre><code>say "I have {lives} lives left"
+ScoreText.text = "Score: {score}   Time: {round(time)}"</code></pre>
+<p>You can also join text with <code>+</code>: <code>"Hello " + playerName</code>.</p>
+
+<h2>Numbers and math</h2>
+<p><code>+</code> add, <code>-</code> subtract, <code>*</code> multiply, <code>/</code> divide, <code>%</code> remainder, <code>^</code> power. Useful helpers: <code>random(1, 10)</code>, <code>round(x)</code>, <code>abs(x)</code>, <code>min(a, b)</code>, <code>max(a, b)</code>, <code>clamp(x, 0, 100)</code>.</p>
+<h3>Speeds that don't depend on the computer</h3>
+<p>Fast computers run <code>when update</code> more often than slow ones. Multiply by <code>delta</code> (the seconds since the last frame) to make speeds the same everywhere:</p>
+<pre><code>when update
+    moveForward 5 * delta   # 5 units every second
+end</code></pre>
+
+<h2>Positions</h2>
+<p>A position is three numbers in brackets: <code>(x, y, z)</code>. <b>x</b> is left and right, <b>y</b> is up and down, <b>z</b> is forward and back. One unit is about one meter, and the player is 2 units tall.</p>
+<pre><code>position = (0, 10, 0)          # teleport up high
+position.y = position.y + 1    # just change the height
+spot = Player.position + (0, 3, 0)
+spawn "Coin", spot</code></pre>
+
+<h2>Making decisions with if</h2>
+<pre><code>if score >= 10
+    win "Ten points!"
+else if score > 5
+    say "Getting close"
+else
+    say "Keep going"
+end</code></pre>
+<div class="tbl"><table>
+  <tr><th>Check</th><th>Means</th></tr>
+  <tr><td><code>a == b</code> or <code>a is b</code></td><td>the same</td></tr>
+  <tr><td><code>a != b</code> or <code>a is not b</code></td><td>different</td></tr>
+  <tr><td><code>&gt;</code> <code>&lt;</code> <code>&gt;=</code> <code>&lt;=</code></td><td>bigger, smaller, at least, at most</td></tr>
+  <tr><td><code>and</code> <code>or</code> <code>not</code></td><td>combine checks: <code>if grounded and holding("space")</code></td></tr>
+  <tr><td><code>"key" in bag</code></td><td>is it in the list (or text)?</td></tr>
+</table></div>
+<p>Comparing an object with text checks its name and tag, so <code>if other is "Enemy"</code> works.</p>
+
+<h2>Repeating</h2>
+<pre><code>repeat 3 times
+    jump 1
+    wait 0.6
+end
+
+repeat until health &lt;= 0
+    health -= 1
+    wait 1
+end
+
+for each coin in findAll("Coin")
+    coin.setColor "gold"
+end
+
+for i from 1 to 5
+    spawn "Box", (i * 2, 1, 0)
+end
+
+forever
+    glideTo (5, 1, 0), 2
+    glideTo (-5, 1, 0), 2
+end</code></pre>
+<p><code>forever</code> runs once every frame, so it never freezes your game. If a <code>repeat</code> or <code>while</code> loop runs 200,000 times without waiting, Fizz stops it and tells you, instead of crashing.</p>
+
+<h2>Waiting</h2>
+<p><code>wait 2</code> pauses just this script for 2 seconds. Everything else keeps running. Commands that take time, like <code>glideTo</code>, <code>growTo</code> and <code>say "..." for 2 seconds</code>, also wait until they finish, so you can write things in order:</p>
+<pre><code>when message "boss arrives"
+    say "You'll never escape!" for 2 seconds
+    glideTo Player, 1.5
+    burst "boom"
+    shake 0.8
+end</code></pre>
+
+<h2>Talking to other objects</h2>
+<ul>
+  <li>Use an object's name directly if it has no spaces: <code>Door.glideTo (0, 4, 0), 1</code>.</li>
+  <li>Or find it: <code>find("Main Door")</code>, <code>closest("Enemy")</code>, <code>findAll("Coin")</code>.</li>
+  <li>Inside touch events, use <code>other</code>: <code>other.destroy</code>, <code>other.lives -= 1</code>.</li>
+  <li>Send a message to everyone with <code>broadcast "door open"</code>. Any object with <code>when message "door open"</code> reacts.</li>
+</ul>
+
+<h2>Your own functions</h2>
+<p>A function is your own command. Give it inputs in brackets, and use <code>return</code> to give back an answer:</p>
+<pre><code>function celebrate(times)
+    repeat times
+        jump 1
+        burst "confetti"
+        wait 0.5
+    end
+end
+
+function double(n)
+    return n * 2
+end
+
+when clicked
+    celebrate(3)
+    say double(21)
+end</code></pre>
+<p>Other objects can call your functions too: <code>Boss.takeDamage(10)</code>.</p>
+
+<h2>Lists</h2>
+<pre><code>bag = ["map", "torch"]
+bag.add("key")
+bag.remove("map")
+if bag.has("key")
+    say "I can open the door! I carry {bag.length} things."
+end
+first = bag[1]    # lists start counting at 1</code></pre>
+
+<h2>When something goes wrong</h2>
+<p>The code editor checks your code as you type. A red line means a mistake, an orange line means "this looks suspicious". The message at the top of the editor tells you what happened and how to fix it. While the game runs, mistakes show in the <b>Console</b>, with a link to the line.</p>
+<div class="tbl"><table>
+  <tr><th>Message</th><th>Usually means</th></tr>
+  <tr><td>…is missing its <code>end</code></td><td>A <code>when</code>, <code>if</code> or loop was never closed. Add <code>end</code>.</td></tr>
+  <tr><td>I don't know what <code>scroe</code> is. Did you mean <code>score</code>?</td><td>A typo, or a variable that was never given a value. Capital letters matter in names.</td></tr>
+  <tr><td>To check if two things are equal, use == or is</td><td>You wrote <code>if x = 5</code>. One <code>=</code> sets, two compare.</td></tr>
+  <tr><td><code>door</code> is nothing</td><td><code>find</code> didn't find that name. Check the exact name in the Hierarchy.</td></tr>
+  <tr><td>This line is outside of any event</td><td>Commands must go inside a <code>when</code> block.</td></tr>
+</table></div>
+
+<h2>Comments</h2>
+<p>Anything after <code>#</code> is a note for humans and is ignored: <code># the janitor gets faster every page</code>. Press <kbd>Ctrl</kbd>+<kbd>/</kbd> in the editor to turn a line into a comment.</p>
+
+<div class="note"><b>Advanced</b><p>When you outgrow Fizz, you can also write scripts in real JavaScript with full access to Three.js. See <a href="threejs.html#use-three-js-inside-your-fizz-game">Using Three.js</a>.</p></div>
