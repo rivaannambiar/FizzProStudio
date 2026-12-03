@@ -76,7 +76,8 @@ function FizzKit3Module(Fizz) {
   /* ------------------------------------------------ theme, fps, pause button */
   const ensure = rt => rt.k3 || (rt.k3 = { bots: [], systems: [], ragdolls: [], worlds: [], ui: null, layouts: new Map(), fpsT: 0, frames: 0 });
   K.hook('attach', rt => {
-    if (rt.k3 && rt.k3.ready) return;
+    // the screen is cleared on every scene change, so build these again for each new scene
+    if (!rt.kit || rt.kit._k3ui) return; rt.kit._k3ui = true;
     ensure(rt).ready = true;
     css();
     const c = cfg(rt), th = c.theme, ov = rt.overlay;
@@ -89,7 +90,7 @@ function FizzKit3Module(Fizz) {
     if (c.fps) { rt.k3.fpsEl = el('div', 'fz3-fps', '-- fps'); rt.kit.ui.appendChild(rt.k3.fpsEl); }
     if (c.pause.enabled) { const b = el('button', 'fz3-pbtn', '⏸'); b.title = 'Pause'; b.addEventListener('pointerdown', e => { e.stopPropagation(); }); b.addEventListener('click', e => { e.stopPropagation(); K3.pause(rt, !rt.paused); }); rt.kit.ui.appendChild(b); { const fl = (rt.container || document).querySelector('.fz-full'); if (fl) fl.style.right = '58px'; } rt.k3.pbtn = b; }
     setupMobile(rt, c);
-    if (rt.on) rt.on(window, 'keydown', e => { if (rt.paused && rt.k3 && rt.k3.pauseEl && (e.key === 'Escape' || e.key.toLowerCase() === (c.pause.key || 'p'))) { e.preventDefault(); K3.pause(rt, false); } });
+    if (rt.on && !rt._k3keys) rt._k3keys = true, rt.on(window, 'keydown', e => { if (rt.paused && rt.k3 && rt.k3.pauseEl && (e.key === 'Escape' || e.key.toLowerCase() === (c.pause.key || 'p'))) { e.preventDefault(); K3.pause(rt, false); } });
     buildLayouts(rt);
     if (typeof window !== 'undefined' && window.FizzStudio && !rt.opts.exported) setupTweak(rt);
     if (typeof window !== 'undefined' && (window.FIZZ_DEBUG || (window.FizzStudio && !rt.opts.exported))) setupChaosButton(rt);
@@ -110,7 +111,7 @@ function FizzKit3Module(Fizz) {
     const k = rt.k3; if (!k) return;
     if (k.pauseEl) { k.pauseEl.remove(); k.pauseEl = null; }
     rt.paused = !!on;
-    if (!on) { try { Fizz.Audio.ctx && Fizz.Audio.ctx.resume(); } catch (e) { /* */ } if (rt.wantsLock && rt.wantsLock() && rt.canvas.requestPointerLock) { try { const p = rt.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } } return; }
+    if (!on) { try { Fizz.Audio.ctx && Fizz.Audio.ctx.resume(); } catch (e) { /* */ } if (rt.tryLock) rt.tryLock(); return; }
     if (document.pointerLockElement) document.exitPointerLock();
     const c = cfg(rt), wrap = el('div', 'fz3-pause'), card = el('div', 'fz3-card');
     const btn = (t, fn, ghost) => { const b = el('button', 'fz3-btn' + (ghost ? ' ghost' : ''), t); b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
