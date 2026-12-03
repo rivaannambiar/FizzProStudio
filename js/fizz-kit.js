@@ -1012,8 +1012,9 @@ function FizzKitModule(Fizz) {
   K.def('Inventory', {
     label: 'Inventory', cat: 'Items & interaction', icon: 'folder', color: 'var(--orange)',
     desc: 'A hotbar and a backpack for items you pick up. Number keys pick a slot, right-click uses it, Q drops it, Tab opens the backpack.',
-    defaults: { slots: 9, show: true, useKey: 'rightmouse', dropKey: 'q', openKey: 'tab', start: [] },
+    defaults: { slots: 9, show: true, useKey: 'rightmouse', dropKey: 'q', openKey: 'tab', start: [], keep: 'scenes' },
     fields: [
+      { k: 'keep', label: 'Items', type: 'select', options: () => [['scenes', 'Keep them when the scene changes'], ['scene', 'Start empty in every scene']] },
       { k: 'slots', label: 'Hotbar slots', type: 'number', step: 1, min: 1 },
       { k: 'show', label: 'Show hotbar', type: 'bool', text: 'Show the hotbar on screen' },
       { k: 'useKey', label: 'Use key', type: 'text' }, { k: 'dropKey', label: 'Drop key', type: 'text' }, { k: 'openKey', label: 'Backpack key', type: 'text' },
@@ -1022,6 +1023,8 @@ function FizzKitModule(Fizz) {
     init(rt, o, c, st) {
       rt.kit.invComp = c;
       const inv = K.inv(rt);
+      // the kit is rebuilt on every scene load, so this clears the items once per load
+      if (c.keep === 'scene' && !rt.kit._invReset) { rt.kit._invReset = true; inv.items = []; inv.sel = 0; inv.started = false; }
       if (!inv.started) { inv.started = true; for (const s of c.start || []) if (s.item) K.give(rt, s.item, +s.amount || 1); }
       rt.kit.invDirty = true;
     }
