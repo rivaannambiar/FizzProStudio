@@ -343,6 +343,7 @@ function FizzKit5Module(Fizz) {
   };
   // falling or losing sends you back to the last checkpoint
   K.hook('start', rt => {
+    if (rt._k5cp) return; rt._k5cp = true;
     const orig = rt.endGame.bind(rt);
     rt.endGame = function (won, text) {
       const s = k5(rt), cp = s.checkpoint;
@@ -981,7 +982,7 @@ function FizzKit5Module(Fizz) {
     Fizz.Audio.play('powerup', 0.6); rt.vm && rt.vm.broadcast('achievement ' + a.name); return true;
   };
   K.hook('message', (rt, msg) => { const ent = (rt.kit && rt.kit.entries || []).find(e => e.c.type === 'Achievements'); if (!ent) return; for (const a of ent.c.list || []) if (a.when && L.sameText(a.when, msg)) K5.achieve(rt, a.name); });
-  K.hook('start', rt => { const orig = rt.endGame.bind(rt); rt.endGame = function (won, text) { if (won && !rt.ended) rt.vm && rt.vm.broadcast('won'); return orig(won, text); }; });
+  K.hook('start', rt => { if (rt._k5won) return; rt._k5won = true; const orig = rt.endGame.bind(rt); rt.endGame = function (won, text) { if (won && !rt.ended) rt.vm && rt.vm.broadcast('won'); return orig(won, text); }; });
   K5.showAchievements = function (rt) {
     const ent = (rt.kit.entries || []).find(e => e.c.type === 'Achievements'); if (!ent) return; css(); const got = ent.st.got;
     const ov = el('div', 'fz5-look'); const card = el('div', 'card'); const grid = el('div', 'achs');
@@ -1220,6 +1221,9 @@ function FizzKit5Module(Fizz) {
     fields: [{ k: 'clip', label: 'Animation', type: 'select', options: () => [['', '(pick one)']].concat(((window.FizzStudio && window.FizzStudio.S.project.animations) || []).map(a => [a.name, a.name])) }, { k: 'playOnStart', label: 'Play at the start', type: 'bool' }, { k: 'speed', label: 'Speed', type: 'number' }, { k: 'loop', label: 'Repeat', type: 'select', options: () => [['clip', 'Like the animation says'], ['yes', 'Always repeat'], ['no', 'Play once']] }],
     init(rt, o, c) { if (c.clip && c.playOnStart !== false) setTimeout(() => { if (!o.destroyed) K5.playClip(rt, o, c.clip, { speed: +c.speed || 1, loop: c.loop === 'yes' ? true : c.loop === 'no' ? false : undefined }); }, 0); }
   });
+
+  // a new scene starts fresh (checkpoints, weapons, trails… belong to the old scene); lives carry over
+  K.hook('dispose', rt => { const s = rt.k5; if (!s) return; if (s.stats && s.stats.el) s.stats.el.remove(); if (s.photo && s.photo.ui) { s.photo.ui.remove(); if (rt.renderer) rt.renderer.domElement.style.filter = ''; } rt.k5 = { mode: null, checkpoint: null, lives: s.lives, hit: null, cool: 0 }; rt.k5d = null; rt._startPos = null; });
 
   K.command((rt, def) => {
     const name = (a, i) => String(L.toText(a[i] === undefined ? '' : a[i])).trim().toLowerCase();
