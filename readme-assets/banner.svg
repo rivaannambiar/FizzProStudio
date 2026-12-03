@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b1016"/><stop offset="1" stop-color="#2a1420"/></linearGradient>
+<linearGradient id="fz" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff4f5a"/><stop offset="1" stop-color="#ffb347"/></linearGradient>
+<pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity=".05"/></pattern>
+<style>
+.t{font-family:'Trebuchet MS','Segoe UI',system-ui,sans-serif}
+.b{animation:up 3s ease-in-out infinite}.b2{animation-delay:-1s}.b3{animation-delay:-2s}
+@keyframes up{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.spin{transform-origin:1010px 170px;animation:sp 8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.cur{animation:bl 1s steps(1) infinite}@keyframes bl{50%{opacity:0}}
+.fade{animation:fd 4s ease-in-out infinite}@keyframes fd{0%,100%{opacity:.35}50%{opacity:1}}
+</style></defs>
+<rect width="1200" height="340" rx="22" fill="url(#bg)"/><rect width="1200" height="340" rx="22" fill="url(#g)"/>
+<rect x="0" y="0" width="1200" height="6" fill="url(#fz)"/>
+<g class="b"><rect x="70" y="86" width="96" height="96" rx="24" fill="#ff4f5a"/><text x="118" y="157" class="t" font-size="64" font-weight="900" fill="#fff" text-anchor="middle">F</text><circle cx="150" cy="104" r="7" fill="#fff"/></g>
+<text x="196" y="160" class="t" font-size="78" font-weight="900" fill="#fff">Fizz <tspan fill="url(#fz)">Studio</tspan></text>
+<text x="200" y="204" class="t" font-size="24" fill="#d8c8cf">Make 3D and 2D games in your browser. No installs. Free forever.</text>
+<g class="t" font-size="20" font-family="Consolas,monospace">
+<rect x="198" y="232" width="470" height="70" rx="12" fill="#120a0e" stroke="#ff4f5a" stroke-opacity=".4"/>
+<text x="218" y="262" fill="#ff7ab0">when</text><text x="276" y="262" fill="#ff7ab0">touch</text><text x="344" y="262" fill="#9be564">"Player"</text>
+<text x="238" y="290" fill="#5cc8ff">jumpscare</text><text x="352" y="290" fill="#9be564">"Gotcha!"</text><rect class="cur" x="452" y="276" width="10" height="18" fill="#fff"/>
+</g>
+<g class="spin" opacity=".9"><circle cx="1010" cy="170" r="92" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="2" stroke-dasharray="8 10"/></g>
+<g class="b b2"><polygon points="1010,95 1075,132 1010,169 945,132" fill="#ff9d2e"/><polygon points="945,132 1010,169 1010,245 945,208" fill="#d96f12"/><polygon points="1075,132 1010,169 1010,245 1075,208" fill="#ffb347"/></g>
+<g class="b b3"><circle cx="860" cy="88" r="18" fill="#5cc8ff"/><text x="860" y="96" text-anchor="middle" font-size="20">🍌</text></g>
+<g class="b"><circle cx="1130" cy="270" r="18" fill="#9be564"/></g>
+<text x="760" y="300" class="t fade" font-size="16" fill="#d8c8cf">16 starter games · 40+ no-code components · its own language</text>
+</svg>
