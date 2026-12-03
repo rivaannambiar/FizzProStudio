@@ -176,7 +176,17 @@ function FizzRuntimeModule(Fizz) {
       if (!p || this.ended || !p.ctrl || (p.ctrl.view !== 'first' && p.ctrl.view !== 'third')) return false;
       const k = this.kit;
       if (k && (k.modal || k.chess || k.cine || (k.seated && k.seated.c.freeMouse))) return false;
+      if (this.paused || (this.k5 && this.k5.photo)) return false;
       return true;
+    }
+    /** Hide the mouse for looking around. Browsers sometimes say no (for about a second after Esc),
+     *  so we just try again on the next click instead of giving up. */
+    tryLock() {
+      const el = this.canvas; if (!el || !el.requestPointerLock || document.pointerLockElement === el || !this.wantsLock() || this.lockFailed) return;
+      const wait = 1150 - (performance.now() - (this.lockLostAt || -1e9));
+      if (wait > 0) { this.lockSoon = true; if (!this.lockRetry) this.lockRetry = setTimeout(() => { this.lockRetry = null; this.tryLock(); }, wait + 60); return; }
+      const fail = () => { this.lockFails = (this.lockFails || 0) + 1; if (this.lockFails >= 4) this.lockFailed = true; };
+      try { const p = el.requestPointerLock(); if (p && p.then) p.then(() => { this.lockFails = 0; }, fail); } catch (err) { fail(); }
     }
 
     async load() {
@@ -1292,9 +1302,7 @@ function FizzRuntimeModule(Fizz) {
         const nx = locked ? 0 : ((e.clientX - r.left) / r.width) * 2 - 1, ny = locked ? 0 : -((e.clientY - r.top) / r.height) * 2 + 1;
         this.queue.push({ t: 'click', nx, ny });
         this.mouse.dragging = true; this.mouse.lx = e.clientX; this.mouse.ly = e.clientY;
-        if (this.wantsLock() && !locked && !this.lockFailed && el.requestPointerLock) {
-          try { const p = el.requestPointerLock(); if (p && p.catch) p.catch(() => { this.lockFailed = true; }); } catch (err) { this.lockFailed = true; }
-        }
+        if (!locked) this.tryLock();
       });
       this.on(window, 'pointerup', e => {
         const k = e.button === 2 ? 'rightmouse' : 'mouse';
@@ -1310,7 +1318,10 @@ function FizzRuntimeModule(Fizz) {
         this.mouse.lx = e.clientX; this.mouse.ly = e.clientY;
       });
       this.on(el, 'contextmenu', e => e.preventDefault());
-      this.on(document, 'pointerlockerror', () => { this.lockFailed = true; });
+      this.on(document, 'pointerlockerror', () => { this.lockFails = (this.lockFails || 0) + 1; if (this.lockFails >= 4) this.lockFailed = true; });
+      this.on(document, 'pointerlockchange', () => { if (document.pointerLockElement === el) { this.lockFails = 0; this.lockFailed = false; this.lockSoon = false; } else this.lockLostAt = performance.now(); });
+      // any click in the game (closing a dialogue, Resume, a UI button…) hides the mouse again if the game needs it
+      if (this.container) this.on(this.container, 'click', () => { if (!this.active() || document.pointerLockElement === el) return; setTimeout(() => this.tryLock(), 30); }, true);
     }
 
     /* ---------- overlay: UI, bubbles, messages ---------- */
@@ -1460,6 +1471,8 @@ function FizzRuntimeModule(Fizz) {
         if (this.player && !this.ended && !busy && touchUI) t = this.time < 6 ? 'Use the stick to move  ·  tap the buttons to jump and use things' : '';
         else if (this.player && !this.ended && !busy) {
           if (!this.wantsLock()) t = this.time < 6 && this.player.ctrl ? ({ topdown: 'WASD or arrow keys to move  ·  Space to jump', side: 'A/D to move  ·  Space or W to jump', fixedcam: 'WASD to move  ·  Space to jump' }[this.player.ctrl.view] || '') : '';
+          else if (!locked && !this.lockFailed && this.lockSoon) t = 'Click again to keep playing';
+          else if (!locked && !this.lockFailed && this.time > 3) t = 'Click the game to keep playing';
           else if (!locked && !this.lockFailed) t = 'Click the game to play  ·  WASD to move  ·  mouse to look  ·  Space to jump  ·  Shift to run';
           else if (this.lockFailed && this.time < 6) t = 'Drag with the mouse to look around  ·  WASD to move  ·  Space to jump';
           else if (locked && this.time < 4 && !this.lockHintDone) t = 'Press Esc to free your mouse';
