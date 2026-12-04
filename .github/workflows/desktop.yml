@@ -5,6 +5,9 @@ name: Build desktop app
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
   release:
     types: [published]
 
