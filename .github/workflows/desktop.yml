@@ -34,7 +34,9 @@ jobs:
       - name: Use the release number as the app version
         if: github.event_name == 'release'
         shell: bash
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          if [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then npm version "$v" --no-git-tag-version --allow-same-version; else echo "Tag '$GITHUB_REF_NAME' isn't a version number, keeping the version in package.json"; fi
 
       - name: Install
         run: npm install
