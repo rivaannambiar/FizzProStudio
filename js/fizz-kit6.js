@@ -739,13 +739,16 @@ function FizzKit6Module(Fizz) {
   K.def('Bomb', {
     label: 'Bomb', cat: 'Puzzles', icon: 'warn', color: '#ff4f5a',
     desc: 'A bomb with a countdown. Put puzzle modules (Wires, Switches, Keypad, Slider, Braille) on it as children. Solve them all before the time runs out. Too many mistakes and it explodes.',
-    defaults: { time: 180, mistakes: 2, startOn: 'game start', onDefuse: 'win', winText: 'Bomb defused! 🎉', loseText: '💥 BOOM!', hudTimer: false, speedUp: 0.85, manual: 7 },
+    defaults: { time: 180, mistakes: 2, startOn: 'game start', onDefuse: 'win', winText: 'Bomb defused! 🎉', loseText: '💥 BOOM!', hudTimer: false, speedUp: 0.85, manual: 7, firstModules: 0, moreEachBomb: 1, bombsToWin: 0 },
     fields: [
       { k: 'time', label: 'Seconds on the timer', type: 'number', step: 5, min: 5 },
       { k: 'mistakes', label: 'Mistakes allowed', type: 'number', step: 1, min: 0 },
       { k: 'startOn', label: 'Starts on message (empty = right away)', type: 'text' },
       { k: 'onDefuse', label: 'When defused', type: 'select', options: () => [['win', 'Win the game'], ['next', 'Next bomb, a bit faster (endless)'], ['message', 'Just send "bomb defused"']] },
       { k: 'speedUp', label: 'Each new bomb\'s time ×', type: 'number', step: 0.05, min: 0.2, when: c => c.onDefuse === 'next' },
+      { k: 'firstModules', label: 'Modules on the first bomb (0 = all)', type: 'number', step: 1, min: 0 },
+      { k: 'moreEachBomb', label: 'Extra modules on each new bomb', type: 'number', step: 1, min: 0, when: c => c.onDefuse === 'next' },
+      { k: 'bombsToWin', label: 'Bombs to defuse to win (0 = endless)', type: 'number', step: 1, min: 0, when: c => c.onDefuse === 'next' },
       { k: 'winText', label: 'Win text', type: 'text' }, { k: 'loseText', label: 'Explosion text', type: 'text' },
       { k: 'hudTimer', label: 'Timer on screen', type: 'bool', text: 'Also show the time on screen (for roles that can read)' },
       { k: 'manual', label: 'Manual version (a different number = new rules)', type: 'number', step: 1 }
@@ -766,7 +769,9 @@ function FizzKit6Module(Fizz) {
     if (opts.time) st.time = opts.time;
     st.startAt = opts.at || K6.now(rt);
     const seed = hash(K6.seed(rt), b.o.name, st.round);
-    for (const m of modsOf(rt, b)) { m.st.solved = false; m.st.R = rng(hash(seed, m.o.name)); gen(rt, m, b); }
+    const all = modsOf(rt, b), first = +b.c.firstModules || 0, want = first ? Math.min(all.length, first + (st.round - 1) * (+b.c.moreEachBomb || 0)) : all.length;
+    all.forEach((m, i) => { m.st.R = rng(hash(seed, m.o.name)); if (i < want) { m.st.solved = false; m.st.off = false; gen(rt, m, b); } else { clearParts(rt, m); m.st.solved = true; m.st.off = true; if (m.st.status) m.st.status.material.color.set('#555'); const THREE = T(); const lid = new THREE.Mesh(new THREE.BoxGeometry(m.st.W * 0.9, m.st.H * 0.9, 0.03), mat(['#ffd166', '#4ecdc4', '#a98bff', '#ff8fb8'][i % 4], { roughness: 0.35 })); lid.position.z = 0.02; m.st.parts.add(lid); const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 16), mat('#ffffff', { metalness: 0.6 })); bolt.rotation.x = Math.PI / 2; bolt.position.z = 0.045; m.st.parts.add(bolt); } });
+    if (rt.vm) rt.vm.globals.set('bombNumber', st.round);
     if (rt.vm) rt.vm.broadcast('bomb armed', st.round);
   };
   function timeLeft(rt, b) { return b.st.armed ? Math.max(0, b.st.time - (K6.now(rt) - b.st.startAt) / 1000) : b.st.time; }
@@ -836,6 +841,7 @@ function FizzKit6Module(Fizz) {
     drawTimer(st, timeLeft(rt, b), st.strikes, +b.c.mistakes || 0);
     if (rt.vm) rt.vm.broadcast('bomb defused', st.round);
     if (b.c.onDefuse === 'win') setTimeout(() => { if (!rt.ended) rt.endGame(true, b.c.winText || 'Bomb defused!'); }, 1200);
+    else if (b.c.onDefuse === 'next' && +b.c.bombsToWin > 0 && st.round >= +b.c.bombsToWin) setTimeout(() => { if (!rt.ended) rt.endGame(true, b.c.winText || 'All bombs defused!'); }, 1200);
     else if (b.c.onDefuse === 'next') {
       K.toast(rt, `✅ Bomb ${st.round} defused! Here comes the next one…`);
       const next = Math.max(15, Math.round(st.time * (+b.c.speedUp || 0.85)));

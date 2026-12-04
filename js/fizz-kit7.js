@@ -673,6 +673,24 @@ function FizzKit7Module(Fizz) {
   }
   function setPose(rt, n) { const p = P(rt); p.pose = n <= 1 ? 0 : n; if (rt.net) rt.net.meta = Object.assign({}, rt.net.meta, { pose: p.pose }); }
 
+
+  /* ---------------- a moving vehicle: the world outside slides past, the floor bumps ---------------- */
+  K.def('RideAlong', {
+    label: 'Moving vehicle (scenery slides past)', cat: 'Gameplay', icon: 'car', color: '#ff9d2e',
+    desc: 'Makes it feel like you are driving: every child of this object slides past (and loops round), and the ride gets bumpy now and then.',
+    defaults: { speed: 12, length: 120, bumps: 0.18, bumpEvery: 3 },
+    fields: [{ k: 'speed', label: 'Speed', type: 'number', step: 1 }, { k: 'length', label: 'Loop length (m)', type: 'number', step: 10, min: 10 }, { k: 'bumps', label: 'Bump strength', type: 'number', step: 0.05, min: 0 }, { k: 'bumpEvery', label: 'Bump about every (seconds)', type: 'number', step: 0.5, min: 0.5 }],
+    init(rt, o, c, st) { st.kids = rt.objects.filter(x => x.parent === o); st.next = 2; st.t = 0; },
+    update(rt, o, c, st, dt) {
+      const L2 = +c.length || 120, half = L2 / 2, v = (+c.speed || 0) * dt;
+      for (const k of st.kids) { if (k.destroyed) continue; const p = k.node.position; p.x -= v; if (p.x < -half) p.x += L2; }
+      st.t += dt; if (+c.bumps > 0 && st.t > st.next && !rt.ended) { st.t = 0; st.next = (+c.bumpEvery || 3) * (0.5 + Math.random()); rt.shakeAmt = +c.bumps * (0.6 + Math.random() * 0.8); rt.shakeDur = rt.shakeT = 0.25; if (Math.random() < 0.3) Fizz.Audio.play('thud', 0.25); }
+    }
+  });
+  K7.darkness = function (rt, secs) {
+    css(); const d = mk('div', ''); Object.assign(d.style, { position: 'absolute', inset: 0, background: '#000', opacity: 0.88, zIndex: 40, pointerEvents: 'none', transition: 'opacity .4s' });
+    rt.kit.ui.appendChild(d); Fizz.Audio.play('whoosh', 0.5); setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 450); }, clamp(+secs || 4, 0.5, 60) * 1000);
+  };
   /* =====================================================================
    * wiring
    * ===================================================================== */
@@ -728,6 +746,7 @@ function FizzKit7Module(Fizz) {
     def('myTeam', () => K7.team(rt), { global: true });
     def('newRound', () => { startRound(rt); }, { global: true });
     def('paintMode', () => { K7.paintMode(rt, true); }, { global: true });
+    def('darkness', (ctx, t, a) => { K7.darkness(rt, a[0] === undefined ? 4 : +a[0]); }, { global: true });
     def('setPose', (ctx, t, a) => { setPose(rt, +a[0] || 1); }, { global: true });
   });
 }

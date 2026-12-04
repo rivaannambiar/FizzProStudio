@@ -155,43 +155,66 @@ TP.list.push({ id: 'monsters', name: 'Monster Party', tag: 'Showcase', blurb: 'A
   p.game = theme('Baloo 2', 'Bangers', '#b38cff', '#2b1b3d', '#ffffff', 'pill', 'Party paused');
   return p;
 } });
-/* ---------------- Deep Dive Defusers: a 3-player co-op bomb game (one can't see, one can't hear, one can't talk) */
-TP.list.push({ id: 'defusers', name: 'Deep Dive Defusers', tag: 'Co-op', blurb: 'Three friends, one bomb, a submarine. One sees only outlines but has the hands, one can\'t hear, one has the manual but can\'t talk. Talk, point and wave your way to a defused bomb. Needs 3 players online (or practise alone).', build: () => {
-  const p = project('Deep Dive Defusers');
-  const s = scene(p, 'Submarine', { sky: 'night', fog: false, ambient: 0.75, music: '' });
-  const metal = (c) => M('cube', c, { style: 'metal', texture: 'metal' });
-  obj(s, 'Floor', [metal('#3c4650'), 'Collider'], { position: [0, -0.1, 0], scale: [8, 0.2, 7] });
-  obj(s, 'Ceiling', [metal('#2d343c'), 'Collider'], { position: [0, 3.1, 0], scale: [8, 0.2, 7] });
-  for (const [n, x, z, sx, sz] of [['Wall Back', 0, -3.5, 8, 0.2], ['Wall Front', 0, 3.5, 8, 0.2], ['Wall Left', -4, 0, 0.2, 7], ['Wall Right', 4, 0, 0.2, 7]]) obj(s, n, [metal('#46525e'), 'Collider'], { position: [x, 1.5, z], scale: [sx, 3, sz] });
-  for (const [i, x, z, ry] of [[1, -3.88, -1.4, 90], [2, -3.88, 1.4, 90], [3, 3.88, -1.4, 90], [4, 3.88, 1.4, 90]]) {
-    obj(s, 'Porthole Ring ' + i, [M('torus', '#b8860b', { style: 'metal' })], { position: [x, 1.7, z], rotation: [0, ry, 0], scale: [0.7, 0.7, 0.7] });
-    obj(s, 'Porthole ' + i, [M('cylinder', '#1e90ff', { style: 'glow' })], { position: [x, 1.7, z], rotation: [0, 0, 90], scale: [0.95, 0.04, 0.95] });
-  }
-  for (const [i, x] of [[1, -1.8], [2, 1.8]]) { obj(s, 'Ceiling Lamp ' + i, [M('sphere', '#fff1c4', { style: 'glow' }), { type: 'Light', kind: 'point', color: '#ffd9a0', brightness: 2.2, range: 9, shadows: i === 1 }], { position: [x, 2.85, 0], scale: [0.3, 0.3, 0.3] }); }
-  obj(s, 'Red Alarm Light', [M('sphere', '#ff3b30', { style: 'glow' }), { type: 'Light', kind: 'point', color: '#ff3b30', brightness: 0.8, range: 6 }], { position: [0, 2.9, -3.2], scale: [0.25, 0.25, 0.25] });
-  obj(s, 'Pipe 1', [M('cylinder', '#7a8691', { style: 'metal' })], { position: [-2.5, 2.7, -3.25], rotation: [0, 0, 90], scale: [0.12, 3, 0.12] });
-  obj(s, 'Pipe 2', [M('cylinder', '#9c5a3c', { style: 'metal' })], { position: [2.2, 2.5, -3.25], rotation: [0, 0, 90], scale: [0.1, 3.5, 0.1] });
-  obj(s, 'Table', [M('cube', '#5b4636', { texture: 'wood' }), 'Collider'], { position: [0, 0.45, -0.6], scale: [2.4, 0.9, 1.2] });
-  // the bomb: an empty holder so its parts keep their own size
-  const bomb = obj(s, 'Bomb', [Fizz.makeComponent('Bomb', { time: 240, mistakes: 2, startOn: 'game start', onDefuse: 'win', winText: 'Bomb defused! The sub is safe 🎉', loseText: '💥 BOOM! The sub is flooding…' })], { position: [0, 1.42, -0.6] });
+/* ---------------- Sprinkle Panic!: 3 blob buddies, 1 bomb, a bouncy ice-cream truck (one sees only outlines, one hears nothing, one can't talk) */
+TP.list.push({ id: 'defusers', name: 'Sprinkle Panic!', tag: 'Co-op', blurb: 'Three blob buddies, one ticking bomb, a bouncy ice-cream truck racing through Candy Town. One sees only outlines but has the hands, one hears nothing, one has the manual but can\'t talk. Every bomb gets bigger. Defuse 4 to win! Needs 3 players online (or practise alone).', build: () => {
+  const p = project('Sprinkle Panic!');
+  const s = scene(p, 'Ice-Cream Truck', { sky: 'day', fog: false, ambient: 0.55, music: '' });
+  const box = (n, col, pos, sc, extra, solid) => obj(s, n, [M('cube', col, extra), solid === false ? null : 'Collider'].filter(Boolean), { position: pos, scale: sc });
+  // the truck: pastel walls, a big serving window on the right, checker floor
+  box('Floor', '#b8f2d8', [0, -0.1, 0], [9, 0.2, 3.6], { texture: 'checker' });
+  box('Roof', '#fff4e0', [0, 2.75, 0], [9, 0.2, 3.6]);
+  box('Back Wall', '#ff7eb6', [0, 1.35, -1.8], [9, 2.7, 0.15]);
+  box('Front Wall Low', '#ffb3d1', [0, 0.5, 1.8], [9, 1, 0.15]);
+  box('Front Wall Top', '#ffb3d1', [0, 2.45, 1.8], [9, 0.5, 0.15]);
+  box('Front Wall Left', '#ffb3d1', [-3.7, 1.5, 1.8], [1.6, 1.1, 0.15]); box('Front Wall Right', '#ffb3d1', [3.7, 1.5, 1.8], [1.6, 1.1, 0.15]);
+  box('Window Ledge', '#ff6fa5', [0, 1.02, 1.95], [5.8, 0.08, 0.4]);
+  box('Driver Wall', '#a98bff', [4.5, 1.35, 0], [0.15, 2.7, 3.6]); box('Rear Doors', '#a98bff', [-4.5, 1.35, 0], [0.15, 2.7, 3.6]);
+  for (let i = 0; i < 9; i++) box('Stripe ' + (i + 1), ['#ff5a8a', '#ffd166', '#4ecdc4', '#a98bff'][i % 4], [-4 + i, 2.55, -1.71], [0.5, 0.18, 0.04], { style: 'toon' }, false);
+  for (const [i, x] of [[1, -2.5], [2, 0], [3, 2.5]]) obj(s, 'Lamp ' + i, [M('sphere', '#fff6c8', { style: 'glow' }), { type: 'Light', kind: 'point', color: '#fff1d6', brightness: 0.9, range: 6, shadows: i === 2 }], { position: [x, 2.5, 0], scale: [0.35, 0.2, 0.35] });
+  // the counter, freezers and treats
+  box('Counter', '#ffffff', [0, 0.45, -1.15], [6.5, 0.9, 1.1], { style: 'shiny' });
+  box('Counter Top', '#ff6fa5', [0, 0.92, -1.15], [6.6, 0.06, 1.16], { style: 'shiny' });
+  const tubs = ['#ffd1dc', '#c9f2c7', '#fff1a8', '#c8b6ff', '#a7e9ff', '#ffb38a'];
+  tubs.forEach((c, i) => obj(s, 'Tub ' + (i + 1), [M('cylinder', c, { style: 'shiny' })], { position: [-3 + i * 0.35 + (i > 2 ? 4.6 : 0), 1.05, -1.25], scale: [0.28, 0.22, 0.28] }));
+  obj(s, 'Giant Cone', [M('cone', '#e8a95b', { texture: 'grid' })], { position: [-3.8, 0.9, 1.3], rotation: [180, 0, 0], scale: [0.6, 1.2, 0.6] });
+  obj(s, 'Giant Scoop', [M('sphere', '#ff8fb8', { style: 'shiny' })], { position: [-3.8, 1.75, 1.3], scale: [0.75, 0.7, 0.75] });
+  obj(s, 'Cherry', [M('sphere', '#e8323c', { style: 'shiny' })], { position: [-3.8, 2.15, 1.3], scale: [0.18, 0.18, 0.18] });
+  for (let i = 0; i < 14; i++) obj(s, 'Sprinkle ' + (i + 1), [M('capsule', ['#ff5a8a', '#ffd166', '#4ecdc4', '#a98bff', '#ffffff', '#7bd389'][i % 6])], { position: [-3.4 + i * 0.5, 1.75 + Math.sin(i * 1.7) * 0.35, -1.71], rotation: [0, 0, (i * 47) % 180], scale: [0.06, 0.16, 0.04] });
+  // the bomb sits on the counter: an empty holder so its parts keep their own size
+  const bomb = obj(s, 'Bomb', [Fizz.makeComponent('Bomb', { time: 150, mistakes: 2, startOn: 'game start', onDefuse: 'next', speedUp: 0.95, firstModules: 2, moreEachBomb: 1, bombsToWin: 4, winText: 'All 4 bombs defused! The ice cream is safe 🍦🎉', loseText: '💥 KABOOM! Sprinkles everywhere…' })], { position: [0, 1.48, -1.1] });
   const child = (name, comps, t) => obj(s, name, comps, t, { parent: bomb.id });
-  child('Bomb Case', [M('cube', '#3d4a2a', { style: 'toon' }), 'Collider'], { position: [0, 0, 0], scale: [1.5, 1.04, 0.28] });
-  child('Timer', [M('cube', '#111111')], { position: [0, 0.38, 0.15], scale: [0.38, 0.17, 0.04] });
-  for (const [i, x] of [[1, -0.62], [2, 0.62]]) child('Handle ' + i, [M('torus', '#2b2b2b', { style: 'metal' })], { position: [x, 0.56, 0], rotation: [90, 0, 0], scale: [0.25, 0.25, 0.25] });
-  const mods = [['Wires', 'WiresModule', -0.45, 0.08], ['Keypad', 'KeypadModule', 0, 0.08], ['Switches', 'SwitchesModule', 0.45, 0.08], ['Slider', 'SliderModule', -0.225, -0.3], ['Braille', 'BrailleModule', 0.225, -0.3]];
-  for (const [n, type, x, y] of mods) child(n + ' Module', [M('cube', '#22262b', { style: 'metal' }), Fizz.makeComponent(type, {})], { position: [x, y, 0.165], scale: [0.36, 0.36, 0.05] });
-  // the manual sits on a desk; only the player who can't talk may read it (H opens it anywhere)
-  obj(s, 'Desk', [M('cube', '#4a3a2c', { texture: 'wood' }), 'Collider'], { position: [2.9, 0.4, 1.8], scale: [1.2, 0.8, 1] });
-  obj(s, 'Manual', [M('cube', '#b3261e'), Fizz.makeComponent('Manual', { title: 'Deep Dive Defusal Manual', roles: 'Mute', key: 'h' })], { position: [2.9, 0.84, 1.8], rotation: [0, 20, 0], scale: [0.32, 0.07, 0.42] });
-  const rules = script(p, 'Hazards', '# The sea is not quiet. sharedRandom gives every player the same numbers,\n# so everyone gets the same surprise at the same moment.\nwhen message "game start"\n    wait 25\n    forever\n        n = sharedRandom(1, 3)\n        if n == 1\n            showMessage "📡 SONAR PING!", 2\n            loudNoise 3\n            shake 0.25\n        end\n        if n == 2\n            showMessage "🌊 Rough water!", 2\n            shake 0.7\n        end\n        wait sharedRandom(18, 32)\n    end\nend\n');
-  obj(s, 'Game', [Fizz.makeComponent('Roles', {}), Fizz.makeComponent('Lobby', { title: 'Deep Dive Defusers', minPlayers: 3, maxPlayers: 3, roleMode: 'pick', uniqueRoles: true, startMessage: 'game start' }), Fizz.makeComponent('VoiceChat', { mode: 'push', key: 'v' }), scr(rules)], { position: [0, 0, 0] });
-  const pl = Fizz.Maker.objects(Fizz.Maker.normalize({ species: 'robot', top: 'hoodie', topColor: '#ffd166' }), { name: 'Player', as: 'player' });
-  pl[0].transform.position = [0, 1, 1.1]; pl[0].transform.rotation = [0, 180, 0]; s.objects.push(...pl);
-  for (const c of pl[0].components) if (c.type === 'PlayerController') { c.view = 'first'; c.canCrawl = false; c.headBob = false; }
-  p.multiplayer = { enabled: true, databaseURL: '', room: 'lobby', chat: true, avatar: 'kid', showPlayers: true, rate: 10 };
+  child('Bomb Case', [M('cube', '#ff4f5a', { style: 'shiny' }), 'Collider'], { position: [0, 0, 0], scale: [1.5, 1.04, 0.3] });
+  child('Hazard Stripe', [M('cube', '#ffd166', { texture: 'stripes' })], { position: [0, -0.47, 0.152], scale: [1.5, 0.1, 0.01] });
+  child('Timer', [M('cube', '#111111')], { position: [0, 0.38, 0.16], scale: [0.38, 0.17, 0.04] });
+  for (const [i, x] of [[1, -0.62], [2, 0.62]]) child('Handle ' + i, [M('torus', '#ffd166', { style: 'shiny' })], { position: [x, 0.56, 0], rotation: [90, 0, 0], scale: [0.25, 0.25, 0.25] });
+  child('Fuse', [M('cylinder', '#3b2a1a')], { position: [0.55, 0.62, 0], rotation: [0, 0, 30], scale: [0.04, 0.22, 0.04] });
+  child('Spark', [M('sphere', '#ffb020', { style: 'glow' })], { position: [0.62, 0.74, 0], scale: [0.09, 0.09, 0.09] });
+  const mods = [['Wires', 'WiresModule', -0.45, 0.08, '#6b4fd8'], ['Switches', 'SwitchesModule', 0.45, 0.08, '#1fa5a0'], ['Keypad', 'KeypadModule', 0, 0.08, '#ff8a3d'], ['Slider', 'SliderModule', -0.225, -0.3, '#2f6fe8'], ['Braille', 'BrailleModule', 0.225, -0.3, '#d8326a']];
+  for (const [n, type, x, y, col] of mods) child(n + ' Module', [M('cube', col, { style: 'shiny' }), Fizz.makeComponent(type, {})], { position: [x, y, 0.175], scale: [0.36, 0.36, 0.05] });
+  // the manual: only the one who can't talk may read it (H opens it anywhere)
+  obj(s, 'Manual', [M('cube', '#4ecdc4', { style: 'shiny' }), Fizz.makeComponent('Manual', { title: 'Sprinkle Panic! Bomb Manual', roles: 'Mute', key: 'h' })], { position: [2.6, 0.98, -1.2], rotation: [0, -15, 0], scale: [0.34, 0.07, 0.44] });
+  // Candy Town slides past the window
+  const town = obj(s, 'Candy Town', [Fizz.makeComponent('RideAlong', { speed: 11, length: 120, bumps: 0.16, bumpEvery: 3 })], { position: [0, 0, 0] });
+  const out = (n, comps, t) => obj(s, n, comps, t, { parent: town.id });
+  out('Road', [M('cube', '#5a5f6e')], { position: [0, -0.35, 0], scale: [240, 0.1, 16] });
+  const houses = ['#ff8fb8', '#ffd166', '#7bd389', '#a7e9ff', '#c8b6ff', '#ffb38a', '#ff5a8a', '#4ecdc4'];
+  for (let i = 0; i < 24; i++) {
+    const x = -60 + i * 5, h = 3 + ((i * 7) % 5), z = 10 + (i % 3);
+    out('House ' + (i + 1), [M('cube', houses[i % houses.length], { style: 'toon' })], { position: [x, h / 2 - 0.3, z], scale: [4, h, 4] });
+    out('Roof ' + (i + 1), [M('cone', houses[(i + 3) % houses.length], { style: 'toon' })], { position: [x, h + 0.6, z], rotation: [0, 45, 0], scale: [3.4, 1.6, 3.4] });
+    if (i % 2) { out('Tree Trunk ' + i, [M('cylinder', '#a0673b')], { position: [x + 2.5, 0.6, 6.5], scale: [0.25, 1.8, 0.25] }); out('Lollipop ' + i, [M('sphere', houses[(i + 5) % houses.length], { style: 'shiny' })], { position: [x + 2.5, 2.1, 6.5], scale: [1.4, 1.4, 1.4] }); }
+    if (i % 3 === 0) out('Lamp Post ' + i, [M('cylinder', '#ffffff')], { position: [x + 1, 1.2, 4.5], scale: [0.12, 3, 0.12] });
+  }
+  for (let i = 0; i < 12; i++) out('Road Line ' + (i + 1), [M('cube', '#ffffff')], { position: [-60 + i * 10, -0.29, 3.2], scale: [3, 0.02, 0.25] });
+  const rules = script(p, 'Road Trip Chaos', '# Chaos on the road! sharedRandom gives every player the same numbers,\n# so everyone gets the same surprise at the same moment.\nwhen message "game start"\n    wait 20\n    forever\n        n = sharedRandom(1, 4)\n        if n == 1\n            showMessage "📯 HONK HONK! Nobody can hear anything!", 2\n            loudNoise 3\n            shake 0.2\n        end\n        if n == 2\n            showMessage "🚇 Tunnel! It\'s dark!", 2\n            darkness 5\n        end\n        if n == 3\n            showMessage "🕳️ POTHOLE!", 1.5\n            shake 0.9\n        end\n        if n == 4\n            showMessage "🍦 Sharp turn!", 1.5\n            shake 0.5\n        end\n        wait sharedRandom(14, 26)\n    end\nend\n');
+  obj(s, 'Game', [Fizz.makeComponent('Roles', {}), Fizz.makeComponent('Lobby', { title: '🍦 Sprinkle Panic! 💣', minPlayers: 3, maxPlayers: 3, roleMode: 'pick', uniqueRoles: true, startMessage: 'game start' }), Fizz.makeComponent('VoiceChat', { mode: 'push', key: 'v' }), scr(rules)], { position: [0, 0, 0] });
+  const pl = Fizz.Library.characterObjects('blob', { name: 'Player', as: 'player', color: '#ffd166' });
+  pl[0].transform.position = [0, 1, 0.45]; pl[0].transform.rotation = [0, 180, 0]; s.objects.push(...pl);
+  for (const c of pl[0].components) if (c.type === 'PlayerController') { c.view = 'first'; c.canCrawl = false; c.headBob = false; c.walkSpeed = 3.5; c.runSpeed = 5; }
+  p.multiplayer = { enabled: true, databaseURL: '', room: 'lobby', chat: true, avatar: 'blob', showPlayers: true, rate: 10 };
   p.ui = { layouts: [{ id: U.id('ui'), name: 'HUD', scene: 'all', hidden: false, elements: [
-    { type: 'text', text: 'Hold V to talk · B emotes · hold X to point · G slap · E or click to use · H manual', x: 22, y: 94, w: 56, h: 5, size: 14, shadow: true }] }] };
-  p.game = theme('Nunito', 'Bangers', '#ffd166', '#101a26', '#ffffff', 'pill', 'Holding breath…');
+    { type: 'text', text: '🍦 Bomb {bombNumber} of 4   ·   V talk · B emote · X point · G slap · H manual', x: 14, y: 2, w: 60, h: 5, size: 16, font: 'Bangers', shadow: true }] }] };
+  p.game = theme('Nunito', 'Bangers', '#ff5a8a', '#2a1440', '#ffffff', 'pill', 'Brain freeze…');
   return p;
 } });
 const MKP = () => Fizz.Maker.presets.slice(0, 16).map(([n, v]) => [n, Fizz.Maker.normalize(v)]);
