@@ -49,7 +49,7 @@ function FizzKit8Module(Fizz) {
 .k8-banner{position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:60;font:400 52px "Lilita One",Nunito,sans-serif;color:#fff;text-shadow:0 5px 0 #0008,0 0 30px #ff5a8a;pointer-events:none;white-space:nowrap;animation:k8pop .35s}
 @keyframes k8pop{from{transform:translateX(-50%) scale(.3)}to{transform:translateX(-50%) scale(1)}}
 .k8-help{position:absolute;inset:0;z-index:95;display:grid;place-items:center;background:#0009;pointer-events:auto}
-.k8-help .card{width:min(640px,94vw);background:#fff8ec;border-radius:22px;padding:20px 26px;font:700 15px Nunito,sans-serif;color:#2a1a40;box-shadow:0 10px 0 #0005}
+.k8-help .card{width:min(680px,94vw);max-height:94%;overflow:auto;background:#fff8ec;border-radius:22px;padding:20px 26px;font:700 15px Nunito,sans-serif;color:#2a1a40;box-shadow:0 10px 0 #0005}
 .k8-help h1{margin:0;font:400 44px "Lilita One",Nunito,sans-serif;color:#ff5a8a}.k8-help .g{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin:12px 0}
 .k8-help kbd{display:inline-block;min-width:22px;padding:1px 7px;border-radius:7px;background:#2a1a40;color:#fff;font:800 13px Nunito,sans-serif;text-align:center;margin-right:6px}
 .k8-help button{height:48px;padding:0 26px;border-radius:14px;border:3px solid #2a1a40;background:#7bd389;font:900 18px Nunito,sans-serif;cursor:pointer}`;
@@ -268,7 +268,7 @@ function FizzKit8Module(Fizz) {
     makeTraffic(rt, st, +c.traffic || 0, R);
     makePeople(rt, st, +c.people || 0, R);
     if (c.map !== false) makeMap(rt, st);
-    st.topEl = mk('div', 'k8-top'); st.moneyEl = mk('span', 'pill', ''); st.starsEl = mk('span', 'pill k8-stars', ''); st.topEl.append(st.starsEl, st.moneyEl); rt.kit.ui.appendChild(st.topEl);
+    st.topEl = mk('div', 'k8-top'); st.moneyEl = mk('span', 'pill', ''); st.starsEl = mk('span', 'pill k8-stars', ''); st.worldEl = mk('span', 'pill', ''); st.worldEl.style.fontSize = '16px'; st.topEl.append(st.worldEl, st.starsEl, st.moneyEl); rt.kit.ui.appendChild(st.topEl);
     rt.scene.fog = new THREE.FogExp2(rt.scene.fog ? rt.scene.fog.color : new THREE.Color('#bfe3ff'), 0.0035);
     if (rt.vm && load('money', 0) && !rt.vm.globals.get('__money')) K.addMoney(rt, load('money', 0));
   }
@@ -589,18 +589,53 @@ function FizzKit8Module(Fizz) {
     init(rt, o, c, st) {
       css(); const s = S(rt); s.courier = { o, c, st };
       const THREE = T(); st.piv = new THREE.Group(); const kids = o.node.children.slice(); o.node.add(st.piv); for (const k of kids) if (!k.isCamera) st.piv.attach(k);
-      if (c.help !== false) showHelp(rt, c);
+      if (rt._k8world) setTimeout(() => applyWorld(rt, rt._k8world), 50); else showHelp(rt, c);
       if (o.body) o.body.addEventListener('collide', e => { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (v > 15 && !rt.kit.driving) flop(rt, 2, o.body.velocity.x * 0.5, 2, o.body.velocity.z * 0.5); });
     },
     update(rt, o, c, st, dt) { courierTick(rt, o, c, st, dt); }
   });
-  function showHelp(rt, c) {
+  /* ---------------- worlds: your own, a group's (with a code), or everyone's */
+  const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  function closeNet(rt) { const n = rt.net; if (!n) return; for (const av of n.avatars.values()) { try { rt.destroyObj(av.o); } catch (e) { /* */ } if (av.tag) av.tag.remove(); } try { n.close(); } catch (e) { /* */ } rt.net = null; }
+  function applyWorld(rt, w, name) {
+    const s = S(rt); s.world = w; rt._k8world = w;
+    if (name) { try { localStorage.setItem('fizz-net-name', name); } catch (e) { /* */ } }
+    const online = rt.project.multiplayer && rt.project.multiplayer.enabled && K.netConfig(rt.project);
+    if (w.kind === 'own' || !online) closeNet(rt);
+    else { const room = w.kind === 'everyone' ? 'city' : 'group-' + w.code; if (!rt.net || rt.net.room !== room) K.netJoin(rt, room); if (rt.net && name) rt.net.name = name; }
+    if (w.kind === 'group') { banner(rt, '🔑 Your world code: ' + w.code, 3.5); toast(rt, 'Tell your friends the code ' + w.code + ' so they can join your world!', 6); }
+    if (w.kind === 'join') toast(rt, '👥 You joined world ' + w.code + '!', 3);
+    if (w.kind === 'everyone') toast(rt, '🌍 You are in everyone\'s world', 3);
+    if (w.kind === 'own') toast(rt, '🏠 Your own world: just you', 3);
+  }
+  K8.applyWorld = applyWorld;
+  function worldLabel(w) { return !w ? '' : w.kind === 'own' ? '🏠 My world' : w.kind === 'everyone' ? '🌍 Everyone' : '👥 World ' + w.code; }
+  function showHelp(rt, c, again) {
+    const s = S(rt); if (s.picker) return;
     const k = (a, b) => mk('div', '', mk('kbd', '', a), b);
-    const close = () => { card.remove(); play('pop', 0.6); };
-    const btn = mk('button', '', '📦 Let\'s deliver!'); btn.addEventListener('click', e => { e.stopPropagation(); close(); });
-    const card = mk('div', 'k8-help', mk('div', 'card', mk('h1', '', '📮 ' + (c.title || 'Bubble Post')), mk('div', '', 'Your job: deliver packages! Grab the package at the 🟡 yellow beacon and bring it to the 🟢 green beacon at its address. Every delivery pays coins, then the next package appears. Don\'t break it, don\'t lose it, don\'t blow it up!'),
-      mk('div', 'g', k('WASD', 'Walk (Shift runs)'), k('Space', 'Jump / get up'), k('Mouse hold', 'Grab with your hands: boxes, ledges, cars, friends'), k('E', 'Pick up a package / get in a vehicle'), k('F', 'Throw'), k('R', 'Flop like a ragdoll'), k('C', 'Dive'), k('M', 'Big map'), k('V', 'Talk (people near you hear)'), k('H', 'Horn'), k('T', 'Chat')), btn));
-    rt.kit.ui.appendChild(card);
+    const close = () => { card.remove(); s.picker = null; play('pop', 0.6); };
+    const online = rt.project.multiplayer && rt.project.multiplayer.enabled && K.netConfig(rt.project);
+    let saved = ''; try { saved = localStorage.getItem('fizz-net-name') || ''; } catch (e) { /* */ }
+    const name = mk('input'); name.placeholder = 'Your name'; name.maxLength = 16; name.value = saved.replace(/^(Courier|Player) \d+$/, ''); name.style.cssText = 'height:42px;border-radius:12px;border:3px solid #2a1a40;padding:0 12px;font:800 16px Nunito,sans-serif;width:180px;background:#fff;color:#2a1a40';
+    const code = mk('input'); code.placeholder = 'CODE'; code.maxLength = 4; code.style.cssText = 'height:42px;width:90px;border-radius:12px;border:3px solid #2a1a40;text-align:center;font:400 22px "Lilita One",Nunito,sans-serif;text-transform:uppercase;background:#fff;color:#2a1a40';
+    const nm = () => name.value.trim() || ('Courier ' + Math.floor(100 + Math.random() * 900));
+    const go = (w) => { close(); applyWorld(rt, w, nm()); };
+    const big = (icon, title, sub, fn, col) => { const b = mk('button', '', mk('div', '', icon + ' ' + title), mk('small', '', sub)); b.style.cssText = 'height:auto;min-height:64px;padding:8px 12px;text-align:left;background:' + col + ';display:flex;flex-direction:column;gap:2px'; b.querySelector('small').style.cssText = 'font:700 12px Nunito,sans-serif;opacity:.8'; b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
+    const join = () => { const cd = code.value.toUpperCase().replace(/[^A-Z]/g, ''); if (cd.length !== 4) { code.style.borderColor = '#e8323c'; code.focus(); return; } go({ kind: 'join', code: cd }); };
+    code.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') join(); }); name.addEventListener('keydown', e => e.stopPropagation());
+    const picks = mk('div', 'g');
+    picks.append(big('🏠', 'My own world', 'Just you. Nobody else can come in.', () => go({ kind: 'own' }), '#ffd166'));
+    if (online) {
+      picks.append(big('👥', 'Make a group world', 'Get a code. Only friends with the code can join.', () => { let cd = ''; for (let i = 0; i < 4; i++) cd += CODE_CH[Math.floor(Math.random() * CODE_CH.length)]; go({ kind: 'group', code: cd }); }, '#7bd389'),
+        (() => { const row = mk('div', ''); row.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:4px'; const j = mk('button', '', 'Join'); j.style.cssText = 'height:42px;background:#5cc8ff'; j.addEventListener('click', e => { e.stopPropagation(); join(); }); row.append(code, j); const box = mk('div', 'joinbox', mk('div', '', '🔑 Join a group world'), mk('small', '', 'Type your friend\'s code:'), row); box.style.cssText = 'border:3px solid #2a1a40;border-radius:14px;padding:8px 12px;background:#a9e4ff;font:800 15px Nunito,sans-serif'; box.querySelector('small').style.cssText = 'font:700 12px Nunito,sans-serif;opacity:.8'; return box; })(),
+        big('🌍', 'Everyone\'s world', 'Play with anyone who is online right now.', () => go({ kind: 'everyone' }), '#ffb3cf'));
+    }
+    const card = mk('div', 'k8-help', mk('div', 'card', mk('h1', '', '📮 ' + (c.title || 'Bubble Post')), again ? null : mk('div', '', 'Your job: deliver packages! Grab the package at the 🟡 yellow beacon and bring it to the 🟢 green beacon at its address. Every delivery pays coins, then the next package appears. Don\'t break it, don\'t lose it, don\'t blow it up!'),
+      online ? mk('div', '', mk('b', '', 'Your name: '), name) : null, mk('h3', '', again ? 'Change world' : 'Pick a world'), picks,
+      again ? null : mk('div', 'g', k('WASD', 'Walk (Shift runs)'), k('Space', 'Jump / get up'), k('Mouse hold', 'Grab: boxes, ledges, cars, friends'), k('E', 'Pick up a package / get in'), k('F', 'Throw'), k('R', 'Flop like a ragdoll'), k('C', 'Dive'), k('M', 'Big map'), k('V', 'Talk (people near you hear)'), k('H', 'Horn'), k('N', 'Change world'), k('T', 'Chat'))));
+    if (again) { const x = mk('button', '', 'Cancel'); x.addEventListener('click', e => { e.stopPropagation(); close(); }); card.firstChild.append(x); }
+    card.addEventListener('keydown', e => e.stopPropagation());
+    s.picker = card; rt.kit.ui.appendChild(card); if (document.pointerLockElement) document.exitPointerLock();
   }
   /** flop the local courier: secs on the floor, then a push */
   function flop(rt, secs, vx, vy, vz, dive) {
@@ -639,6 +674,8 @@ function FizzKit8Module(Fizz) {
     // pulled by a friend
     if (s.pull && performance.now() < s.pull.until && !rt.kit.driving) { const p = s.pull, dx = p.x - b.position.x, dy = p.y - b.position.y, dz = p.z - b.position.z; b.velocity.x += (dx * 9 - b.velocity.x) * Math.min(1, dt * 6); b.velocity.y += (dy * 9 - b.velocity.y) * Math.min(1, dt * 6); b.velocity.z += (dz * 9 - b.velocity.z) * Math.min(1, dt * 6); if (s.flyV) { s.flyV[0] = b.velocity.x; s.flyV[1] = b.velocity.z; } }
     pullTick(rt, o, dt);
+    if (rt.net && (!s.world || s.world.kind === 'own')) closeNet(rt);
+    if (s.city && s.city.worldEl) s.city.worldEl.textContent = worldLabel(s.world) + (rt.net ? ' · ' + K.playersOnline(rt) + ' online' : '');
     // multiplayer: tell everyone about my flop and my vehicle
     if (rt.net) { const d = rt.kit.driving, n = d ? d.o.node : null; rt.net.meta = Object.assign(rt.net.meta || {}, { fl: s.fl ? 1 : 0, v: n ? [d.o.name, +n.position.x.toFixed(2), +n.position.y.toFixed(2), +n.position.z.toFixed(2), +n.rotation.y.toFixed(2)] : 0, pk: s.job && (s.job.carried || s.job.stowed) ? s.job.type.icon : 0 }); remotes(rt, dt); }
     void THREE;
@@ -876,6 +913,7 @@ function FizzKit8Module(Fizz) {
     const s = S(rt), k = rt.kit; if (!k || k.chatInput || rt.ended) return false;
     if (!s.city && !s.jobsC && !s.courier) return false;
     if (key === 'escape' && s.big) { bigMap(rt); return true; }
+    if (s.picker) return key !== 'escape' ? true : false;
     if (k.modal && !s.big && !s.menu) return false;
     if (key === 'm' && s.city && s.city.mapImg) { bigMap(rt); return true; }
     if (s.big || s.menu) return true;
@@ -884,6 +922,7 @@ function FizzKit8Module(Fizz) {
       if (key === 'c' && !k.driving && !s.fl && rt.player) { const THREE = T(), dir = new THREE.Vector3(); rt.camera.getWorldDirection(dir); dir.y = 0; dir.normalize(); flop(rt, 1.1, dir.x * 11, 4.5, dir.z * 11, true); return true; }
       if (key === 'f' && s.job && s.job.carried && s.job.o.body) { const THREE = T(), dir = new THREE.Vector3(); rt.camera.getWorldDirection(dir); s.job.carried = false; const b = s.job.o.body; b.velocity.set(dir.x * 13, dir.y * 13 + 4, dir.z * 13); play('whoosh', 0.6); return true; }
       if (key === 'h' && k.driving && !K.entry(k.driving.o, 'Vehicle')) { playHorn(1); return true; }
+      if (key === 'n' && !s.picker) { showHelp(rt, s.courier.c, true); return true; }
     }
     return false;
   });
@@ -893,7 +932,7 @@ function FizzKit8Module(Fizz) {
     if (m === '__k8 pull' && data.to === rt.net.id) { if (!s.pull || performance.now() > s.pull.until + 1500) toast(rt, '🫳 ' + (data.name || 'Someone') + ' grabbed you!', 1.5); s.pull = { x: +data.x, y: +data.y, z: +data.z, until: performance.now() + 300 }; if (!s.fl && Math.random() < 0.02) flop(rt, 1, 0, 0, 0); }
     if (m === '__k8 barrel') { const p = s.barrels[+data.i]; if (p) explode(rt, p, false); }
   });
-  K.hook('dispose', rt => { const s = rt.k8; if (!s) return; if (s.big) s.big.remove(); if (s.menu) s.menu.remove(); stopAmb(); rt.k8 = null; });
+  K.hook('dispose', rt => { const s = rt.k8; if (!s) return; if (s.big) s.big.remove(); if (s.picker) s.picker.remove(); if (s.menu) s.menu.remove(); stopAmb(); rt.k8 = null; });
 
   K.command((rt, def) => {
     def('wantedLevel', () => Math.floor(S(rt).heat), { global: true });
