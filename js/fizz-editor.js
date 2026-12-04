@@ -216,7 +216,7 @@ function markDirty() {
 async function autosave() {
   if (!S.project) return;
   if (!Store.db) { setSaveChip('warn', 'Not saved — use File › Download'); return; }
-  try { await Store.put(S.project); Store.setLast(S.project.id); S.dirty = false; setSaveChip('', 'Saved in this browser'); }
+  try { await Store.put(S.project); Store.setLast(S.project.id); S.dirty = false; setSaveChip('', 'Saved in this browser'); if (window.FizzDesktop) await window.FizzDesktop.saved(S.project); }
   catch (e) { setSaveChip('warn', 'Not saved — use File › Download'); }
 }
 function setSaveChip(kind, text) { const c = $('#save-chip'); if (!c) return; c.className = 'chip' + (kind ? ' ' + kind : ''); c.lastChild.textContent = text; c.title = Store.db ? 'Your project is saved automatically in this browser. Use File › Download to keep a copy.' : 'This browser blocks saving here. Use File › Download project to keep your work.'; }
@@ -1436,11 +1436,11 @@ function kitField(o, c, f, root, set) {
 function listSummary(item, it, i, f) {
   if (item === 'aiRule') { const w = (Fizz.Kit.AI.when.find(x => x[0] === it.when) || [0, it.when])[1].replace(/ \(.*\)$/, ''); const t = (Fizz.Kit.AI.then.find(x => x[0] === it.then) || [0, it.then])[1].replace(/ \(.*\)$/, ''); return `${w}${it.value !== '' && it.value !== 0 && it.value !== undefined && ['lost', 'near', 'far', 'timer', 'message', 'chance'].includes(it.when) ? ' ' + it.value : ''} → ${t}${it.to ? ' ' + it.to : ''}`; }
   if (item === 'aiState') { const a = (Fizz.Kit.AI.actions.find(x => x[0] === it.action) || [0, it.action])[1]; return `${it.name || 'Step'}: ${a}${it.target ? ' (' + it.target + ')' : ''}${it.anim && it.anim !== 'auto' ? ' · ' + it.anim : ''}`; }
-  return it.name || it.item || `${f.label} ${i + 1}`;
+  return (it.icon ? it.icon + ' ' : '') + (it.name || it.item || `${f.label} ${i + 1}`);
 }
 function listField(o, holder, f, root) {
   const arr = Array.isArray(holder[f.k]) ? holder[f.k] : (holder[f.k] = []);
-  const fields = KIT_ITEM_FIELDS[f.item] || [];
+  const fields = f.itemFields || KIT_ITEM_FIELDS[f.item] || [];
   const wrap = h('div', { class: 'klist' });
   arr.forEach((it, i) => {
     const key = o.id + '|' + root.type + '|' + f.k + '|' + i + '|' + (holder.name || '');
@@ -1461,7 +1461,7 @@ function listField(o, holder, f, root) {
     if (open) { const body = h('div', { class: 'kli-body' }); for (const ff of fields) { if (ff.when && !ff.when(it)) continue; body.appendChild(fieldRow(o, it, ff, root)); } card.appendChild(body); }
     wrap.appendChild(card);
   });
-  wrap.appendChild(h('button', { class: 'btn small wide', onclick: () => { arr.push(f.add ? f.add() : {}); openItems.add(o.id + '|' + root.type + '|' + f.k + '|' + (arr.length - 1) + '|' + (holder.name || '')); commit(); renderInspector(); } }, icon('plus'), 'Add ' + (f.addLabel || f.label.replace(/s$/, '').toLowerCase())));
+  wrap.appendChild(h('button', { class: 'btn small wide', onclick: () => { arr.push(f.add ? f.add() : (f.item && typeof f.item === 'object' ? JSON.parse(JSON.stringify(f.item)) : {})); openItems.add(o.id + '|' + root.type + '|' + f.k + '|' + (arr.length - 1) + '|' + (holder.name || '')); commit(); renderInspector(); } }, icon('plus'), 'Add ' + (f.addLabel || f.label.replace(/s$/, '').toLowerCase())));
   return h('div', { class: 'f-list' }, h('label', { text: f.label }), wrap);
 }
 function pictureInput(value, onSet, isTexture) {
@@ -2621,6 +2621,7 @@ function renderAll() {
  * ===================================================================== */
 async function showHub() {
   if (S.playing) stopPlay();
+  if (window.FizzDesktop && window.FizzDesktop.showHub) return window.FizzDesktop.showHub();
   const hub = $('#hub');
   hub.hidden = false; hub.innerHTML = '';
   const recents = await Store.list();
@@ -2718,6 +2719,7 @@ function boot() {
     initView();
     Code.init();
     wire();
+    if (window.FizzDesktop && await window.FizzDesktop.boot()) { resizeView(); return; }
     const lastId = Store.getLast();
     const last = lastId ? await Store.get(lastId) : null;
     if (last && validProject(last)) { loadProject(last); await showHub(); }
@@ -2727,5 +2729,5 @@ function boot() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 window.FizzStudio = { S, V, undo, redo, groundPoint, autosave, select, breakApart, cutBoxStart, cutBoxApply, undoCuts, startPlay, stopPlay, loadProject, addObject, importFiles, openScript, showHub, hideHub, exportGame, openLibrary, insertList, playInNewTab,
-  ed: { openScript, switchScene, card, numInput, h, icon, toast, modal, askText, confirmBox, showMenu, commit, renderAll, renderInspector, renderBottom, renderTree, objs, byId, scene, insertList, select, uniqueName, addAsset, saveFile, refreshNode, startPlay, stopPlay, spawnPoint, log, markDirty, rebuildScene, bytesToDataURL, pickFile, importPicture, safeName, newStory, cloneSubtree, Store, get THREE() { return THREE; }, get project() { return S.project; } } };
+  ed: { openScript, switchScene, card, numInput, h, icon, toast, modal, askText, confirmBox, showMenu, commit, renderAll, renderInspector, renderBottom, renderTree, objs, byId, scene, insertList, select, uniqueName, addAsset, saveFile, refreshNode, startPlay, stopPlay, spawnPoint, log, markDirty, rebuildScene, bytesToDataURL, pickFile, importPicture, safeName, newStory, cloneSubtree, Store, snapTemplate, setSaveChip, get THREE() { return THREE; }, get project() { return S.project; } } };
 })();

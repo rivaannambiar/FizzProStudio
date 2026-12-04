@@ -1816,15 +1816,15 @@ function FizzKit2Module(Fizz) {
   /* =================================================================
    * Multiplayer: Firebase Realtime Database over plain HTTPS (no SDK)
    * ================================================================= */
-  K.netConfig = function (project) {
+  K.netConfig = function (project, roomOverride) {
     const mp = project.multiplayer || {};
     let url = (mp.databaseURL || '').trim();
     if (!url && mp.config) { const m = String(mp.config).match(/databaseURL["']?\s*:\s*["']([^"']+)["']/); if (m) url = m[1]; }
     if (!url) return null;
     url = url.replace(/\/+$/, '');
-    if (!/^https:\/\//.test(url)) return null;
+    if (!/^https:\/\//.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url)) return null; // a local test database is fine too
     const gameId = String(project.id || project.name || 'game').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
-    return { url, path: 'fizz/' + gameId + '/' + String(mp.room || 'lobby').replace(/[.#$\[\]\/]/g, '_'), mp };
+    return { url, game: 'fizz/' + gameId, path: 'fizz/' + gameId + '/' + String(roomOverride || mp.room || 'lobby').replace(/[.#$\[\]\/]/g, '_'), mp };
   };
   K.hook('start', rt => {
     const mp = rt.project.multiplayer;
@@ -1838,11 +1838,13 @@ function FizzKit2Module(Fizz) {
     rt.net.avatars.clear();
     if (mp.chat !== false) setupChat(rt);
   });
-  function makeNet(rt, cfg) {
+  function makeNet(rt, cfg, keep) {
     const mp = cfg.mp;
-    const id = 'p' + Math.random().toString(36).slice(2, 9);
+    const id = keep ? keep.id : 'p' + Math.random().toString(36).slice(2, 9);
     const net = { id, name: (mp.playerName || 'Player') + ' ' + Math.floor(100 + Math.random() * 900), cfg, ok: false, tree: {}, seen: new Map(), avatars: new Map(), joined: Date.now(), sendT: 0, color: ['#ff4f5a', '#5cc8ff', '#9be564', '#ffd23f', '#c58bff', '#ff9d2e'][Math.floor(Math.random() * 6)], lastEvents: new Set(), chatSeen: new Set() };
     try { const saved = localStorage.getItem('fizz-net-name'); if (saved) net.name = saved; } catch (e) { /* */ }
+    net.meta = keep ? keep.meta : {}; net.offset = keep ? keep.offset : 0; if (keep) { net.name = keep.name; net.color = keep.color; }
+    net.room = cfg.path.split('/').pop();
     const base = cfg.url + '/' + cfg.path;
     net.put = (path, val) => fetch(base + '/' + path + '.json', { method: val === null ? 'DELETE' : 'PUT', body: val === null ? undefined : JSON.stringify(val), keepalive: true }).catch(() => fail());
     net.post = (path, val) => fetch(base + '/' + path + '.json', { method: 'POST', body: JSON.stringify(val) }).catch(() => fail());
@@ -1855,7 +1857,9 @@ function FizzKit2Module(Fizz) {
       es.onerror = () => { if (!net.ok) fail(); };
     } catch (e) { fail(); }
     window.addEventListener('beforeunload', () => net.put('players/' + id, null));
-    net.close = () => { try { net.es && net.es.close(); } catch (e) { /* */ } net.put('players/' + id, null); };
+    net.close = () => { net.closed = true; try { net.es && net.es.close(); } catch (e) { /* */ } net.put('players/' + id, null); };
+    // the server's clock, so everyone's timers agree even if their computers' clocks don't
+    if (!keep) fetch(base + '/__clock/' + id + '.json', { method: 'PUT', body: '{".sv":"timestamp"}' }).then(r => r.json()).then(v => { if (typeof v === 'number') net.offset = v - Date.now(); fetch(base + '/__clock/' + id + '.json', { method: 'DELETE' }).catch(() => {}); }).catch(() => {});
     return net;
   }
   function apply(net, path, data, patch) {
@@ -1867,6 +1871,14 @@ function FizzKit2Module(Fizz) {
     if (patch) { o[last] = Object.assign(o[last] && typeof o[last] === 'object' ? o[last] : {}, data); }
     else if (data === null) delete o[last]; else o[last] = data;
   }
+  K.netNow = rt => Date.now() + ((rt.net && rt.net.offset) || 0);
+  /** move to another room (for lobbies): same player, new place */
+  K.netJoin = function (rt, room) {
+    const old = rt.net, cfg = K.netConfig(rt.project, room); if (!cfg) return null;
+    if (old) { old.close(); for (const av of old.avatars.values()) { try { rt.destroyObj(av.o); } catch (e) { /* */ } if (av.tag) av.tag.remove(); } }
+    rt.net = makeNet(rt, cfg, old); rt.net.scene = rt.sceneId; rt.net.closed = false;
+    return rt.net;
+  };
   K.netSend = function (rt, name, data) { const n = rt.net; if (!n) { rt.vm.broadcast(name, data); return; } n.post('events', { from: n.id, name: String(name), data: data === undefined ? null : data, t: Date.now() }); };
   K.netSet = function (rt, key, v) { const n = rt.net; const k2 = String(key).replace(/[.#$\[\]\/]/g, '_'); if (!n) { (rt.netLocal = rt.netLocal || {})[k2] = v; return; } n.tree.vars = n.tree.vars || {}; if (v === null) delete n.tree.vars[k2]; else n.tree.vars[k2] = v; n.put('vars/' + k2, v === undefined ? null : v); };
   K.netGet = function (rt, key) { const k2 = String(key).replace(/[.#$\[\]\/]/g, '_'); const n = rt.net; if (!n) return (rt.netLocal || {})[k2] === undefined ? null : rt.netLocal[k2]; const v = (n.tree.vars || {})[k2]; return v === undefined ? null : v; };
@@ -1876,13 +1888,14 @@ function FizzKit2Module(Fizz) {
     const THREE = T();
     // send my state
     n.sendT -= dt;
-    if (n.sendT <= 0 && rt.player && !rt.player.destroyed) {
+    if (n.sendT <= 0) {
       n.sendT = 1 / U.clamp(+mp.rate || 8, 1, 20);
-      const p = rt.player.node.getWorldPosition(new THREE.Vector3());
-      const yaw = rt.player.ctrl ? rt.player.ctrl.yaw + Math.PI : rt.player.node.rotation.y;
-      const half = rt.player.ctrl && rt.player.ctrl.height ? rt.player.ctrl.height / 2 : rt.worldScale(rt.player).y;
-      const st = { name: n.name, x: +p.x.toFixed(2), y: +p.y.toFixed(2), f: +(p.y - half).toFixed(2), z: +p.z.toFixed(2), r: +yaw.toFixed(2), s: rt.sceneId, c: n.color, t: Date.now() };
-      const key = JSON.stringify([st.x, st.y, st.z, st.r, st.s]);
+      const has = rt.player && !rt.player.destroyed;
+      const p = has ? rt.player.node.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+      const yaw = !has ? 0 : rt.player.ctrl ? rt.player.ctrl.yaw + Math.PI : rt.player.node.rotation.y;
+      const half = has && rt.player.ctrl && rt.player.ctrl.height ? rt.player.ctrl.height / 2 : has ? rt.worldScale(rt.player).y : 1;
+      const st = { name: n.name, x: +p.x.toFixed(2), y: +p.y.toFixed(2), f: +(p.y - half).toFixed(2), z: +p.z.toFixed(2), r: +yaw.toFixed(2), s: rt.sceneId, c: n.color, t: Date.now(), m: n.meta || {} };
+      const key = JSON.stringify([st.x, st.y, st.z, st.r, st.s, st.m, st.name]);
       if (key !== n.lastKey || Date.now() - (n.lastSent || 0) > 2500) { n.lastKey = key; n.lastSent = Date.now(); n.put('players/' + n.id, st); }
     }
     // events from others

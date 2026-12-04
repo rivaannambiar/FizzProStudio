@@ -12,6 +12,8 @@ function FizzKit3Module(Fizz) {
   const L = Fizz.Lang, U = Fizz.Util, K = Fizz.Kit, el = K.el;
   const T = () => Fizz.libs.THREE;
   const K3 = Fizz.Kit3 = {};
+  K3.settingsExtra = [];
+  K3.mainExtra = [];
   const D2R = Math.PI / 180;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   K3.FONTS = ['Nunito', 'Lilita One', 'Fredoka', 'Baloo 2', 'Bangers', 'Luckiest Guy', 'Chewy', 'Press Start 2P', 'Pixelify Sans', 'Silkscreen', 'VT323', 'Creepster', 'Special Elite', 'Permanent Marker', 'Patrick Hand', 'Orbitron', 'Rubik Mono One', 'Cinzel', 'Comic Neue', 'Caveat'];
@@ -123,6 +125,7 @@ function FizzKit3Module(Fizz) {
         if (Fizz.Kit5 && (rt.kit.entries || []).some(e => e.c.type === 'PlayerLook')) card.append(btn('👕 My look', () => { K3.pause(rt, false); Fizz.Kit5.customize(rt); }, true));
         if (Fizz.Kit5 && (rt.kit.entries || []).some(e => e.c.type === 'Achievements')) card.append(btn('🏆 Achievements', () => { K3.pause(rt, false); Fizz.Kit5.showAchievements(rt); }, true));
         if (Fizz.Kit5 && (rt.project.game || {}).photoMode !== false) card.append(btn('📷 Photo mode', () => { K3.pause(rt, false); setTimeout(() => Fizz.Kit5.photoMode(rt, true), 50); }, true));
+        for (const f of K3.mainExtra) { try { f(rt, card, btn); } catch (e) { console.error(e); } }
         if (c.pause.settings) card.append(btn('⚙️ Settings', () => page('settings'), true));
         if (c.pause.restart) card.append(btn('↺ Restart', () => { K3.pause(rt, false); rt.requestRestart(); }, true));
         if (rt.project && rt.project.game && rt.project.game.menuScene) card.append(btn('🏠 Main menu', () => { K3.pause(rt, false); rt.requestLoad(rt.project.game.menuScene); }, true));
@@ -134,6 +137,7 @@ function FizzKit3Module(Fizz) {
         card.append(row('🔊 Volume', range(0, 1, 0.05, K3.volume, v => { K3.volume = v; try { if (Fizz.Audio.master) Fizz.Audio.master.gain.value = 0.55 * v; localStorage.setItem('fizz:volume', v); } catch (e) { /* */ } })));
         if (pc) card.append(row('🖱️ Look speed', range(0.2, 3, 0.1, pc.sensitivity, v => { pc.sensitivity = v; try { localStorage.setItem('fizz:sens', v); } catch (e) { /* */ } })));
         card.append(row('✨ Quality', range(0.5, 2, 0.25, rt.renderer ? rt.renderer.getPixelRatio() : 1, v => { if (rt.renderer) { rt.renderer.setPixelRatio(v); try { rt.resize && rt.resize(); } catch (e) { /* */ } } })));
+        for (const f of K3.settingsExtra) { try { f(rt, card, row); } catch (e) { console.error(e); } }
         const fpsBox = document.createElement('input'); fpsBox.type = 'checkbox'; fpsBox.checked = !!rt.k3.fpsEl; fpsBox.addEventListener('change', () => { if (fpsBox.checked && !rt.k3.fpsEl) { rt.k3.fpsEl = el('div', 'fz3-fps', '-- fps'); rt.kit.ui.appendChild(rt.k3.fpsEl); } else if (!fpsBox.checked && rt.k3.fpsEl) { rt.k3.fpsEl.remove(); rt.k3.fpsEl = null; } });
         card.append(row('📈 Show FPS', fpsBox), btn('⛶ Full screen', () => { const t = rt.container.closest('.fz-player') || rt.container; if (document.fullscreenElement) document.exitFullscreen(); else if (t.requestFullscreen) t.requestFullscreen().catch(() => {}); }, true), btn('← Back', () => page('main'), true));
       } else {

@@ -225,18 +225,19 @@ function FizzRuntimeModule(Fizz) {
       this.hemi = new THREE.HemisphereLight('#ffffff', '#444444', 1); this.scene.add(this.hemi);
       Fizz.Sky.apply(this.sky, this.scene, this.settings, this.hemi);
       const r = this.canvas.getBoundingClientRect();
-      this.camera = new THREE.PerspectiveCamera(65, (r.width || 16) / (r.height || 9), 0.05, 1500);
+      this.camera = new THREE.PerspectiveCamera(65, (r.width || 16) / (r.height || 9), 0.05, (Fizz.Pro && Fizz.Pro.far) || 1500);
       this.camera.position.set(0, 5, 10);
       this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, +this.settings.gravity || -18, 0) });
       this.world.broadphase = new CANNON.SAPBroadphase(this.world);
       this.world.allowSleep = true;
-      this.world.solver.iterations = 12;
+      this.physHz = (Fizz.Pro && Fizz.Pro.hz) || 60;
+      this.world.solver.iterations = (Fizz.Pro && Fizz.Pro.iterations) || 12;
       this.world.defaultContactMaterial.friction = 0.4;
       this.world.defaultContactMaterial.restitution = 0;
       this.world.addEventListener('preStep', () => this.preStep());
       // cannon-es treats the friction limit as an impulse per step, which makes friction ~60x too strong.
       // Scaling the "friction gravity" by the step size gives normal, realistic sliding.
-      this.world.frictionGravity = new CANNON.Vec3(0, Math.abs(this.world.gravity.y) / 60, 0);
+      this.world.frictionGravity = new CANNON.Vec3(0, Math.abs(this.world.gravity.y) / this.physHz, 0);
       this.materials = new Map();
       this.objects = []; this.byId = new Map(); this.dynamics = []; this.statics = [];
       this.tweens = []; this.particles = []; this.bubbles = new Map(); this.mixers = [];
@@ -1130,7 +1131,7 @@ function FizzRuntimeModule(Fizz) {
         this.updatePlayer(dt);
         if (Fizz.Kit && Fizz.Kit.hooks.move) for (const fn of Fizz.Kit.hooks.move) { try { fn(this, dt); } catch (e) { console.error(e); } }
         this.syncKinematic(dt);
-        try { this.world.step(1 / 60, dt, 4); } catch (e) { console.error(e); }
+        try { this.world.step(1 / (this.physHz || 60), dt, Math.ceil((this.physHz || 60) / 15)); } catch (e) { console.error(e); }
         this.afterStepKinematic();
         this.syncDynamic();
         this.watchdog(dt);
@@ -1213,13 +1214,14 @@ function FizzRuntimeModule(Fizz) {
       if (this.player && !this.player.destroyed) this.player.node.getWorldPosition(focus);
       else { cam.getWorldDirection(focus); focus.multiplyScalar(12).add(cam.position); }
       Fizz.Build.frameUpdate(this.scene, cam, focus);
-      this.renderer.render(this.scene, cam);
+      if (!(this.renderOverride && this.renderOverride(cam)) && !(Fizz.Pro && Fizz.Pro.render(this, cam))) this.renderer.render(this.scene, cam);
       if (Fizz.Kit && this.kit) Fizz.Kit.render(this);
     }
     resize(w, h) {
       // called with no size (e.g. after a quality change): measure the canvas ourselves
       if (!(w > 0) || !(h > 0)) { const cv = this.canvas || (this.renderer && this.renderer.domElement); w = (cv && (cv.clientWidth || cv.width)) || window.innerWidth; h = (cv && (cv.clientHeight || cv.height)) || window.innerHeight; }
       if (this.pcam && w > 0 && h > 0) { this.pcam.aspect = w / h; this.pcam.updateProjectionMatrix(); }
+      if (Fizz.Pro && w > 0 && h > 0) Fizz.Pro.resize(this, w, h);
     }
     transitionIn(kind) {
       if (this.transEl) this.transEl.remove();
@@ -1830,6 +1832,7 @@ function FizzRuntimeModule(Fizz) {
     }
     dispose() {
       this.teardown();
+      if (this.k6p && Fizz.Kit6 && Fizz.Kit6.shutdown) { try { Fizz.Kit6.shutdown(this); } catch (e) { /* */ } }
       if (this.net) { try { this.net.close(); } catch (e) { /* */ } this.net = null; }
       if (this.transEl) { this.transEl.remove(); this.transEl = null; }
       for (const [t, type, fn, o] of this.listeners) t.removeEventListener(type, fn, o);
@@ -1954,7 +1957,7 @@ function FizzRuntimeModule(Fizz) {
       if (t.dynamic) { if (rt.isGrounded(t)) { t.body.velocity.y = Math.sqrt(2 * g * Math.max(0.05, h)); t.body.wakeUp(); } return; }
       if (!rt.tweens.some(tw => tw.o === t && tw.kind === 'hop')) rt.addTween(t, 'hop', h, 0.45);
     });
-    def('setGravity', (ctx, t, a, n) => { rt.world.gravity.y = num(a, 0, 'setGravity', 'a number (normal is -18)', n); rt.world.frictionGravity.set(0, Math.max(0.5, Math.abs(rt.world.gravity.y)) / 60, 0); for (const o of rt.dynamics) if (o.body) o.body.wakeUp(); }, { global: true });
+    def('setGravity', (ctx, t, a, n) => { rt.world.gravity.y = num(a, 0, 'setGravity', 'a number (normal is -18)', n); rt.world.frictionGravity.set(0, Math.max(0.5, Math.abs(rt.world.gravity.y)) / (rt.physHz || 60), 0); for (const o of rt.dynamics) if (o.body) o.body.wakeUp(); }, { global: true });
     // looks
     def('setColor,setColour,color,colour', (ctx, t, a, n) => { notCam(t, 'change color', n); rt.setMember(t, 'color', L.argText(a, 0, 'setColor', 'a color, like "red"', n), n); });
     def('show', (ctx, t) => { if (!t.isCamera) rt.setVisible(t, true); });
@@ -2108,7 +2111,7 @@ function FizzRuntimeModule(Fizz) {
   Fizz.Export = {
     html(project, opts) {
       opts = opts || {};
-      const keep = ['lang', 'docs', 'engine', 'runtime', 'library', 'maker', 'kit', 'kit2', 'kit3', 'kit4', 'kit5'];
+      const keep = ['lang', 'docs', 'engine', 'runtime', 'library', 'maker', 'kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit7'];
       const mods = (Fizz.__modules || []).filter(m => keep.includes(m.name));
       const seen = new Set();
       const code = mods.filter(m => !seen.has(m.name) && seen.add(m.name)).map(m => '(' + m.fn.toString() + ')(window.Fizz = window.Fizz || {});').join('\n\n');

@@ -1,0 +1,101 @@
+{
+  "name": "fizz-studio",
+  "productName": "Fizz Studio",
+  "version": "1.0.0",
+  "description": "Make 3D games. The desktop edition of Fizz Studio, with Pro graphics and physics.",
+  "author": "Fizz Studio",
+  "license": "MIT",
+  "main": "main.js",
+  "homepage": "https://rivaannambiar.github.io/FizzProStudio/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rivaannambiar/FizzProStudio.git"
+  },
+  "scripts": {
+    "start": "node prepare.js --dev && electron .",
+    "prepare-site": "node prepare.js",
+    "dist": "node prepare.js && electron-builder --publish never"
+  },
+  "dependencies": {
+    "three": "0.170.0",
+    "cannon-es": "0.20.0",
+    "codemirror": "5.65.16",
+    "@fontsource/nunito": "^5.0.0",
+    "@fontsource/lilita-one": "^5.0.0",
+    "@fontsource/jetbrains-mono": "^5.0.0",
+    "@fontsource/press-start-2p": "^5.0.0",
+    "@fontsource/patrick-hand": "^5.0.0"
+  },
+  "devDependencies": {
+    "electron": "39.8.10",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "io.github.rivaannambiar.fizzstudio",
+    "productName": "Fizz Studio",
+    "copyright": "Fizz Studio — free and open source (MIT)",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "fonts.css",
+      "vendor/**",
+      "hub/**",
+      "site/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asar": true,
+    "fileAssociations": [
+      {
+        "ext": "fizz",
+        "name": "Fizz Studio project",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Fizz Studio",
+      "artifactName": "Fizz-Studio-Setup-${version}.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.png",
+      "artifactName": "Fizz-Studio-${version}-mac.dmg"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development",
+      "icon": "build/icon.png",
+      "artifactName": "Fizz-Studio-${version}.AppImage"
+    },
+    "publish": null
+  }
+}

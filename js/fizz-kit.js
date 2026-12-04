@@ -226,8 +226,8 @@ function FizzKitModule(Fizz) {
         const box = new THREE.Box3(), q = new THREE.Vector3();
         const near = ent => { const range = +ent.c.range || ent.spec.range || 2.6; if (ent.o.node.getWorldPosition(q).distanceTo(pp) > range + 6) return false; box.setFromObject(ent.o.node); ent._d = box.isEmpty() ? q.distanceTo(pp) : box.distanceToPoint(pp); return ent._d <= range; };
         const cands = [];
-        for (const ent of k.entries) if (!ent.o.destroyed && ent.o.visible && interactSpec(ent) && near(ent) && (!ent.spec.prompt || ent.spec.prompt(rt, ent.o, ent.c, ent.st) !== null)) cands.push(ent);
-        for (const o of rt.objects) if (!o.destroyed && o.visible && o.scripts.length && o.scripts.some(s => s.program.byName.interact) && !(o.kitEntries || []).some(e => e.c.type === 'Interactable')) { const ent = { o, c: { range: 2.6 }, spec: { label: 'Use', scriptOnly: true, prompt: () => 'Use' }, st: {} }; if (near(ent)) cands.push(ent); }
+        for (const ent of k.entries) if (!ent.o.destroyed && ent.o.visible && interactSpec(ent) && near(ent) && (!K.canUse || K.canUse(rt, ent.o)) && (!ent.spec.prompt || ent.spec.prompt(rt, ent.o, ent.c, ent.st) !== null)) cands.push(ent);
+        for (const o of rt.objects) if (!o.destroyed && o.visible && o.scripts.length && (!K.canUse || K.canUse(rt, o)) && o.scripts.some(s => s.program.byName.interact) && !(o.kitEntries || []).some(e => e.c.type === 'Interactable')) { const ent = { o, c: { range: 2.6 }, spec: { label: 'Use', scriptOnly: true, prompt: () => 'Use' }, st: {} }; if (near(ent)) cands.push(ent); }
         if (cands.length) {
           const fp = p.ctrl && p.ctrl.view === 'first';
           const camPos = rt.camera.position, camDir = new THREE.Vector3(); rt.camera.getWorldDirection(camDir);
@@ -262,6 +262,7 @@ function FizzKitModule(Fizz) {
     }
   }
   function doInteract(rt, ent) {
+    if (K.canUse && !K.canUse(rt, ent.o)) return;
     if (ent.spec.scriptOnly) { rt.fireObj(ent.o, 'interact', {}); return; }
     try { ent.spec.interact(rt, ent.o, ent.c, ent.st); } catch (e) { reportKit(rt, ent, e); }
     rt.fireObj(ent.o, 'interact', {});
@@ -656,7 +657,7 @@ function FizzKitModule(Fizz) {
    * ================================================================= */
   const AI_ACTIONS = [['idle', 'Stand still'], ['wander', 'Wander around'], ['patrol', 'Follow a path'], ['chase', 'Run to the player'], ['goto', 'Go to an object'], ['flee', 'Run away from the player'], ['follow', 'Follow the player'], ['lookaround', 'Look around'], ['face', 'Turn to the player'], ['investigate', 'Go to where the player was last seen']];
   const AI_WHEN = [['sees', 'Sees the player'], ['lost', 'Lost the player for (seconds)'], ['near', 'Player closer than (meters)'], ['far', 'Player farther than (meters)'], ['hears', 'Hears the player'], ['touching', 'Touches the player'], ['timer', 'After (seconds) in this step'], ['arrived', 'Reached its goal'], ['message', 'Gets the message (text)'], ['hidden', 'Player is hiding'], ['chance', 'Random chance (% per second)'], ['always', 'Always']];
-  const AI_THEN = [['goto', 'Switch to step'], ['lose', 'Player loses (text)'], ['jumpscare', 'Jumpscare, then lose'], ['restart', 'Restart the level'], ['say', 'Say (text)'], ['broadcast', 'Send message (text)'], ['animate', 'Play animation (name)'], ['sound', 'Play sound (name)'], ['win', 'Player wins (text)'], ['teleport', 'Send player to object (name)']];
+  const AI_THEN = [['goto', 'Switch to step'], ['lose', 'Player loses (text)'], ['jumpscare', 'Jumpscare, then lose'], ['restart', 'Restart the level'], ['say', 'Say (text)'], ['broadcast', 'Send message (text)'], ['animate', 'Play animation (name)'], ['sound', 'Play sound (name)'], ['win', 'Player wins (text)'], ['teleport', 'Send player to object (name)'], ['detention', 'Send to detention (place, seconds)'], ['faster', 'Get faster (adds this much, e.g. 0.2)'], ['slower', 'Get slower (takes away this much)']];
   K.AI = { actions: AI_ACTIONS, when: AI_WHEN, then: AI_THEN };
   K.def('AIBrain', {
     label: 'AI Brain', cat: 'AI & movement', icon: 'sparkle', color: 'var(--grape)',
@@ -700,6 +701,8 @@ function FizzKitModule(Fizz) {
           const v = pl.body ? Math.hypot(pl.body.velocity.x, pl.body.velocity.z) : 0;
           if (d < (+c.hearing || 0) && (v > pl.ctrl.walkSpeed * 1.15 || !pl.ctrl.grounded)) { st.hears = true; st.lastPos = rt.posOf(pl); }
         }
+        // noises from the world: thrown things landing, glass breaking, alarms…
+        for (const nz of rt.kit.noises || []) { if (rt.time - nz.t > 0.6 || nz.heardBy && nz.heardBy.has(o)) continue; const me = rt.posOf(o); if (Math.hypot(nz.x - me.x, nz.y - me.y, nz.z - me.z) < (+c.hearing || 8) * nz.loud) { st.hears = true; st.lastPos = new L.Vec(nz.x, nz.y, nz.z); (nz.heardBy = nz.heardBy || new Set()).add(o); } }
       }
       st.touch = pl && !rt.kit.hiding ? (o.touching.has(pl) || K.distToPlayer(rt, o) < (o.shapeInfo ? Math.max(o.shapeInfo.half.x, o.shapeInfo.half.z, o.shapeInfo.radius || 0) : 0.5) + 0.75) : false;
       if (!o.listens && !o.wantsTouching) o.wantsTouching = true;
@@ -710,7 +713,7 @@ function FizzKitModule(Fizz) {
       }
       st.inbox.length = 0;
       // action
-      const sp = +S.speed || 0;
+      const sp = (+S.speed || 0) * (st.speedMul || 1);
       const opts = { smart: c.smart !== false && c.smart !== 'false', turn: +c.turnSpeed || 9 };
       switch (S.action) {
         case 'chase': { const t = (S.target && rt.findByName(S.target)) || pl; if (t && !rt.kit.hiding) st.arrived = K.moveAgent(rt, o, st, t, sp, Object.assign(opts, { stopAt: 0.2 })); else K.agentVel(rt, o, 0, 0, dt); break; }
@@ -791,6 +794,8 @@ function FizzKitModule(Fizz) {
       case 'say': if (!st.saidAt || rt.time - st.saidAt > 3) { st.saidAt = rt.time; rt.say(o, r.to || '...', 2); } return false;
       case 'broadcast': if (!st.sentAt || rt.time - st.sentAt > 1) { st.sentAt = rt.time; rt.vm.broadcast(r.to || ''); } return false;
       case 'animate': K.setAnim(rt, o, r.to); return false;
+      case 'detention': { if (K.detention && (!st.detAt || rt.time - st.detAt > 3)) { st.detAt = rt.time; const [pl, secs] = String(r.to || '').split(','); K.detention(rt, (pl || '').trim(), parseFloat(secs) || 10); } return false; }
+      case 'faster': case 'slower': { if (!st.spedAt || rt.time - st.spedAt > 0.5) { st.spedAt = rt.time; const d = Math.abs(parseFloat(r.to) || 0.2); st.speedMul = Math.max(0.1, (st.speedMul || 1) + (r.then === 'faster' ? d : -d)); } return false; }
       case 'sound': if (!st.sndAt || rt.time - st.sndAt > 1.5) { st.sndAt = rt.time; Fizz.Audio.play(r.to || 'growl'); } return false;
       case 'teleport': { const t = r.to && rt.findByName(r.to); if (t && rt.player) { rt.setWorldPos(rt.player, rt.posOf(t).add(new L.Vec(0, 1, 0))); if (rt.player.body) rt.player.body.velocity.set(0, 0, 0); } enterState(rt, o, c, st, c.start); return true; }
       default: return false;

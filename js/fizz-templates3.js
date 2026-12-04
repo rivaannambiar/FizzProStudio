@@ -155,5 +155,44 @@ TP.list.push({ id: 'monsters', name: 'Monster Party', tag: 'Showcase', blurb: 'A
   p.game = theme('Baloo 2', 'Bangers', '#b38cff', '#2b1b3d', '#ffffff', 'pill', 'Party paused');
   return p;
 } });
+/* ---------------- Deep Dive Defusers: a 3-player co-op bomb game (one can't see, one can't hear, one can't talk) */
+TP.list.push({ id: 'defusers', name: 'Deep Dive Defusers', tag: 'Co-op', blurb: 'Three friends, one bomb, a submarine. One sees only outlines but has the hands, one can\'t hear, one has the manual but can\'t talk. Talk, point and wave your way to a defused bomb. Needs 3 players online (or practise alone).', build: () => {
+  const p = project('Deep Dive Defusers');
+  const s = scene(p, 'Submarine', { sky: 'night', fog: false, ambient: 0.75, music: '' });
+  const metal = (c) => M('cube', c, { style: 'metal', texture: 'metal' });
+  obj(s, 'Floor', [metal('#3c4650'), 'Collider'], { position: [0, -0.1, 0], scale: [8, 0.2, 7] });
+  obj(s, 'Ceiling', [metal('#2d343c'), 'Collider'], { position: [0, 3.1, 0], scale: [8, 0.2, 7] });
+  for (const [n, x, z, sx, sz] of [['Wall Back', 0, -3.5, 8, 0.2], ['Wall Front', 0, 3.5, 8, 0.2], ['Wall Left', -4, 0, 0.2, 7], ['Wall Right', 4, 0, 0.2, 7]]) obj(s, n, [metal('#46525e'), 'Collider'], { position: [x, 1.5, z], scale: [sx, 3, sz] });
+  for (const [i, x, z, ry] of [[1, -3.88, -1.4, 90], [2, -3.88, 1.4, 90], [3, 3.88, -1.4, 90], [4, 3.88, 1.4, 90]]) {
+    obj(s, 'Porthole Ring ' + i, [M('torus', '#b8860b', { style: 'metal' })], { position: [x, 1.7, z], rotation: [0, ry, 0], scale: [0.7, 0.7, 0.7] });
+    obj(s, 'Porthole ' + i, [M('cylinder', '#1e90ff', { style: 'glow' })], { position: [x, 1.7, z], rotation: [0, 0, 90], scale: [0.95, 0.04, 0.95] });
+  }
+  for (const [i, x] of [[1, -1.8], [2, 1.8]]) { obj(s, 'Ceiling Lamp ' + i, [M('sphere', '#fff1c4', { style: 'glow' }), { type: 'Light', kind: 'point', color: '#ffd9a0', brightness: 2.2, range: 9, shadows: i === 1 }], { position: [x, 2.85, 0], scale: [0.3, 0.3, 0.3] }); }
+  obj(s, 'Red Alarm Light', [M('sphere', '#ff3b30', { style: 'glow' }), { type: 'Light', kind: 'point', color: '#ff3b30', brightness: 0.8, range: 6 }], { position: [0, 2.9, -3.2], scale: [0.25, 0.25, 0.25] });
+  obj(s, 'Pipe 1', [M('cylinder', '#7a8691', { style: 'metal' })], { position: [-2.5, 2.7, -3.25], rotation: [0, 0, 90], scale: [0.12, 3, 0.12] });
+  obj(s, 'Pipe 2', [M('cylinder', '#9c5a3c', { style: 'metal' })], { position: [2.2, 2.5, -3.25], rotation: [0, 0, 90], scale: [0.1, 3.5, 0.1] });
+  obj(s, 'Table', [M('cube', '#5b4636', { texture: 'wood' }), 'Collider'], { position: [0, 0.45, -0.6], scale: [2.4, 0.9, 1.2] });
+  // the bomb: an empty holder so its parts keep their own size
+  const bomb = obj(s, 'Bomb', [Fizz.makeComponent('Bomb', { time: 240, mistakes: 2, startOn: 'game start', onDefuse: 'win', winText: 'Bomb defused! The sub is safe 🎉', loseText: '💥 BOOM! The sub is flooding…' })], { position: [0, 1.42, -0.6] });
+  const child = (name, comps, t) => obj(s, name, comps, t, { parent: bomb.id });
+  child('Bomb Case', [M('cube', '#3d4a2a', { style: 'toon' }), 'Collider'], { position: [0, 0, 0], scale: [1.5, 1.04, 0.28] });
+  child('Timer', [M('cube', '#111111')], { position: [0, 0.38, 0.15], scale: [0.38, 0.17, 0.04] });
+  for (const [i, x] of [[1, -0.62], [2, 0.62]]) child('Handle ' + i, [M('torus', '#2b2b2b', { style: 'metal' })], { position: [x, 0.56, 0], rotation: [90, 0, 0], scale: [0.25, 0.25, 0.25] });
+  const mods = [['Wires', 'WiresModule', -0.45, 0.08], ['Keypad', 'KeypadModule', 0, 0.08], ['Switches', 'SwitchesModule', 0.45, 0.08], ['Slider', 'SliderModule', -0.225, -0.3], ['Braille', 'BrailleModule', 0.225, -0.3]];
+  for (const [n, type, x, y] of mods) child(n + ' Module', [M('cube', '#22262b', { style: 'metal' }), Fizz.makeComponent(type, {})], { position: [x, y, 0.165], scale: [0.36, 0.36, 0.05] });
+  // the manual sits on a desk; only the player who can't talk may read it (H opens it anywhere)
+  obj(s, 'Desk', [M('cube', '#4a3a2c', { texture: 'wood' }), 'Collider'], { position: [2.9, 0.4, 1.8], scale: [1.2, 0.8, 1] });
+  obj(s, 'Manual', [M('cube', '#b3261e'), Fizz.makeComponent('Manual', { title: 'Deep Dive Defusal Manual', roles: 'Mute', key: 'h' })], { position: [2.9, 0.84, 1.8], rotation: [0, 20, 0], scale: [0.32, 0.07, 0.42] });
+  const rules = script(p, 'Hazards', '# The sea is not quiet. sharedRandom gives every player the same numbers,\n# so everyone gets the same surprise at the same moment.\nwhen message "game start"\n    wait 25\n    forever\n        n = sharedRandom(1, 3)\n        if n == 1\n            showMessage "📡 SONAR PING!", 2\n            loudNoise 3\n            shake 0.25\n        end\n        if n == 2\n            showMessage "🌊 Rough water!", 2\n            shake 0.7\n        end\n        wait sharedRandom(18, 32)\n    end\nend\n');
+  obj(s, 'Game', [Fizz.makeComponent('Roles', {}), Fizz.makeComponent('Lobby', { title: 'Deep Dive Defusers', minPlayers: 3, maxPlayers: 3, roleMode: 'pick', uniqueRoles: true, startMessage: 'game start' }), Fizz.makeComponent('VoiceChat', { mode: 'push', key: 'v' }), scr(rules)], { position: [0, 0, 0] });
+  const pl = Fizz.Maker.objects(Fizz.Maker.normalize({ species: 'robot', top: 'hoodie', topColor: '#ffd166' }), { name: 'Player', as: 'player' });
+  pl[0].transform.position = [0, 1, 1.1]; pl[0].transform.rotation = [0, 180, 0]; s.objects.push(...pl);
+  for (const c of pl[0].components) if (c.type === 'PlayerController') { c.view = 'first'; c.canCrawl = false; c.headBob = false; }
+  p.multiplayer = { enabled: true, databaseURL: '', room: 'lobby', chat: true, avatar: 'kid', showPlayers: true, rate: 10 };
+  p.ui = { layouts: [{ id: U.id('ui'), name: 'HUD', scene: 'all', hidden: false, elements: [
+    { type: 'text', text: 'Hold V to talk · B emotes · hold X to point · G slap · E or click to use · H manual', x: 22, y: 94, w: 56, h: 5, size: 14, shadow: true }] }] };
+  p.game = theme('Nunito', 'Bangers', '#ffd166', '#101a26', '#ffffff', 'pill', 'Holding breath…');
+  return p;
+} });
 const MKP = () => Fizz.Maker.presets.slice(0, 16).map(([n, v]) => [n, Fizz.Maker.normalize(v)]);
 })();

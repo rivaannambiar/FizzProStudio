@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fizz Studio Hub</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' fizz: https://cdn.jsdelivr.net data: blob:; script-src 'self' fizz: https://cdn.jsdelivr.net 'unsafe-inline'; style-src 'self' fizz: 'unsafe-inline'; img-src 'self' fizz: data: blob:">
+<link rel="stylesheet" href="hub.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+} }
+</script>
+</head>
+<body>
+<div class="titlebar"><svg class="logo" viewBox="0 0 64 64"><rect x="6" y="6" width="52" height="52" rx="16" fill="#ff4f5a"/><path d="M22 46V18h21v6H29v6h12v6H29v10z" fill="#fff7ec"/><circle cx="47" cy="44" r="5" fill="#ffd23f"/><circle cx="52" cy="33" r="3" fill="#5cc8ff"/><circle cx="44" cy="53" r="2.5" fill="#9be564"/></svg><span>Fizz Studio Hub</span></div>
+<div class="shell">
+  <aside class="side">
+    <div class="me"><div class="av">F</div><div><b>Fizz Studio</b><small>Desktop edition <i class="pro">PRO</i></small></div></div>
+    <nav id="nav">
+      <button data-page="projects" class="on"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Projects</button>
+      <button data-page="templates"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Templates</button>
+      <button data-page="learn"><svg viewBox="0 0 24 24"><path d="M2 7l10-4 10 4-10 4z"/><path d="M6 9v5c0 1.5 3 3 6 3s6-1.5 6-3V9"/></svg>Learn</button>
+      <button data-page="community"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M2.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M14 15.2c2.6-.6 5.6.6 6.6 3.8"/></svg>Community</button>
+      <div class="sep"></div>
+      <button data-page="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+    </nav>
+    <div class="side-foot"><span id="ver">Fizz Studio</span><a href="#" id="updates">Check for updates</a></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="layer"></div>
+<script src="../js/fizz-lang.js"></script>
+<script src="../js/fizz-engine.js"></script>
+<script src="../js/fizz-runtime.js"></script>
+<script src="../js/fizz-library.js"></script>
+<script src="../js/fizz-kit.js"></script>
+<script src="../js/fizz-maker.js"></script>
+<script src="../js/fizz-kit2.js"></script>
+<script src="../js/fizz-kit3.js"></script>
+<script src="../js/fizz-kit4.js"></script>
+<script src="../js/fizz-kit5.js"></script>
+<script src="../js/fizz-kit6.js"></script>
+<script src="../js/fizz-kit7.js"></script>
+<script src="../js/fizz-tools.js"></script>
+<script src="../js/fizz-tools2.js"></script>
+<script src="../js/fizz-templates.js"></script>
+<script src="../js/fizz-templates2.js"></script>
+<script src="../js/fizz-templates3.js"></script>
+<script src="../js/fizz-pro.js"></script>
+<script src="hub.js"></script>
+<script type="module">
+  import * as THREE from 'three';
+  import * as CANNON from 'cannon-es';
+  window.Fizz.setLibs({ THREE, CANNON });
+</script>
+</body>
+</html>
