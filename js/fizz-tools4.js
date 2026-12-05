@@ -363,7 +363,8 @@ T4.companion = async function () {
   if (!db) { const v = await ed.askText('📱 Test on phone uses your free Firebase Realtime Database. Paste its address (…firebaseio.com or …firebasedatabase.app):', ''); if (!v) return; db = v.trim(); }
   db = db.replace(/\/+$/, ''); if (!/^https:\/\//.test(db)) return ed.toast('That does not look like a database address.', true);
   const code = Math.random().toString(36).slice(2, 8), base = `${db}/fizz/live/${code}`, sent = new Set();
-  const siteBase = location.href.replace(/[^/]*([?#].*)?$/, ''); const link = `${siteBase}play.html?live=${code}&db=${encodeURIComponent(db)}`;
+  // the desktop app's pages live at fizz://app, which a phone can't open, so phones use the website instead
+  const siteBase = /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? location.href.replace(/[^/]*([?#].*)?$/, '') : 'https://rivaannambiar.github.io/FizzProStudio/'; const link = `${siteBase}play.html?live=${code}&db=${encodeURIComponent(db)}`;
   const put = (path, val) => fetch(`${base}/${path}.json`, { method: 'PUT', body: JSON.stringify(val) }).then(r => { if (!r.ok) throw new Error('The database said ' + r.status); });
   let lastJson = '', phones = {}, status = null, pill = null, errors = 0;
   const push = async (force) => {
