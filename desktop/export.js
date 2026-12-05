@@ -103,7 +103,8 @@ async function macDmg(shell, out, game, tmpRoot) {
     await fsp.writeFile(path.join(app, 'Contents', 'Resources', 'game.json'), payload(game));
     const plist = path.join(app, 'Contents', 'Info.plist'); let pl = await fsp.readFile(plist, 'utf8');
     const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    pl = pl.replace(/(<key>CFBundleName<\/key>\s*<string>)[^<]*(<\/string>)/, `$1${esc(name)}$2`).replace(/(<key>CFBundleDisplayName<\/key>\s*<string>)[^<]*(<\/string>)/, `$1${esc(name)}$2`).replace(/(<key>CFBundleIdentifier<\/key>\s*<string>)[^<]*(<\/string>)/, `$1${id}$2`);
+    // CFBundleName stays "Fizz Game": Electron finds its helper apps by that name. The name people see is CFBundleDisplayName.
+    pl = (/<key>CFBundleDisplayName<\/key>/.test(pl) ? pl.replace(/(<key>CFBundleDisplayName<\/key>\s*<string>)[^<]*(<\/string>)/, `$1${esc(name)}$2`) : pl.replace('<dict>', `<dict>\n    <key>CFBundleDisplayName</key>\n    <string>${esc(name)}</string>`)).replace(/(<key>CFBundleIdentifier<\/key>\s*<string>)[^<]*(<\/string>)/, `$1${id}$2`);
     await fsp.writeFile(plist, pl);
     await run('codesign', ['--force', '--deep', '--sign', '-', app]);
     await fsp.symlink('/Applications', path.join(stage, 'Applications'));
