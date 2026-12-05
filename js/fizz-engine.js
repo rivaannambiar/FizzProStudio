@@ -674,6 +674,11 @@ function FizzEngineModule(Fizz) {
     const THREE = T();
     let g;
     switch (shape) {
+      case 'sphere:low': g = new THREE.SphereGeometry(0.5, 14, 9); break;
+      case 'cylinder:low': g = new THREE.CylinderGeometry(0.5, 0.5, 1, 12); break;
+      case 'capsule:low': g = new THREE.CapsuleGeometry(0.5, 1, 4, 12); break;
+      case 'cone:low': g = new THREE.ConeGeometry(0.5, 1, 12); break;
+      case 'torus:low': g = new THREE.TorusGeometry(0.35, 0.15, 8, 20); break;
       case 'sphere': g = new THREE.SphereGeometry(0.5, 32, 20); break;
       case 'cylinder': g = new THREE.CylinderGeometry(0.5, 0.5, 1, 32); break;
       case 'capsule': g = new THREE.CapsuleGeometry(0.5, 1, 8, 20); break;
@@ -718,7 +723,7 @@ function FizzEngineModule(Fizz) {
   function geometryFor(mr, scale) {
     const shape = mr.shape || 'cube';
     const patterned = (mr.pattern && mr.pattern !== 'none') || mr.texture;
-    if (!patterned || !['cube', 'plane', 'ramp'].includes(shape)) return baseGeometry(shape);
+    if (!patterned || !['cube', 'plane', 'ramp'].includes(shape)) return baseGeometry(mr.low && ['sphere', 'cylinder', 'capsule', 'cone', 'torus'].includes(shape) ? shape + ':low' : shape);
     const s = scale || [1, 1, 1];
     const r = v => Math.round(Math.abs(v) * 100) / 100;
     const key = `${shape}|${r(s[0])}|${r(s[1])}|${r(s[2])}|${mr.tiling || 1}`;

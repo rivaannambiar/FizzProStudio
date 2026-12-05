@@ -665,7 +665,7 @@ function FizzKit6Module(Fizz) {
     // draw: mine (a dot) and everyone else's (beam + dot)
     const want = new Map();
     if (at) want.set('me', { from: null, to: at, color: (n && n.color) || '#ffd166' });
-    if (n) for (const [pid, ps] of Object.entries(n.tree.players || {})) { if (pid === n.id || !ps || !ps.m || !ps.m.pt || ps.s !== rt.sceneId) continue; const av = n.avatars.get(pid); if (!av) continue; want.set(pid, { from: av.cur.clone().add(new THREE.Vector3(0, 1.5 - (av.foot || 0), 0)), to: new THREE.Vector3().fromArray(ps.m.pt), color: ps.c || '#ffd166' }); }
+    if (n) for (const [pid, ps] of Object.entries(n.tree.players || {})) { if (pid === n.id || !ps || !ps.m || !ps.m.pt || !K.sameNetScene(rt, ps.s)) continue; const av = n.avatars.get(pid); if (!av) continue; want.set(pid, { from: av.cur.clone().add(new THREE.Vector3(0, 1.5 - (av.foot || 0), 0)), to: new THREE.Vector3().fromArray(ps.m.pt), color: ps.c || '#ffd166' }); }
     for (const [k, L3] of s.lines) if (!want.has(k)) { rt.scene.remove(L3.g); L3.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); s.lines.delete(k); }
     for (const [k, w] of want) {
       let L3 = s.lines.get(k);

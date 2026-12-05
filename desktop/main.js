@@ -9,6 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
 const { pathToFileURL } = require('url');
+const crypto = require('crypto');
 
 const ROOT = __dirname;
 // a built app has the website copied into ./site; while developing we use the repo itself (one folder up)
@@ -16,8 +17,11 @@ const SITE = fs.existsSync(path.join(ROOT, 'site', 'index.html')) ? path.join(RO
 const HUB = path.join(ROOT, 'hub');
 const MODS = path.join(ROOT, 'node_modules');
 const SITE_URL = 'https://rivaannambiar.github.io/FizzProStudio/';
+// where newer site files come from (FIZZ_LIVE_URL is only for testing)
+const LIVE_URL = process.env.FIZZ_LIVE_URL || SITE_URL;
 const RELEASES_URL = 'https://github.com/rivaannambiar/FizzProStudio/releases';
 
+if (process.env.FIZZ_USER_DATA) app.setPath('userData', process.env.FIZZ_USER_DATA);
 /* ---------------- settings and the projects list ---------------- */
 const DATA = () => app.getPath('userData');
 const DEFAULTS = { quality: 'ultra', physicsHz: 120, uncapped: false, projectsDir: '', accent: '#2f8cff', reduceMotion: false };
@@ -58,6 +62,53 @@ function newProjectFile(name, dir) {
   return path.join(folder, path.basename(folder) + '.fizz');
 }
 
+/* ---------------- staying up to date with the website ----------------
+ * The website publishes app-files.json: a list of its files with a fingerprint of each. When the app is online it downloads
+ * any newer set into its data folder and serves those instead of the copy it was built with, so games made on the website
+ * and in the app always run the same code (that is what multiplayer between them needs). It only takes files meant for this
+ * version of the app (DESKTOP_API), checks every fingerprint, and keeps the last good set for when you are offline. */
+const DESKTOP_API = 1;
+const liveRoot = () => path.join(DATA(), 'live');
+const LIVE_OK = /^(index\.html|play\.html|community\.html|assets\.html|(js|css|desktop\/hub)\/[\w\-./ ]+\.(js|css|html|json|svg|png))$/;
+let live = null, nextLive = null;
+/** a newly downloaded set is switched on when a window opens, so no window ever mixes old and new files */
+function useNewestLive() { if (nextLive) { live = nextLive; nextLive = null; } }
+function bundledBuilt() { const m = readJSON(path.join(SITE, 'app-files.json'), null); return m && +m.built || 0; }
+function loadLive() {
+  const cur = readJSON(path.join(liveRoot(), 'current.json'), null);
+  if (!cur || cur.api !== DESKTOP_API || !cur.version || !cur.files || !(+cur.built > bundledBuilt())) return null;
+  const dir = path.join(liveRoot(), cur.version);
+  return fs.existsSync(dir) ? { version: cur.version, built: +cur.built, dir, files: cur.files } : null;
+}
+function liveFile(rel) { if (!live || !live.files[rel]) return null; const f = inside(live.dir, rel); return f && fs.existsSync(f) ? f : null; }
+async function updateLive() {
+  const r = await net.fetch(LIVE_URL + 'app-files.json?t=' + Date.now(), { bypassCustomProtocolHandlers: true, cache: 'no-store' });
+  if (!r.ok) return false;
+  const m = await r.json();
+  if (!m || m.api !== DESKTOP_API || typeof m.version !== 'string' || !/^[\w-]{4,64}$/.test(m.version) || !m.files || typeof m.files !== 'object') return false;
+  if (!(+m.built > bundledBuilt()) || (live && live.version === m.version)) return false;
+  const list = Object.entries(m.files).filter(([rel, h]) => LIVE_OK.test(rel) && !rel.includes('..') && /^[0-9a-f]{40}$/.test(h));
+  const tmp = path.join(liveRoot(), m.version + '.part'); await fsp.rm(tmp, { recursive: true, force: true });
+  let i = 0;
+  const worker = async () => {
+    while (i < list.length) {
+      const [rel, hash] = list[i++];
+      const res = await net.fetch(LIVE_URL + rel.split('/').map(encodeURIComponent).join('/') + '?v=' + m.version, { bypassCustomProtocolHandlers: true, cache: 'no-store' });
+      if (!res.ok) throw new Error('could not download ' + rel);
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (crypto.createHash('sha1').update(buf).digest('hex') !== hash) throw new Error('the website is still updating ' + rel);
+      const f = inside(tmp, rel); if (!f) throw new Error('bad path'); await fsp.mkdir(path.dirname(f), { recursive: true }); await fsp.writeFile(f, buf);
+    }
+  };
+  try { await Promise.all([worker(), worker(), worker(), worker()]); } catch (e) { await fsp.rm(tmp, { recursive: true, force: true }); throw e; }
+  const dir = path.join(liveRoot(), m.version); await fsp.rm(dir, { recursive: true, force: true }); await fsp.rename(tmp, dir);
+  const files = Object.fromEntries(list);
+  writeJSON(path.join(liveRoot(), 'current.json'), { api: m.api, version: m.version, built: +m.built, files, at: Date.now() });
+  for (const d of await fsp.readdir(liveRoot()).catch(() => [])) if (d !== m.version && d !== 'current.json') await fsp.rm(path.join(liveRoot(), d), { recursive: true, force: true }).catch(() => {});
+  nextLive = { version: m.version, built: +m.built, dir, files };
+  return true;
+}
+
 /* ---------------- serving the app (fizz://app/…) ---------------- */
 protocol.registerSchemesAsPrivileged([{ scheme: 'fizz', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }]);
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.wasm': 'application/wasm', '.md': 'text/markdown', '.txt': 'text/plain' };
@@ -88,9 +139,10 @@ function serve() {
     const u = new URL(req.url);
     let rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
     if (rel === '' ) rel = 'hub/index.html';
-    if (rel.startsWith('hub/')) { const f = inside(HUB, rel.slice(4) || 'index.html'); return f ? sendFile(f) : new Response('', { status: 403 }); }
+    if (rel.startsWith('hub/')) { const lf = liveFile('desktop/' + (rel === 'hub/' ? 'hub/index.html' : rel)); if (lf) return sendFile(lf); const f = inside(HUB, rel.slice(4) || 'index.html'); return f ? sendFile(f) : new Response('', { status: 403 }); }
     if (rel.startsWith('_fonts/')) { const f = inside(path.join(MODS, '@fontsource'), rel.slice(7)); return f ? sendFile(f) : new Response('', { status: 403 }); }
-    const f = inside(SITE, rel.endsWith('/') ? rel + 'index.html' : rel);
+    const want = rel.endsWith('/') ? rel + 'index.html' : rel, lf = liveFile(want); if (lf) return sendFile(lf);
+    const f = inside(SITE, want);
     return f ? sendFile(f) : new Response('', { status: 403 });
   });
   // CDN files come from the app (fast, and works offline); everything else goes to the internet as normal
@@ -133,7 +185,7 @@ function openHub() {
   if (hubWin && !hubWin.isDestroyed()) { if (hubWin.isMinimized()) hubWin.restore(); hubWin.show(); hubWin.focus(); return hubWin; }
   hubWin = new BrowserWindow(chrome({ width: 1180, height: 760, minWidth: 900, minHeight: 560, title: 'Fizz Studio Hub' }));
   guardNavigation(hubWin);
-  hubWin.loadURL('fizz://app/hub/index.html');
+  useNewestLive(); hubWin.loadURL('fizz://app/hub/index.html');
   hubWin.once('ready-to-show', () => hubWin.show());
   hubWin.on('closed', () => { hubWin = null; });
   return hubWin;
@@ -146,7 +198,7 @@ function openEditor(file, extra) {
   editors.set(file, win);
   guardNavigation(win);
   const q = new URLSearchParams(Object.assign({ desktop: '1', file }, extra || {}));
-  win.loadURL('fizz://app/index.html?' + q.toString());
+  useNewestLive(); win.loadURL('fizz://app/index.html?' + q.toString());
   win.once('ready-to-show', () => win.show());
   // let the editor save before the window closes
   let closing = false;
@@ -256,9 +308,12 @@ try {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', (e, argv) => { const f = argv.find(a => a.endsWith('.fizz')); if (f && fs.existsSync(f)) { remember(f); openEditor(f); } else openHub(); });
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     nativeTheme.themeSource = 'dark';
     serve(); handlers();
+    // use the newest game files from the website (waits a few seconds at most; offline, the last downloaded set is used)
+    try { live = loadLive(); } catch (e) { live = null; }
+    if (!process.env.FIZZ_NO_LIVE) await Promise.race([updateLive().catch(e => console.warn('live update:', e.message)), new Promise(r => setTimeout(r, 4000))]);
     const mac = process.platform === 'darwin';
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       ...(mac ? [{ role: 'appMenu' }] : []),
