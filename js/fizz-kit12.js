@@ -961,8 +961,15 @@ function FizzKit12JModule(Fizz) {
 
   /* ---------------- keys and messages */
   K.hook('attach', rt => { css(); K8._rt = rt; });
+  /** keys your own scripts listen for ("when key pressed "r"") win over the built-in Bubble Post keys */
+  Fizz.scriptWantsKey = Fizz.scriptWantsKey || function (rt, key) {
+    if (!rt || !key || key === 'escape') return false;
+    if (!rt._scriptKeys) { const set = new Set(); for (const sc of (rt.project && rt.project.scripts) || []) { const re = /when\s+key\s+(?:pressed|released)\s+"?([^"\n]+?)"?\s*$/gim; let m; while ((m = re.exec(sc.code || ''))) set.add(m[1].trim().toLowerCase()); } rt._scriptKeys = set; }
+    return rt._scriptKeys.has(String(key).toLowerCase());
+  };
   K.hook('key', (rt, key) => {
     const s = S(rt), k = rt.kit; if (!k || k.chatInput || rt.ended) return false;
+    if (Fizz.scriptWantsKey(rt, key)) return false; // your script uses this key
     if (!s.city && !s.jobsC && !s.courier) return false;
     if (key === 'escape' && s.big) { bigMap(rt); return true; }
     if (s.picker) return key !== 'escape' ? true : false;
@@ -2147,6 +2154,7 @@ function FizzKit12CModule(Fizz) {
   K.hook('key', (rt, key) => {
     const s = rt.c12; if (!s || !s.me || !rt.kit || rt.kit.chatInput || rt.ended) return false;
     if (s.menu) return key !== 'escape';
+    if (Fizz.scriptWantsKey(rt, key)) return false; // your script uses this key
     if (rt.kit.modal) return false;
     if (key === 'e' && (s.rag || (s.drop && !rt.kit.driving))) return true;
     if (key === 'q') { punch(rt); return true; }
@@ -4414,6 +4422,7 @@ function FizzKit12WModule(Fizz) {
   K.hook('key', (rt, key) => {
     const st = rt.w12 && rt.w12.w; if (!st || !rt.kit || rt.kit.chatInput || rt.ended) return false;
     if (rt.c12 && rt.c12.menu) return false;
+    if (Fizz.scriptWantsKey(rt, key)) return false; // your script uses this key
     if (st.big) { if (key === 'escape' || key === 'm') { bigMap(rt, st); return true; } return true; }
     if (rt.kit.modal) return false;
     if (key === 'm') { bigMap(rt, st); return true; }
@@ -4755,6 +4764,7 @@ function FizzKit12XModule(Fizz) {
   K9.menuExtras.push({ label: '👕 Customise', sub: 'Hot dogs, bananas, crowns…', color: '#ffd1e8', fn: rt => wardrobe(rt) }, { label: '📖 Story mode', sub: 'Pick a world, then press J', color: '#c9f1ee', fn: rt => { toast(rt, 'Pick a world first, then press J for the story!', 3); } });
   K.hook('key', (rt, key) => {
     const s = rt.x12; if (s && s.cutKey) return s.cutKey(key);
+    if (Fizz.scriptWantsKey(rt, key)) return false; // your script uses this key
     if (!rt.c12 || !rt.c12.me || !rt.kit || rt.kit.chatInput || rt.ended) return false;
     if (rt.c12.menu) { return false; }
     if (s && s.wardrobe) { if (key === 'escape' || key === 'k') { closeWardrobe(rt); return true; } return true; }
