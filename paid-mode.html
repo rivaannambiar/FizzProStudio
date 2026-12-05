@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fizz Checkout (MEME)</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(160deg,#ffd23f,#ff5a8a);font:800 16px/1.5 Nunito,sans-serif;color:#2a1a40}
+.box{width:min(520px,92vw);background:#fff8ec;border:5px solid #2a1a40;border-radius:26px;padding:22px 26px;box-shadow:0 12px 0 #2a1a40;text-align:center}
+h1{font:400 40px 'Lilita One',sans-serif;margin:6px 0;color:#e8365d}.tag{display:inline-block;background:#2a1a40;color:#ffd23f;border-radius:99px;padding:3px 12px;font-size:12px}
+.bar{height:18px;border:3px solid #2a1a40;border-radius:99px;overflow:hidden;background:#fff;margin:16px 0}.bar i{display:block;height:100%;width:0;background:#3ddc84;transition:width .4s}
+table{width:100%;border-collapse:collapse;margin:10px 0}td,th{border-bottom:2px dashed #ccc;padding:6px}th{font:400 18px 'Lilita One',sans-serif}
+</style></head><body><div class="box" id="b"></div>
+<script>
+const b = document.getElementById('b'), [page, amount] = (location.hash.slice(1) || 'checkout').split('-');
+const tag = '<div class="tag">MEME · PRETEND MONEY · NOTHING IS REAL · NO REAL PAYMENTS</div>';
+if (page === 'plans') {
+  b.innerHTML = tag + '<h1>⭐ Fizz Plans</h1><table><tr><th>Plan</th><th>Price</th><th>You get</th></tr>' +
+    [['Free (lol)', '0 FB', 'Breathing'], ['Fizz Plus', '99 FB / 3 min', 'Add objects, templates, Play'], ['Fizz Pro Max', '299 FB / 3 min', 'Export, all components, new tab'], ['Fizz ULTRA Deluxe Gold', '999 FB / 3 min', 'No click tax, no keyboard tax']].map(r => '<tr><td>' + r.join('</td><td>') + '</td></tr>').join('') +
+    '</table><p>Go back to Fizz Studio to "buy" one with pretend Fizz Bucks. 😎</p>';
+} else {
+  const n = Math.max(0, parseInt(amount, 10) || 500);
+  b.innerHTML = tag + '<h1>🔒 Fizz Secure Checkout™</h1><p>Paying <b>' + n.toLocaleString() + ' Fizz Bucks</b> with imagination…</p><div class="bar"><i id="i"></i></div><p id="m">Connecting to Fizz Bank…</p>';
+  const steps = ['Connecting to Fizz Bank…', 'Bank says "who?"', 'Explaining what money is…', 'Bribing the server with pizza 🍕', 'Done!'];
+  let s = 0; const iv = setInterval(() => { s++; document.getElementById('i').style.width = s * 25 + '%'; document.getElementById('m').textContent = steps[Math.min(s, 4)]; if (s >= 4) { clearInterval(iv); document.getElementById('m').innerHTML = '✅ Payment failed successfully 💀<br>Nothing was charged, because none of this is real.<br>Go back to Fizz Studio and press <b>Pay</b> there.'; } }, 900);
+}
+</script></body></html>

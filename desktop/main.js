@@ -10,6 +10,8 @@ const fs = require('fs');
 const fsp = fs.promises;
 const { pathToFileURL } = require('url');
 const crypto = require('crypto');
+const os = require('os');
+const AppExport = require('./export.js');
 
 const ROOT = __dirname;
 // a built app has the website copied into ./site; while developing we use the repo itself (one folder up)
@@ -24,7 +26,9 @@ const RELEASES_URL = 'https://github.com/rivaannambiar/FizzProStudio/releases';
 if (process.env.FIZZ_USER_DATA) app.setPath('userData', process.env.FIZZ_USER_DATA);
 /* ---------------- settings and the projects list ---------------- */
 const DATA = () => app.getPath('userData');
-const DEFAULTS = { quality: 'ultra', physicsHz: 120, uncapped: false, projectsDir: '', accent: '#2f8cff', reduceMotion: false };
+const DEFAULTS = { quality: 'ultra', physicsHz: 120, uncapped: false, projectsDir: '', accent: '#2f8cff', reduceMotion: false, separateWindows: false, closeHubOnOpen: false };
+// what this version of the app can do (the website checks this before showing new buttons)
+const FEATURES = ['windows', 'play-window', 'export-apps'];
 function readJSON(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; } }
 function writeJSON(file, v) { try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(v, null, 2)); } catch (e) { console.error(e); } }
 let settings = null;
@@ -140,6 +144,7 @@ function serve() {
     let rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
     if (rel === '' ) rel = 'hub/index.html';
     if (rel.startsWith('hub/')) { const lf = liveFile('desktop/' + (rel === 'hub/' ? 'hub/index.html' : rel)); if (lf) return sendFile(lf); const f = inside(HUB, rel.slice(4) || 'index.html'); return f ? sendFile(f) : new Response('', { status: 403 }); }
+    if (rel.startsWith('_game/')) { const g = gameHtml.get(rel.split('/')[1]); return g ? new Response(g, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }) : new Response('This game window was closed.', { status: 404 }); }
     if (rel.startsWith('_fonts/')) { const f = inside(path.join(MODS, '@fontsource'), rel.slice(7)); return f ? sendFile(f) : new Response('', { status: 403 }); }
     const want = rel.endsWith('/') ? rel + 'index.html' : rel, lf = liveFile(want); if (lf) return sendFile(lf);
     const f = inside(SITE, want);
@@ -161,6 +166,26 @@ function serve() {
 const ICON = path.join(ROOT, 'build', 'icon.png');
 let hubWin = null, quitting = false;
 const editors = new Map(); // file path -> window
+const gameHtml = new Map(); // game window id -> the game's page
+let gameSeq = 0;
+const others = except => BrowserWindow.getAllWindows().filter(w => w !== except && !w.isDestroyed());
+/** a game in its own window: not tied to the editor or the Hub, so either can be closed while you play */
+function openGame(html, name) {
+  const id = (++gameSeq).toString(36) + crypto.randomBytes(4).toString('hex');
+  gameHtml.set(id, String(html));
+  const win = new BrowserWindow({ width: 1280, height: 800, minWidth: 320, minHeight: 240, title: String(name || 'Game').slice(0, 80), backgroundColor: '#000000', show: false, autoHideMenuBar: true, icon: fs.existsSync(ICON) ? ICON : undefined,
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
+  guardNavigation(win);
+  win.webContents.on('page-title-updated', e => e.preventDefault());
+  win.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); } });
+  win.once('ready-to-show', () => win.show());
+  win.on('closed', () => gameHtml.delete(id));
+  useNewestLive(); win.loadURL('fizz://app/_game/' + id + '/index.html');
+  return win;
+}
+/** with "separate windows" on, closing the Hub or an editor never brings the Hub back while other windows are open */
+const separate = () => !!getSettings().separateWindows;
+function hubAfterOpen() { if (getSettings().closeHubOnOpen && hubWin && !hubWin.isDestroyed()) setTimeout(() => { if (hubWin && !hubWin.isDestroyed() && others(hubWin).length) hubWin.close(); }, 600); }
 const flushWait = new Map();
 function chrome(extra) {
   const mac = process.platform === 'darwin';
@@ -210,7 +235,12 @@ function openEditor(file, extra) {
     flushWait.set(win.webContents.id, () => { clearTimeout(t); done(); });
     win.webContents.send('flush');
   });
-  win.on('closed', () => { for (const [k, w] of editors) if (w === win) editors.delete(k); if (!quitting && !editors.size && (!hubWin || hubWin.isDestroyed())) openHub(); });
+  win.on('closed', () => {
+    for (const [k, w] of editors) if (w === win) editors.delete(k);
+    if (quitting || editors.size || (hubWin && !hubWin.isDestroyed())) return;
+    // normally the Hub comes back; in separate mode it only does when nothing else is open (and then the app just ends)
+    if (!separate()) openHub();
+  });
   if (hubWin && !hubWin.isDestroyed()) hubWin.webContents.send('projects-changed');
   return win;
 }
@@ -219,7 +249,7 @@ function openEditor(file, extra) {
 function handlers() {
   ipcMain.on('settings:get', e => { e.returnValue = getSettings(); });
   ipcMain.handle('settings:set', (e, patch) => setSettings(patch));
-  ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, electron: process.versions.electron, chrome: process.versions.chrome, gpu: app.getGPUFeatureStatus(), site: SITE_URL, releases: RELEASES_URL }));
+  ipcMain.handle('app:info', () => ({ features: FEATURES, version: app.getVersion(), platform: process.platform, electron: process.versions.electron, chrome: process.versions.chrome, gpu: app.getGPUFeatureStatus(), site: SITE_URL, releases: RELEASES_URL }));
   ipcMain.handle('projects:list', async () => {
     const out = [];
     for (const p of projects()) {
@@ -233,10 +263,10 @@ function handlers() {
   ipcMain.handle('projects:create', (e, o) => {
     const file = newProjectFile(o && o.name, o && o.dir);
     remember(file, path.basename(file, '.fizz'));
-    openEditor(file, { new: (o && o.template) || 'empty', name: path.basename(file, '.fizz') });
+    openEditor(file, { new: (o && o.template) || 'empty', name: path.basename(file, '.fizz') }); hubAfterOpen();
     return file;
   });
-  ipcMain.handle('projects:open', (e, file) => { if (!fs.existsSync(file)) return false; remember(file, projects().find(p => p.path === file)?.name); openEditor(file); return true; });
+  ipcMain.handle('projects:open', (e, file) => { if (!fs.existsSync(file)) return false; remember(file, projects().find(p => p.path === file)?.name); openEditor(file); hubAfterOpen(); return true; });
   ipcMain.handle('projects:add', async () => {
     const r = await dialog.showOpenDialog(hubWin || undefined, { title: 'Open a Fizz project', properties: ['openFile'], filters: [{ name: 'Fizz projects', extensions: ['fizz', 'json'] }] });
     if (r.canceled || !r.filePaths[0]) return null;
@@ -245,7 +275,7 @@ function handlers() {
     if (!data || !Array.isArray(data.scenes)) return { error: 'That file is not a Fizz project.' };
     // a project downloaded from the website gets its own folder, so it can have a thumbnail and backups
     if (!file.endsWith('.fizz')) { const to = newProjectFile(data.name || path.basename(file).replace(/\.fizz\.json$|\.json$/i, '')); await fsp.writeFile(to, JSON.stringify(data)); file = to; }
-    remember(file, data.name); openEditor(file);
+    remember(file, data.name); openEditor(file); hubAfterOpen();
     return { path: file };
   });
   ipcMain.handle('projects:forget', (e, file) => { saveProjects(projects().filter(p => p.path !== file)); return true; });
@@ -287,6 +317,26 @@ function handlers() {
   ipcMain.handle('pick:folder', async () => { const r = await dialog.showOpenDialog(hubWin || undefined, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
   ipcMain.handle('open:external', (e, url) => { if (/^https:\/\//.test(String(url))) shell.openExternal(url); });
   ipcMain.handle('open:page', (e, rel) => { const w = new BrowserWindow({ width: 1100, height: 780, backgroundColor: '#1b1c1f', autoHideMenuBar: true, icon: fs.existsSync(ICON) ? ICON : undefined, webPreferences: { contextIsolation: true, sandbox: true } }); guardNavigation(w); w.loadURL('fizz://app/' + String(rel).replace(/^\/+/, '')); });
+  ipcMain.handle('game:play', (e, html, name) => { if (typeof html !== 'string' || html.length > 400e6) return false; openGame(html, name); return true; });
+  // Download as app
+  const exported = new Set();
+  ipcMain.handle('game:exportApp', async (e, o) => {
+    o = o || {}; const platform = String(o.platform);
+    if (!AppExport.EXT[platform] || typeof o.html !== 'string') return { error: 'Something was missing.' };
+    const name = AppExport.safeName(o.name), ext = AppExport.EXT[platform];
+    const kinds = { windows: ['Windows app', ['exe']], mac: ['Mac app', [ext.endsWith('.dmg') ? 'dmg' : 'zip']], linux: ['Linux app', ['AppImage']], android: ['Android app', ['apk']] }[platform];
+    const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender) || undefined, { title: 'Save your ' + kinds[0], defaultPath: path.join(app.getPath('downloads'), name + ext), filters: [{ name: kinds[0], extensions: kinds[1] }] });
+    if (r.canceled || !r.filePath) return { canceled: true };
+    const send = (got, total) => { if (!e.sender.isDestroyed()) e.sender.send('export-progress', { got, total }); };
+    try {
+      const res = await AppExport.exportApp({ platform, out: r.filePath, game: { name, id: o.id || name, html: o.html },
+        fetch: (u, opt) => net.fetch(u, Object.assign({ bypassCustomProtocolHandlers: true }, opt || {})),
+        cacheDir: path.join(DATA(), 'players'), keyDir: path.join(DATA(), 'signing'), tmpDir: os.tmpdir(), onProgress: send });
+      exported.add(res.out);
+      return { ok: true, path: res.out, file: path.basename(res.out) };
+    } catch (err) { console.error(err); return { error: err.message || String(err), code: err.code || '' }; }
+  });
+  ipcMain.handle('game:revealExport', (e, f) => { if (exported.has(f)) shell.showItemInFolder(f); });
   ipcMain.handle('app:relaunch', () => { app.relaunch(); app.exit(0); });
   ipcMain.on('flushed', e => { const f = flushWait.get(e.sender.id); if (f) { flushWait.delete(e.sender.id); f(); } });
   ipcMain.on('win:title', (e, t) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.setTitle(String(t).slice(0, 120)); });

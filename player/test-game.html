@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><title>loading</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
+</head><body style="margin:0;background:#123"><script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
+const c = document.createElement('canvas'); document.body.append(c);
+let gl = 'no'; try { new THREE.WebGLRenderer({ canvas: c }); gl = 'yes'; } catch (e) { gl = 'no (' + e.message.slice(0, 40) + ')'; }
+localStorage.setItem('fizz-test', 'saved');
+document.title = 'OK three r' + THREE.REVISION + ' addons ' + (typeof OrbitControls) + ' cannon ' + (typeof CANNON.World) + ' webgl ' + gl;
+</script></body></html>

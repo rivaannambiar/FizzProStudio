@@ -1,0 +1,92 @@
+# Builds the "Fizz Game" player apps that Fizz Studio puts your games inside (Download as app).
+# Each one is tested with a real game inside it, then attached to the release, where the desktop app finds them.
+name: Build game players
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['player/**', 'desktop/export.js', '.github/workflows/players.yml']
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: player
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: npm install
+      - name: Build the player
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Test it with a game inside
+        shell: bash
+        run: node selftest.js "${{ runner.os }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fizz-Player-${{ runner.os }}
+          path: |
+            player/dist/Fizz-Player-win.exe
+            player/dist/Fizz-Player-mac.zip
+            player/dist/Fizz-Player-linux.AppImage
+          if-no-files-found: error
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            player/dist/Fizz-Player-win.exe
+            player/dist/Fizz-Player-mac.zip
+            player/dist/Fizz-Player-linux.AppImage
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Get Three.js, cannon-es and the fonts
+        working-directory: player
+        run: npm install --omit=dev --ignore-scripts && node prepare.js --android
+      - name: Build the Android player
+        working-directory: player/android
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Keep it
+        working-directory: player
+        run: mkdir -p dist && cp android/app/build/outputs/apk/release/app-release-unsigned.apk dist/Fizz-Player-android.apk && ls -la dist
+      - name: Test it with a game inside
+        working-directory: player
+        run: node selftest.js Android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fizz-Player-Android
+          path: player/dist/Fizz-Player-android.apk
+          if-no-files-found: error
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: player/dist/Fizz-Player-android.apk

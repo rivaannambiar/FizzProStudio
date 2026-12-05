@@ -31,6 +31,8 @@ function h(tag, attrs, ...kids) {
   return e;
 }
 function icon(name, cls) {
+  // components can use an emoji as their icon (🖱️ 💥 🐤…): show the emoji itself
+  if (name && !/^[a-z0-9-]+$/.test(name)) { const e = document.createElement('span'); e.className = 'i emo' + (cls ? ' ' + cls : ''); e.textContent = name; e.setAttribute('aria-hidden', 'true'); return e; }
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('class', 'i' + (cls ? ' ' + cls : ''));
   const u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
@@ -937,6 +939,7 @@ function addMenuItems(parent) {
     { head: 'Lights & camera' },
     A('Sun', 'sun', 'sun'), A('Point Light', 'point', 'bulb'), A('Spot Light', 'spot', 'spot'), A('Camera', 'camera', 'camera'),
     { head: 'Screen (UI)' },
+    { label: 'Custom cursor', icon: '🖱️', desc: 'Your own picture as the mouse pointer', action: () => { insertList([Fizz.newObject('Custom Cursor', [{ type: 'CustomCursor' }], {})], parent); } },
     A('UI Text', 'uitext', 'text', 'Words on the screen, like a score'), A('UI Button', 'uibutton', 'button'), A('UI Image', 'uiimage', 'image', 'A picture on the screen'), A('UI Bar', 'uibar', 'shape', 'Health, energy or progress'), A('UI Panel', 'uipanel', 'shape', 'A box for menus'),
     { head: 'Ready-made' },
     { label: 'Asset Library…', icon: 'sparkle', desc: 'Doors, keys, TVs, cars, lockers, fire, elevators, chess…', action: () => openLibrary(parent) },
@@ -2451,6 +2454,8 @@ function openProjectFile(file) {
 function downloadProject() { autosave(); saveFile(safeName(S.project.name) + '.fizz.json', JSON.stringify(S.project), 'application/json'); }
 function playInNewTab() {
   try {
+    // the desktop app gives the game its own window (you can close the editor and keep playing)
+    if (Fizz.AppExport && Fizz.AppExport.play(S.project, { debug: true })) return;
     const html = Fizz.Export.html(S.project, { debug: true });
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     const w = window.open(url, '_blank');
@@ -2480,6 +2485,7 @@ const MENUS = {
     { label: 'Save now', icon: 'download', shortcut: 'Ctrl+S', desc: 'Your work also saves by itself in this browser', action: () => { autosave(); toast('Saved'); } },
     { label: 'Download project', icon: 'download', desc: 'Keep a .fizz.json copy you can open anywhere', action: downloadProject },
     { label: 'Export game', icon: 'export', desc: 'One HTML file anyone can play', action: exportGame },
+    { label: 'Download as app', icon: 'download', desc: 'Windows .exe, Mac .dmg, Linux .AppImage or Android .apk', action: () => { autosave(); Fizz.AppExport ? Fizz.AppExport.open(S.project, { html: exportGame }) : exportGame(); } },
     ...(window.Fizz.Tools4 ? [{ sep: true }, { label: 'Version history…', icon: 'undo', desc: 'Go back to how your game looked earlier (saved every few minutes)', action: () => Fizz.Tools4.versions() }, { label: 'Save a version now…', icon: 'download', desc: 'Give this moment a name, like "before the boss"', action: () => Fizz.Tools4.saveVersionNamed() }] : []),
     { sep: true },
     { label: 'Import models, pictures, sounds…', icon: 'upload', desc: 'Also .unitypackage files from the Unity Asset Store', action: () => $('#file-import').click() },

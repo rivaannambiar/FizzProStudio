@@ -177,6 +177,8 @@
   function projMenu(btn, p) {
     menu(btn, [
       { label: 'Open', do: () => openProj(p) },
+      ...(N && N.playGame ? [{ label: '▶ Play in its own window', do: () => withProject(p, pr => Fizz.AppExport.play(pr)) }] : []),
+      { label: '📦 Download as app…', do: () => withProject(p, pr => Fizz.AppExport.open(pr)) },
       { label: 'Show in folder', do: () => N.revealProject(p.path) },
       { label: 'Rename…', do: async () => { const n = await askText('Rename project', p.name, 'Rename'); if (n) { await N.renameProject(p.path, n); go('projects'); } } },
       { label: (stars.has(p.path) ? 'Unstar' : 'Star'), do: () => { stars.has(p.path) ? stars.delete(p.path) : stars.add(p.path); store.set('stars', [...stars]); go('projects'); } },
@@ -184,6 +186,12 @@
       { label: 'Remove from list', do: async () => { await N.forgetProject(p.path); go('projects'); } },
       { label: 'Move to trash…', bad: true, do: async () => { if (await ask('Move "' + p.name + '" to the trash?', 'The whole project folder (with its backups) goes to the trash. You can restore it from there.', 'Move to trash', true)) { const ok = await N.trashProject(p.path); toast(ok ? 'Moved to the trash' : 'Could not move it to the trash', !ok); go('projects'); } } }
     ]);
+  }
+  /** read a project from disk, then do something with it (play it, make an app) */
+  async function withProject(p, fn) {
+    if (p.missing) { toast('That project was moved or deleted', true); return; }
+    if (!Fizz.Export || !Fizz.AppExport) { toast('Still loading, try again in a moment', true); return; }
+    try { fn(JSON.parse(await N.readProject(p.path))); } catch (e) { toast('Could not read that project: ' + e.message, true); }
   }
   async function addProject() {
     const r = await N.addProject();
@@ -295,6 +303,10 @@
       opts('physicsHz', [[60, 'Standard', '60 steps a second, same as the website.'], [120, 'Precise', '120 steps a second: steadier stacks, fewer things passing through walls.'], [240, 'Extreme', '240 steps a second: for fast vehicles and big piles. Uses more power.']], true),
       h('h3', { class: 'sec', text: 'Performance' }),
       h('div', { class: 'box' }, h('div', { class: 'line' }, h('div', { class: 't' }, h('b', { text: 'Unlimited frame rate' }), h('small', { text: 'Don\'t wait for the screen\'s refresh. Smoother on high-refresh monitors; uses more power.' })), sw('uncapped', true))),
+      ...(N && N.playGame ? [h('h3', { class: 'sec', text: 'Windows' }),
+        opts('separateWindows', [[false, 'Together', 'Close a game\'s editor and the Hub comes back.'], [true, 'Separate', 'Every window lives on its own. Keep playing a game with the editor and Hub closed. The app ends when the last window closes.']]),
+        h('div', { class: 'box', style: { marginTop: '10px' } }, h('div', { class: 'line' }, h('div', { class: 't' }, h('b', { text: 'Close the Hub when a project opens' }), h('small', { text: 'Open it again any time with Ctrl+Shift+H (File › Hub).' })), sw('closeHubOnOpen'))),
+        h('p', { style: { color: 'var(--faint)', margin: '8px 2px 0' }, text: 'Games you play from the editor (the ↗ button) or from a project\'s ⋯ menu open in their own window.' })] : []),
       h('h3', { class: 'sec', text: 'Projects' }),
       h('div', { class: 'box' }, h('div', { class: 'line' }, h('div', { class: 't' }, h('b', { text: 'Where new projects go' }), folder), h('button', { class: 'btn', onclick: async () => { const d = await N.pickFolder(); if (d) { await set({ projectsDir: d }); folder.textContent = d; folder.title = d; } } }, svg(I.folder), 'Change')),
         h('div', { class: 'line' }, h('div', { class: 't' }, h('b', { text: 'Backups' }), h('small', { text: 'Each project keeps its last 10 hourly backups in a Backups folder next to it.' })))),

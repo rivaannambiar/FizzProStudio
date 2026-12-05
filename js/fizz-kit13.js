@@ -528,7 +528,7 @@ Level 4: Stone fort
    * CUSTOM CURSOR: your own mouse pointer pictures
    * ===================================================================== */
   K.def('CustomCursor', {
-    label: 'Custom cursor', cat: 'Interface', icon: '🖱️', color: '#a98bff',
+    label: 'Custom cursor (mouse pointer)', cat: 'UI', icon: '🖱️', color: '#a98bff',
     desc: 'Use your own pictures as the mouse pointer: a normal one, one for hovering over buttons, and one while the mouse is pressed. Upload PNG, GIF, SVG or .cur files.',
     defaults: { picture: '', hover: '', press: '', size: 40, hotX: 0, hotY: 0, big: false },
     fields: [{ k: 'picture', label: 'Cursor picture', type: 'picture' }, { k: 'hover', label: 'Over buttons (optional)', type: 'picture' }, { k: 'press', label: 'While pressed (optional)', type: 'picture' },

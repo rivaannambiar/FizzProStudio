@@ -34,6 +34,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--berry); outline-offset: 1px; }
 [hidden] { display: none !important; }
+.i.emo { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; font-size: 14px; line-height: 1; font-style: normal; }
+.tool-head > .i.emo { font-size: 19px; }
 svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mono { font-family: var(--font-code); }
 

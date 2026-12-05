@@ -41,6 +41,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "export.js",
       "fonts.css",
       "vendor/**",
       "hub/**",

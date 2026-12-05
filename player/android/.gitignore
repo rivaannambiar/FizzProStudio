@@ -1,0 +1,6 @@
+app/src/main/assets/npm/
+app/src/main/assets/fonts/
+.gradle/
+build/
+app/build/
+local.properties

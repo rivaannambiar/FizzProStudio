@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.fizzgame.player'
+    compileSdk 35
+    defaultConfig {
+        // Fizz Studio swaps these two placeholders for each game (same length, so the app file stays valid)
+        applicationId 'com.fizzgame.p0000000000000000'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    buildTypes { release { minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    androidResources { noCompress += ['html', 'json', 'js', 'css', 'woff2'] }
+}

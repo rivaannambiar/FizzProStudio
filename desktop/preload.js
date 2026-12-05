@@ -30,6 +30,10 @@ contextBridge.exposeInMainWorld('fizzNative', {
   openExternal: url => call('open:external', url),
   openPage: rel => call('open:page', rel),
   relaunch: () => call('app:relaunch'),
+  playGame: (html, name) => call('game:play', html, name),
+  exportApp: o => call('game:exportApp', o),
+  revealExport: f => call('game:revealExport', f),
+  onExportProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('export-progress', h); return () => ipcRenderer.removeListener('export-progress', h); },
   setTitle: t => ipcRenderer.send('win:title', t),
   onProjectsChanged: fn => ipcRenderer.on('projects-changed', () => fn()),
   onFlush: fn => ipcRenderer.on('flush', async () => { try { await fn(); } catch (e) { /* */ } ipcRenderer.send('flushed'); })

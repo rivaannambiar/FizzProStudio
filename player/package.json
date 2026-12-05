@@ -1,0 +1,40 @@
+{
+  "name": "fizz-game",
+  "productName": "Fizz Game",
+  "version": "1.0.0",
+  "description": "Plays one game made with Fizz Studio.",
+  "author": "Fizz Studio",
+  "license": "MIT",
+  "main": "main.js",
+  "homepage": "https://rivaannambiar.github.io/FizzProStudio/",
+  "scripts": {
+    "prepare-player": "node prepare.js",
+    "dist": "node prepare.js && electron-builder --publish never"
+  },
+  "dependencies": {
+    "three": "0.170.0",
+    "cannon-es": "0.20.0",
+    "@fontsource/nunito": "^5.0.0",
+    "@fontsource/lilita-one": "^5.0.0",
+    "@fontsource/jetbrains-mono": "^5.0.0",
+    "@fontsource/press-start-2p": "^5.0.0",
+    "@fontsource/patrick-hand": "^5.0.0"
+  },
+  "devDependencies": {
+    "electron": "39.8.10",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "io.github.rivaannambiar.fizzgame",
+    "productName": "Fizz Game",
+    "copyright": "Made with Fizz Studio",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "fonts.css", "vendor/**", "build/icon.png", "package.json"],
+    "asar": true,
+    "win": { "target": [{ "target": "portable", "arch": ["x64"] }], "icon": "build/icon.png" },
+    "portable": { "artifactName": "Fizz-Player-win.exe" },
+    "mac": { "target": [{ "target": "zip", "arch": ["universal"] }], "category": "public.app-category.games", "icon": "build/icon.png", "artifactName": "Fizz-Player-mac.zip" },
+    "linux": { "target": ["AppImage"], "category": "Game", "icon": "build/icon.png", "artifactName": "Fizz-Player-linux.AppImage" },
+    "publish": null
+  }
+}
