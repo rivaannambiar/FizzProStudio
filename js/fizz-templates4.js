@@ -10,7 +10,7 @@ const Fizz = window.Fizz;
 const U = Fizz.Util, TP = Fizz.Templates, K8 = Fizz.Kit8, K10 = Fizz.Kit10;
 if (!TP || !K8 || !K10) return;
 const H = (x, z) => K10.heightAt(x, z);
-TP.list.push({ id: 'bubblepost', name: 'Bubble Post', tag: 'Multiplayer', blurb: 'Floppy bubble couriers deliver packages across a HUGE silly world: a downtown where every building is different, a funfair, docks, an airport, beaches, a volcano, farms, a desert space centre, snowy mountains and an underground black market. People with jobs, thieves, funny animals, mega bombs, 50 vehicles (bathtub, hot dog, couch, rocket…), sky-diving, ragdolls, grabbing onto anything, customisation, a story mode and online friends with voice chat.', build: build });
+TP.list.push({ id: 'bubblepost2', name: 'Bubble Post 2 (big city)', tag: 'Multiplayer', blurb: 'Floppy bubble couriers deliver packages across a HUGE silly world: a downtown where every building is different, a funfair, docks, an airport, beaches, a volcano, farms, a desert space centre, snowy mountains and an underground black market. People with jobs, thieves, funny animals, mega bombs, 50 vehicles (bathtub, hot dog, couch, rocket…), sky-diving, ragdolls, grabbing onto anything, customisation, a story mode and online friends with voice chat.', build: build });
 function build() {
   const p = { fizz: 1, id: 'bubble-post', name: 'Bubble Post', created: Date.now(), scenes: [], startScene: null, scripts: [], assets: [], prefabs: [], cutscenes: [], dialogues: [], multiplayer: {}, api: {} };
   const s = { id: 's_bubbleworld', name: 'Bubble World', settings: Object.assign(Fizz.defaultSceneSettings(), { sky: 'day', fog: true, fogDensity: 0.0024, ambient: 1.05, music: 'funky' }), objects: [] };

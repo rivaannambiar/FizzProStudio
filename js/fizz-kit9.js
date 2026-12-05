@@ -1033,7 +1033,8 @@ function FizzKit9Module(Fizz) {
     const d = rt.camera.position.distanceTo(at); if (d < 80 * scale) { rt.shakeAmt = clamp(1 - d / (80 * scale), 0.15, 1) * (big ? 1.4 : 0.8); rt.shakeDur = rt.shakeT = big ? 1.2 : 0.6; }
   }
   K9.comicBoom = comicBoom;
-  K8.boomFx = (rt, at, radius) => comicBoom(rt, at, radius);
+  K8.boomFx = (rt, at, radius) => { if (!me(rt)) return false; comicBoom(rt, at, radius); return true; };
+  K8.isBubble = rt => !!me(rt);
   function fxTick(rt, dt) { const s = rt.k9; if (!s.fx.length) return; s.fx = s.fx.filter(f => { try { return f(dt); } catch (e) { return false; } }); }
 
   /* ---------------- keys and messages ---------------- */

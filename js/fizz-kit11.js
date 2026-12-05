@@ -141,7 +141,7 @@ function FizzKit11Module(Fizz) {
     s.timerEl.textContent = '⏱ ' + fmt(Math.max(0, st)) + (s.story && s.story.runStart !== undefined ? ' 📖' : '');
   }
   K8.onJobEnd = (rt, j, ok) => {
-    const s = S11(rt); if (ok && j && j.born !== undefined) { const t = rt.time - j.born, key = 'best:' + j.from.name + '>' + j.to.name, best = store.get(key, 0); if (!best || t < best) store.set(key, t); toast(rt, '⏱ Delivered in ' + fmt(t) + (best ? ' (best ' + fmt(Math.min(best, t)) + ')' : ' — new best!'), 3); }
+    if (!rt.k9 || !rt.k9.me) return; const s = S11(rt); if (ok && j && j.born !== undefined) { const t = rt.time - j.born, key = 'best:' + j.from.name + '>' + j.to.name, best = store.get(key, 0); if (!best || t < best) store.set(key, t); toast(rt, '⏱ Delivered in ' + fmt(t) + (best ? ' (best ' + fmt(Math.min(best, t)) + ')' : ' — new best!'), 3); }
     if (s.story && s.story.active && s.story.job === j) storyJobDone(rt, ok);
   };
 
@@ -165,7 +165,7 @@ function FizzKit11Module(Fizz) {
   ];
   K11.CHAPTERS = CHAPTERS;
   const place = name => (K8.PLACES || []).find(p => p.name === name) || (K8.PLACES || [])[0];
-  K8.holdJobs = rt => { const s = rt.k11; return !!(s && s.story && s.story.active); };
+  K8.holdJobs = rt => { if (!rt.k9 || !rt.k9.me) return false; const s = rt.k11; return !!(s && s.story && s.story.active); };
   function storyMenu(rt) {
     css(); const s = S11(rt); if (s.storyEl) { s.storyEl.remove(); s.storyEl = null; return; } if (document.pointerLockElement) document.exitPointerLock();
     const done = store.get('story', 0), box = mk('div', 'box', mk('h2', '', '📖 Story: The Great Delivery'), mk('div', '', 'Ten silly chapters. Your best full-story time: ' + (store.get('storyBest', 0) ? fmt(store.get('storyBest', 0)) : '—')));
@@ -310,7 +310,7 @@ function FizzKit11Module(Fizz) {
 
   /* ---------------- silly horns (H while driving) ---------------- */
   const HORNS = new Set(['honk', 'clown', 'kazoo', 'airhorn', 'quack', 'moo', 'fart', 'bell', 'boing', 'dolphin', 'cluck', 'bark', 'waah', 'wahoo', 'slideUp', 'yay', 'tada', 'squeak', 'ding', 'scratch']);
-  K8.onHorn = (rt, d) => { const h = d && d.c && d.c.horn; if (!h || !HORNS.has(h)) return false; sfx(rt, h, 1); return true; };
+  K8.onHorn = (rt, d) => { if (!rt.k9 || !rt.k9.me) return false; const h = d && d.c && d.c.horn; if (!h || !HORNS.has(h)) return false; sfx(rt, h, 1); return true; };
 
   /* ---------------- wiring it all up ---------------- */
   K9.menuExtras = K9.menuExtras || [];

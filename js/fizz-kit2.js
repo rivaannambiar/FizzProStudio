@@ -1875,7 +1875,7 @@ function FizzKit2Module(Fizz) {
   /** which scene a player is in, written so that two copies of the same game agree (scene ids are random per copy, so a game made
    *  from a starter on the website and the same starter in the desktop app used to put friends in "different scenes") */
   K.netScene = rt => { const sc = (rt.project && rt.project.scenes) || [], i = sc.findIndex(x => x.id === rt.sceneId); return i < 0 ? String(rt.sceneId) : i + ':' + String(sc[i].name || '').slice(0, 30); };
-  K.sameNetScene = (rt, s) => s === rt.sceneId || s === K.netScene(rt);
+  K.sameNetScene = (rt, s, sk) => s === rt.sceneId || (!!sk && sk === K.netScene(rt));
   /** move to another room (for lobbies): same player, new place */
   K.netJoin = function (rt, room) {
     const old = rt.net, cfg = K.netConfig(rt.project, room); if (!cfg) return null;
@@ -1898,7 +1898,7 @@ function FizzKit2Module(Fizz) {
       const p = has ? rt.player.node.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
       const yaw = !has ? 0 : rt.player.ctrl ? rt.player.ctrl.yaw + Math.PI : rt.player.node.rotation.y;
       const half = has && rt.player.ctrl && rt.player.ctrl.height ? rt.player.ctrl.height / 2 : has ? rt.worldScale(rt.player).y : 1;
-      const st = { name: n.name, x: +p.x.toFixed(2), y: +p.y.toFixed(2), f: +(p.y - half).toFixed(2), z: +p.z.toFixed(2), r: +yaw.toFixed(2), s: K.netScene(rt), c: n.color, t: Date.now(), m: n.meta || {} };
+      const st = { name: n.name, x: +p.x.toFixed(2), y: +p.y.toFixed(2), f: +(p.y - half).toFixed(2), z: +p.z.toFixed(2), r: +yaw.toFixed(2), s: rt.sceneId, sk: K.netScene(rt), c: n.color, t: Date.now(), m: n.meta || {} };
       const key = JSON.stringify([st.x, st.y, st.z, st.r, st.s, st.m, st.name]);
       if (key !== n.lastKey || Date.now() - (n.lastSent || 0) > 2500) { n.lastKey = key; n.lastSent = Date.now(); n.put('players/' + n.id, st); }
     }
@@ -1927,7 +1927,7 @@ function FizzKit2Module(Fizz) {
       if (stale) { n.seen.delete(pid); const av = n.avatars.get(pid); if (av) { rt.destroyObj(av.o); if (av.tag) av.tag.remove(); n.avatars.delete(pid); } rt.vm.broadcast('player left', rec.name); continue; }
       if (mp.showPlayers === false) continue;
       let av = n.avatars.get(pid);
-      if (!K.sameNetScene(rt, ps.s)) { if (av) { rt.setVisible(av.o, false); } continue; }
+      if (!K.sameNetScene(rt, ps.s, ps.sk)) { if (av) { rt.setVisible(av.o, false); } continue; }
       if (!av) {
         const look = (mp.avatar || 'kid');
         const datas = Fizz.Library && Fizz.Library.characterObjects ? Fizz.Library.characterObjects(look, { color: ps.c, name: 'Net ' + (ps.name || pid) }) : [Fizz.newObject('Net ' + pid, [{ type: 'MeshRenderer', shape: 'capsule', color: ps.c || '#5cc8ff', style: 'toon' }])];
@@ -1977,7 +1977,7 @@ function FizzKit2Module(Fizz) {
   K.chat = function (rt, text) {
     const n = rt.net; text = String(text).slice(0, 200).trim(); if (!text) return;
     const p = rt.player ? rt.posOf(rt.player) : new L.Vec(0, 0, 0);
-    const msg = { from: n ? n.id : 'me', name: n ? n.name : 'You', text, x: +p.x.toFixed(1), y: +p.y.toFixed(1), z: +p.z.toFixed(1), s: K.netScene(rt), t: Date.now() };
+    const msg = { from: n ? n.id : 'me', name: n ? n.name : 'You', text, x: +p.x.toFixed(1), y: +p.y.toFixed(1), z: +p.z.toFixed(1), s: rt.sceneId, sk: K.netScene(rt), t: Date.now() };
     if (n) n.post('chat', msg);
     showChat(rt, msg, true);
     rt.vm.broadcast('chat', text);
@@ -1987,7 +1987,7 @@ function FizzKit2Module(Fizz) {
     const mp = rt.project.multiplayer || {};
     const range = +mp.chatRange || 0;
     if (!mine && range > 0) {
-      if (!K.sameNetScene(rt, msg.s) || !rt.player) return;
+      if (!K.sameNetScene(rt, msg.s, msg.sk) || !rt.player) return;
       const p = rt.posOf(rt.player); if (Math.hypot(p.x - msg.x, p.y - msg.y, p.z - msg.z) > range) return;
     }
     const m = el('div', 'm'); m.append(el('b', '', msg.name + ': '), document.createTextNode(msg.text));

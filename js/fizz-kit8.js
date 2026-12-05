@@ -321,17 +321,21 @@ function FizzKit8Module(Fizz) {
     void THREE;
   }
   /** a big boom: pushes everything, flops couriers, people and cars, sets off other barrels */
+  /** true only in Bubble Post 2 (its courier is in the game): its new explosions, helicopters etc. never touch other games */
+  function bp2(rt) { return !!(K8.isBubble && K8.isBubble(rt)); }
+  K8.bp2 = bp2;
   function boom(rt, x, y, z, radius, mine) {
-    const s = S(rt), THREE = T(), at = new THREE.Vector3(x, y, z);
-    if (K8.boomFx) K8.boomFx(rt, at, radius); else { rt.burst(at, 'boom'); rt.burst(at, 'smoke'); rt.burst(at, 'sparks'); play('boom', 1); play('crackle', 0.6); }
-    for (const f of K8.boomHooks) { try { f(rt, x, y, z, radius, mine); } catch (e) { console.error(e); } }
+    const s = S(rt), THREE = T(), at = new THREE.Vector3(x, y, z), isBp2 = bp2(rt);
+    if (!(isBp2 && K8.boomFx && K8.boomFx(rt, at, radius))) { rt.burst(at, 'boom'); rt.burst(at, 'smoke'); rt.burst(at, 'sparks'); play('boom', 1); play('crackle', 0.6); }
+    if (isBp2) for (const f of K8.boomHooks) { try { f(rt, x, y, z, radius, mine); } catch (e) { console.error(e); } }
     const me = ppos(rt), d = me.distanceTo(at);
     if (d < 60) { rt.shakeAmt = clamp(1 - d / 60, 0.1, 1) * 0.9; rt.shakeDur = rt.shakeT = 0.7; }
     for (const p of s.props) { if (p.gone) continue; const b = p.body, dx = b.position.x - x, dy = b.position.y - y + 1, dz = b.position.z - z, dd = Math.hypot(dx, dy, dz); if (dd < radius * 1.4) { const f = (1 - dd / (radius * 1.4)) * 22 / Math.max(1, b.mass * 0.15); b.wakeUp(); b.velocity.x += dx / dd * f; b.velocity.y += Math.abs(dy / dd) * f + f * 0.6; b.velocity.z += dz / dd * f; b.angularVelocity.set(Math.random() * 8, Math.random() * 8, Math.random() * 8); if (p.kind === 'barrel' && dd < radius * 0.8) setTimeout(() => explode(rt, p, mine), 150 + Math.random() * 200); } }
     for (const o of rt.dynamics || []) { if (!o.body || o.isPlayer) continue; const b = o.body, dx = b.position.x - x, dz = b.position.z - z, dd = Math.hypot(dx, dz) || 1; if (dd < radius) { const f = (1 - dd / radius) * 16; b.velocity.x += dx / dd * f; b.velocity.y += f; b.velocity.z += dz / dd * f; b.wakeUp(); } }
     for (const pd of s.peds) { const dx = pd.x - x, dz = pd.z - z, dd = Math.hypot(dx, dz) || 1; if (dd < radius) flopPed(rt, pd, dx / dd * 12, 10, dz / dd * 12); }
     for (const car of s.cars.concat(s.police)) { const dx = car.x - x, dz = car.z - z, dd = Math.hypot(dx, dz) || 1; if (dd < radius) knock(rt, car, dx / dd * 10, dz / dd * 10, 1.4); }
-    if (d < radius * 1.3 && rt.player && (!rt.kit.driving || (K8.onFlop && d < radius * 0.8))) { const dir = me.clone().sub(at); dir.y = 0; if (dir.lengthSq() < 1e-4) dir.set(Math.random() - 0.5, 0, Math.random() - 0.5); dir.normalize(); const f = 1 - Math.min(1, d / (radius * 1.3)) * 0.5; flop(rt, 3, dir.x * 13 * f, 21 * f, dir.z * 13 * f, false, true); }
+    if (!isBp2) { if (d < radius && rt.player && !(rt.kit.driving)) { const dir = me.clone().sub(at); dir.y = 0; dir.normalize(); flop(rt, 2.6, dir.x * 15, 13, dir.z * 15); } }
+    else if (d < radius * 1.3 && rt.player && (!rt.kit.driving || d < radius * 0.8)) { const dir = me.clone().sub(at); dir.y = 0; if (dir.lengthSq() < 1e-4) dir.set(Math.random() - 0.5, 0, Math.random() - 0.5); dir.normalize(); const f = 1 - Math.min(1, d / (radius * 1.3)) * 0.5; flop(rt, 3, dir.x * 13 * f, 21 * f, dir.z * 13 * f, false, true); }
     if (mine && d < 45 && rt.time > 6) { heat(rt, 1); s.stats.boom++; }
   }
   K8.boom = boom;
@@ -738,7 +742,7 @@ function FizzKit8Module(Fizz) {
     desc: 'There is always a package to deliver: pick it up at the yellow beacon and bring it to the green beacon at its address, then the next one appears. Some packages break, float away, are super heavy or explode. Needs Courier City for the addresses.',
     defaults: { pay: 1, time: 1 },
     fields: [{ k: 'pay', label: 'Pay multiplier', type: 'number', step: 0.1, min: 0 }, { k: 'time', label: 'Time multiplier', type: 'number', step: 0.1, min: 0.2 }],
-    init(rt, o, c, st) { css(); const s = S(rt); s.jobsC = c; s.hud = mk('div', 'k8-hud'); rt.kit.ui.appendChild(s.hud); s.nextT = setTimeout(function first() { if (rt.k8 !== s) return; if (K8.holdJobs && K8.holdJobs(rt)) { s.nextT = setTimeout(first, 1500); return; } if (!s.job) nextJob(rt); }, 1500); const THREE = T();
+    init(rt, o, c, st) { css(); const s = S(rt); s.jobsC = c; s.hud = mk('div', 'k8-hud'); rt.kit.ui.appendChild(s.hud); s.nextT = setTimeout(function first() { if (rt.k8 !== s) return; if (bp2(rt) && K8.holdJobs && K8.holdJobs(rt)) { s.nextT = setTimeout(first, 1500); return; } if (!s.job) nextJob(rt); }, 1500); const THREE = T();
       s.beacon = new THREE.Group(); const cyl = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 80, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#7bd389', transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })); cyl.position.y = 40; const ring = new THREE.Mesh(new THREE.TorusGeometry(4, 0.25, 6, 32), new THREE.MeshBasicMaterial({ color: '#7bd389' })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.3; s.beacon.add(cyl, ring); s.beacon.visible = false; rt.scene.add(s.beacon);
       s.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 4), new THREE.MeshBasicMaterial({ color: '#ffd166' })); s.arrow.geometry.rotateX(Math.PI / 2); s.arrow.visible = false; rt.scene.add(s.arrow); },
     update(rt, o, c, st, dt) { jobsTick(rt, dt); },
@@ -773,8 +777,8 @@ function FizzKit8Module(Fizz) {
     s.beacon.visible = false; s.arrow.visible = false;
     if (ok) { const cond = clamp(j.hp, 0, 100) / 100, bonus = Math.round(j.pay * 0.3 * clamp(j.left / j.time, 0, 1)), pay = Math.round(j.pay * (0.4 + 0.6 * cond)) + bonus; const stars = cond > 0.9 && j.left > 0 ? 3 : cond > 0.6 ? 2 : 1; K.addMoney(rt, pay); s.stats.done++; banner(rt, '⭐'.repeat(stars) + ' DELIVERED! +🪙' + pay, 2.6); play('cash', 0.9); play('win', 0.5); rt.burst(ppos(rt).add(new (T().Vector3)(0, 2, 0)), 'confetti'); rt.vm.broadcast('delivered', pay); }
     else { banner(rt, '💔 ' + (text || 'Job failed'), 2.4); play('lose', 0.6); }
-    if (K8.onJobEnd) { try { K8.onJobEnd(rt, j, ok); } catch (e) { console.error(e); } }
-    clearTimeout(s.nextT); if (!(K8.holdJobs && K8.holdJobs(rt))) s.nextT = setTimeout(() => { if (rt.k8 === s && !s.job && rt.player && !(K8.holdJobs && K8.holdJobs(rt))) nextJob(rt); }, ok ? 2200 : 3000);
+    if (K8.onJobEnd && bp2(rt)) { try { K8.onJobEnd(rt, j, ok); } catch (e) { console.error(e); } }
+    clearTimeout(s.nextT); if (!(bp2(rt) && K8.holdJobs && K8.holdJobs(rt))) s.nextT = setTimeout(() => { if (rt.k8 === s && !s.job && rt.player && !(bp2(rt) && K8.holdJobs && K8.holdJobs(rt))) nextJob(rt); }, ok ? 2200 : 3000);
   }
   function jobTarget(rt) { const s = S(rt), j = s.job; if (!j) return null; if (j.phase === 'pickup') { const p = rt.posOf(j.o); return { x: p.x, z: p.z, y: p.y }; } return { x: j.to.x, z: j.to.z, y: heightAt(j.to.x, j.to.z) }; }
   function jobsTick(rt, dt) {
@@ -785,7 +789,7 @@ function FizzKit8Module(Fizz) {
       // stowed in a vehicle: ride on the roof
       if (j.stowed) { if (!d) { j.stowed = false; if (b && !j.o.bodyInWorld) { rt.world.addBody(b); j.o.bodyInWorld = true; } carryStart(rt, j); } else { const vp = d.o.node.getWorldPosition(new THREE.Vector3()), bb = new THREE.Box3().setFromObject(d.o.node); rt.setWorldPos(j.o, new L.Vec(vp.x, bb.max.y + j.type.size[1] / 2 + 0.05, vp.z)); j.o.node.rotation.y = d.o.node.rotation.y; } }
       else if (d && (j.carried || pos.distanceTo(d.o.node.getWorldPosition(new THREE.Vector3())) < 6)) { j.stowed = true; j.carried = false; if (b && j.o.bodyInWorld !== false) { rt.world.removeBody(b); j.o.bodyInWorld = false; } toast(rt, j.type.icon + ' Package loaded!', 1.5); if (j.phase === 'pickup') { j.phase = 'go'; j.started = true; } }
-      if (j.carried && b) { const dir = new THREE.Vector3(); rt.camera.getWorldDirection(dir); dir.y = 0; dir.normalize(); const want = me.clone().addScaledVector(dir, 1.25); want.y += 0.25 + Math.sin(performance.now() / 160) * 0.05; if (pos.distanceTo(want) > 7) { rt.setWorldPos(j.o, new L.Vec(want.x, want.y, want.z)); b.velocity.set(0, 0, 0); } b.velocity.x = (want.x - b.position.x) * 14; b.velocity.y = (want.y - b.position.y) * 14; b.velocity.z = (want.z - b.position.z) * 14; b.angularVelocity.set(0, 0, 0); b.quaternion.setFromEuler(0, Math.atan2(dir.x, dir.z), Math.sin(performance.now() / 230) * 0.15); if (S(rt).fl) { j.carried = false; toast(rt, '😵 You dropped it!', 1.4); } }
+      if (j.carried && b) { const dir = new THREE.Vector3(); rt.camera.getWorldDirection(dir); dir.y = 0; dir.normalize(); const want = me.clone().addScaledVector(dir, 1.25); want.y += 0.25 + Math.sin(performance.now() / 160) * 0.05; if (bp2(rt) && pos.distanceTo(want) > 7) { rt.setWorldPos(j.o, new L.Vec(want.x, want.y, want.z)); b.velocity.set(0, 0, 0); } b.velocity.x = (want.x - b.position.x) * 14; b.velocity.y = (want.y - b.position.y) * 14; b.velocity.z = (want.z - b.position.z) * 14; b.angularVelocity.set(0, 0, 0); b.quaternion.setFromEuler(0, Math.atan2(dir.x, dir.z), Math.sin(performance.now() / 230) * 0.15); if (S(rt).fl) { j.carried = false; toast(rt, '😵 You dropped it!', 1.4); } }
       if (j.type.float && !j.carried && !j.stowed && b && j.started) { b.velocity.y = Math.max(b.velocity.y, 1.6); if (pos.y > heightAt(pos.x, pos.z) + 45) { s.stats.broke++; endJob(rt, false, 'Your balloons floated away 🎈'); return; } }
       if (j.phase === 'pickup' && (j.carried || j.stowed)) { j.phase = 'go'; j.started = true; play('ding', 0.6); }
       if (j.started) { j.left -= dt; if (j.left <= 0) { if (j.type.boom) { const p2 = rt.posOf(j.o); s.stats.boom++; endJob(rt, false, 'The fireworks went off! 🧨'); boom(rt, p2.x, p2.y, p2.z, 9, true); return; } j.left = 0; } }
@@ -821,7 +825,7 @@ function FizzKit8Module(Fizz) {
    * ===================================================================== */
   function enterRide(rt, o, c, st) {
     const p = rt.player; if (!p || rt.kit.driving) return;
-    if (S(rt).fl) { if (K8.forceGetUp) K8.forceGetUp(rt); else getUp(rt); }
+    if (S(rt).fl) { if (bp2(rt) && K8.forceGetUp) K8.forceGetUp(rt); else getUp(rt); }
     if (p.body && p.bodyInWorld) { rt.world.removeBody(p.body); p.bodyInWorld = false; }
     p.node.visible = false;
     rt.kit.driving = { o, c, st, hud: null, ent: { o, c, st, spec: K.specs[c.type] } };
@@ -863,7 +867,7 @@ function FizzKit8Module(Fizz) {
     interact(rt, o, c, st) { if (rt.kit.driving && rt.kit.driving.o === o) { K.exitCar(rt); play('splash', 0.6); } else enterRide(rt, o, c, st); },
     prompt: (rt, o, c) => rt.kit.driving ? 'Get out' : (c.prompt || 'Drive boat')
   });
-  K.def('Copter', {
+  const COPTER_BP2 = {
     label: 'Helicopter', cat: 'Vehicles', icon: '🚁', color: '#ff9d2e',
     desc: 'Press E to get in. Space = up, Shift = down, W/S = forwards/backwards, A/D = turn, E = jump out (it keeps flying… and crashes!). Bumping into things at speed sends it into a spin. Children named "Rotor" spin.',
     defaults: { speed: 22, lift: 9, turn: 1.6, prompt: 'Fly', copter: true },
@@ -872,7 +876,7 @@ function FizzKit8Module(Fizz) {
     update(rt, o, c, st, dt) {
       const THREE = T(), d = rt.kit.driving, me = d && d.o === o, kk = me ? keysOf(rt) : {}, n = o.node, p = n.getWorldPosition(new THREE.Vector3());
       if (st.dead) { st.dead -= dt; if (st.dead <= 0) { st.dead = 0; st.crash = 0; st.vel.set(0, 0, 0); n.visible = true; n.rotation.set(0, st.homeRot, 0); rt.setWorldPos(o, new L.Vec(st.home.x, st.home.y, st.home.z), true); } return; }
-      const ground = heightAt(p.x, p.z) + st.bottom, flying = p.y > ground + 0.3;
+      const ground = Math.max(heightAt(p.x, p.z), st.padY === undefined ? -1e9 : st.padY) + st.bottom, flying = p.y > ground + 0.3;
       st.spin = lerp(st.spin, me || st.crash ? 1 : flying ? 0.7 : 0, dt * 1.5); for (const r of st.rotors) r.rotation.y += st.spin * dt * 30;
       if (!me && !flying && !st.crash) return;
       if (st.crash) {
@@ -891,8 +895,9 @@ function FizzKit8Module(Fizz) {
       if (flying) { const tt = performance.now() / 1000; st.vel.x += Math.sin(tt * 1.7 + p.z) * dt * 1.5; st.vel.z += Math.cos(tt * 1.3 + p.x) * dt * 1.5; st.vel.y += Math.sin(tt * 2.3) * dt * 1.2; }
       st.speed = st.vel.length();
       const np = p.clone().addScaledVector(st.vel, dt);
-      const CANNON = C(), res = new CANNON.RaycastResult(); rt.world.raycastClosest(new CANNON.Vec3(p.x, p.y, p.z), new CANNON.Vec3(np.x + Math.sign(st.vel.x) * 2.5, np.y, np.z + Math.sign(st.vel.z) * 2.5), { skipBackfaces: true }, res);
-      if (res.hasHit && !(res.body.rto && (res.body.rto === o || res.body.rto.isPlayer || isUnder(res.body.rto, o)))) { if (st.speed > 11 && flying) { st.crash = 0.01; if (K8.sfxHook) K8.sfxHook(rt, 'waah'); play('alarm', 0.6); if (me) banner(rt, '🚨 MAYDAY! MAYDAY!', 2); st.vel.multiplyScalar(-0.4); st.vel.y = 2; return; } st.vel.multiplyScalar(-0.3); play('thud', 0.6); } else p.copy(np);
+      const CANNON = C(), res = new CANNON.RaycastResult(), vl = st.vel.length(), mid = p.clone().add(new THREE.Vector3(0, st.bottom + 1.2, 0)), ahead = vl > 0.01 ? mid.clone().addScaledVector(st.vel, (vl * dt + 2.5) / vl) : mid; rt.world.raycastClosest(new CANNON.Vec3(mid.x, mid.y, mid.z), new CANNON.Vec3(ahead.x, ahead.y, ahead.z), { skipBackfaces: true }, res);
+      if (res.hasHit && res.hitNormalWorld.y < 0.6 && !(res.body.rto && (res.body.rto === o || res.body.rto.isPlayer || isUnder(res.body.rto, o)))) { if (st.speed > 11 && flying) { st.crash = 0.01; if (K8.sfxHook) K8.sfxHook(rt, 'waah'); play('alarm', 0.6); if (me) banner(rt, '🚨 MAYDAY! MAYDAY!', 2); st.vel.multiplyScalar(-0.4); st.vel.y = 2; return; } st.vel.multiplyScalar(-0.3); play('thud', 0.6); } else p.copy(np);
+      { const r2 = new CANNON.RaycastResult(); rt.world.raycastClosest(new CANNON.Vec3(p.x, p.y + st.bottom + 1.2, p.z), new CANNON.Vec3(p.x, p.y - 0.4, p.z), { skipBackfaces: true }, r2); st.padY = r2.hasHit && r2.hitNormalWorld.y > 0.6 && !(r2.body.rto && (r2.body.rto === o || r2.body.rto.isPlayer || isUnder(r2.body.rto, o))) ? r2.hitPointWorld.y : -1e9; if (p.y < st.padY + st.bottom && st.vel.y <= 0.5) { if (st.vel.y < -12) { st.crash = 0.01; return; } p.y = st.padY + st.bottom; st.vel.y = Math.max(0, st.vel.y); st.vel.x *= 0.9; st.vel.z *= 0.9; } }
       const g2 = heightAt(p.x, p.z) + st.bottom; if (p.y < g2) { if (st.vel.y < -12) { st.crash = 0.01; return; } p.y = g2; st.vel.y = Math.max(0, st.vel.y); st.vel.x *= 0.9; st.vel.z *= 0.9; }
       p.y = Math.min(p.y, 260);
       n.rotation.order = 'YXZ'; n.rotation.x = lerp(n.rotation.x, fw * 0.25 + Math.sin(performance.now() / 300) * 0.02, dt * 3); n.rotation.z = lerp(n.rotation.z, -st.yawV * 0.12 + Math.sin(performance.now() / 410) * 0.03, dt * 3);
@@ -902,7 +907,43 @@ function FizzKit8Module(Fizz) {
     always: true,
     interact(rt, o, c, st) { if (st.dead) return; if (rt.kit.driving && rt.kit.driving.o === o) { const p = o.node.getWorldPosition(new (T().Vector3)()), flying = p.y > heightAt(p.x, p.z) + st.bottom + 3; K.exitCar(rt); const v = st.vel; if (rt.player && rt.player.body) rt.player.body.velocity.set(v.x, v.y, v.z); if (flying) { st.crash = 0.01; banner(rt, '🚁 Nobody is flying it now…', 2); } } else enterRide(rt, o, c, st); },
     prompt: (rt, o, c) => rt.kit.driving ? 'Jump out' : (c.prompt || 'Fly')
-  });
+  };
+  const COPTER_CLASSIC = {
+    label: 'Helicopter', cat: 'Vehicles', icon: '🚁', color: '#ff9d2e',
+    desc: 'Press E to get in. Space = up, Shift = down, W/S = forwards/backwards, A/D = turn, E = jump out (wheee!). Children named "Rotor" spin.',
+    defaults: { speed: 22, lift: 9, turn: 1.6, prompt: 'Fly', copter: true },
+    fields: [{ k: 'speed', label: 'Top speed', type: 'number', step: 1 }, { k: 'lift', label: 'Climb speed', type: 'number', step: 1 }, { k: 'turn', label: 'Turning', type: 'number', step: 0.1 }, { k: 'prompt', label: 'Prompt', type: 'text' }],
+    init(rt, o, c, st) { st.vel = new (T().Vector3)(); st.spin = 0; measure(o, st); st.rotors = []; o.node.traverse(n => { const ro = n.userData && n.userData.rto; if (ro && ro !== o && /rotor/i.test(ro.name)) st.rotors.push(n); }); },
+    update(rt, o, c, st, dt) {
+      const THREE = T(), d = rt.kit.driving, me = d && d.o === o, kk = me ? keysOf(rt) : {}, n = o.node, p = n.getWorldPosition(new THREE.Vector3());
+      const ground = heightAt(p.x, p.z) + st.bottom, flying = p.y > ground + 0.3;
+      st.spin = lerp(st.spin, me ? 1 : flying ? 0.6 : 0, dt * 1.5); for (const r of st.rotors) r.rotation.y += st.spin * dt * 30;
+      if (!me && !flying) return;
+      const yawIn = (kk.l ? 1 : 0) - (kk.r ? 1 : 0), fw = (kk.f ? 1 : 0) - (kk.b ? 1 : 0), up = (kk.up ? 1 : 0) - (kk.dn ? 1 : 0);
+      n.rotation.y += yawIn * (+c.turn || 1.6) * dt;
+      const f = new THREE.Vector3(Math.sin(n.rotation.y), 0, Math.cos(n.rotation.y));
+      const want = f.clone().multiplyScalar(fw * (+c.speed || 22)); want.y = me ? up * (+c.lift || 9) : -6;
+      st.vel.lerp(want, Math.min(1, dt * 1.6));
+      const np = p.clone().addScaledVector(st.vel, dt);
+      const CANNON = C(), res = new CANNON.RaycastResult(); rt.world.raycastClosest(new CANNON.Vec3(p.x, p.y, p.z), new CANNON.Vec3(np.x + Math.sign(st.vel.x) * 2.5, np.y, np.z + Math.sign(st.vel.z) * 2.5), { skipBackfaces: true }, res);
+      if (res.hasHit && !(res.body.rto && (res.body.rto === o || res.body.rto.isPlayer || isUnder(res.body.rto, o)))) { st.vel.multiplyScalar(-0.3); play('thud', 0.6); } else p.copy(np);
+      const g2 = heightAt(p.x, p.z) + st.bottom; if (p.y < g2) { p.y = g2; st.vel.y = Math.max(0, st.vel.y); st.vel.x *= 0.9; st.vel.z *= 0.9; }
+      p.y = Math.min(p.y, 140);
+      n.rotation.x = lerp(n.rotation.x, fw * 0.22, dt * 3); n.rotation.z = lerp(n.rotation.z, -yawIn * 0.15, dt * 3); n.rotation.order = 'YXZ';
+      rt.setWorldPos(o, new L.Vec(p.x, p.y, p.z), true);
+      if (me) rideCam(rt, st, p, n.rotation.y, 12, 4.5, dt, st.vel.length() * 0.3);
+    },
+    always: true,
+    interact(rt, o, c, st) { if (rt.kit.driving && rt.kit.driving.o === o) { K.exitCar(rt); const v = st.vel; if (rt.player && rt.player.body) { rt.player.body.velocity.set(v.x, v.y, v.z); } } else enterRide(rt, o, c, st); },
+    prompt: (rt, o, c) => rt.kit.driving ? 'Jump out' : (c.prompt || 'Fly')
+  };
+  // Bubble Post 2 has wobbly helicopters that spin out and crash; every other game keeps the original helicopter
+  K.def('Copter', Object.assign({}, COPTER_CLASSIC, {
+    init(rt, o, c, st) { (bp2(rt) ? COPTER_BP2 : COPTER_CLASSIC).init(rt, o, c, st); },
+    update(rt, o, c, st, dt) { return (bp2(rt) ? COPTER_BP2 : COPTER_CLASSIC).update(rt, o, c, st, dt); },
+    interact(rt, o, c, st) { return (bp2(rt) ? COPTER_BP2 : COPTER_CLASSIC).interact(rt, o, c, st); },
+    prompt: (rt, o, c, st) => (bp2(rt) ? COPTER_BP2 : COPTER_CLASSIC).prompt(rt, o, c, st)
+  }));
   K.def('Launcher', {
     label: 'Cannon (launch the player)', cat: 'Physics', icon: '💥', color: '#e8323c',
     desc: 'Press E to climb in, then BOOM: you fly through the air like a ragdoll. It shoots the way the object faces (its blue arrow), tilted up.',
@@ -940,7 +981,7 @@ function FizzKit8Module(Fizz) {
       if (key === 'r' && !k.driving) { if (s.fl) { if (s.fl.t > 0.5) getUp(rt); } else flop(rt, 1, 0, 2, 0); return true; }
       if (key === 'c' && !k.driving && !s.fl && rt.player) { const THREE = T(), dir = new THREE.Vector3(); rt.camera.getWorldDirection(dir); dir.y = 0; dir.normalize(); flop(rt, 1.1, dir.x * 11, 4.5, dir.z * 11, true); return true; }
       if (key === 'f' && s.job && s.job.carried && s.job.o.body) { const THREE = T(), dir = new THREE.Vector3(); rt.camera.getWorldDirection(dir); s.job.carried = false; const b = s.job.o.body; b.velocity.set(dir.x * 13, dir.y * 13 + 4, dir.z * 13); play('whoosh', 0.6); return true; }
-      if (key === 'h' && k.driving && K8.onHorn && K8.onHorn(rt, k.driving)) return true;
+      if (key === 'h' && k.driving && bp2(rt) && K8.onHorn && K8.onHorn(rt, k.driving)) return true;
       if (key === 'h' && k.driving && !K.entry(k.driving.o, 'Vehicle')) { playHorn(1); return true; }
       if (key === 'n' && !s.picker) { showHelp(rt, s.courier.c, true); return true; }
     }
