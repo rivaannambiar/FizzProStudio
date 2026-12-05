@@ -432,6 +432,7 @@ Fizz.ToolMenu.push(
   { label: 'Monster Maker', icon: 'sparkle', desc: 'Teeth, horns, eyes, tentacles…', action: () => T2.maker('monster') },
   { label: 'UI editor', icon: 'text', desc: 'Menus, HUD, buttons, bars', action: () => T2.uiEditor() },
   { label: 'Level painter (2D)', icon: 'grid', desc: 'Paint platforms, coins, enemies', action: () => T2.levelPainter() },
+  { label: 'Level Maker (your own art)', icon: 'grid', desc: 'Upload itch.io art, get a level editor for it', action: () => window.open('level-maker.html', '_blank') },
   { head: 'Test & share' },
   { label: 'Chaos Monkeys', icon: 'player', desc: 'Up to 50 bots test your game', action: () => T2.chaos() },
   { label: 'Publish online', icon: 'globe', desc: 'A link anyone can play', action: () => T2.publish() },

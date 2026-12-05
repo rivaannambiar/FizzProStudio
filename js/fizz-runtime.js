@@ -2111,7 +2111,7 @@ function FizzRuntimeModule(Fizz) {
   Fizz.Export = {
     html(project, opts) {
       opts = opts || {};
-      const keep = ['lang', 'docs', 'engine', 'runtime', 'library', 'maker', 'kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit7', 'kit8', 'kit9', 'kit10', 'kit11', 'kit12j', 'kit12c', 'kit12w', 'kit12x'];
+      const keep = ['lang', 'docs', 'engine', 'runtime', 'library', 'maker', 'kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit7', 'kit8', 'kit9', 'kit10', 'kit11', 'kit12j', 'kit12c', 'kit12w', 'kit12x', 'kit13'];
       const mods = (Fizz.__modules || []).filter(m => keep.includes(m.name));
       const seen = new Set();
       const code = mods.filter(m => !seen.has(m.name) && seen.add(m.name)).map(m => '(' + m.fn.toString() + ')(window.Fizz = window.Fizz || {});').join('\n\n');

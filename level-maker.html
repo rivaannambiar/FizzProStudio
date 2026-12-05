@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fizz Level Maker · make 2D levels from your own art</title>
+<meta name="description" content="Upload a 2D art pack (PNG files or an itch.io zip) and get a level editor made for it. Paint platformer or top-down levels, play them, and export a game.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff4f5a'/%3E%3Crect x='12' y='34' width='14' height='14' fill='%23fff'/%3E%3Crect x='26' y='34' width='14' height='14' fill='%23ffd166'/%3E%3Crect x='40' y='20' width='14' height='14' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#140f16;--panel:#211825;--panel2:#2a1f2f;--line:#3a2b40;--line2:#4a3852;--text:#f7eef4;--muted:#b6a3b1;--accent:#ff4f5a;--accent2:#ffb347;--ok:#5fe3a1;--warn:#ffd166}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.4 'Nunito',system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+header{height:54px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{margin:0 10px 0 0;font:400 22px 'Lilita One',sans-serif;letter-spacing:.3px;white-space:nowrap}header h1 span{color:var(--accent2)}
+.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--panel2);padding:7px 13px;border-radius:999px;cursor:pointer;font-weight:800;white-space:nowrap}
+.btn:hover{background:#352840}.btn.go{background:var(--ok);color:#14231b;border-color:transparent}.btn.hot{background:var(--accent);border-color:transparent;color:#fff}
+.btn.small{padding:4px 10px;font-size:12.5px}
+#start{position:absolute;inset:54px 0 0 0;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px}
+.welcome{width:min(860px,100%)}
+.welcome h2{font:400 40px 'Lilita One',sans-serif;margin:0 0 6px}.welcome p{color:var(--muted);font-size:16px;margin:0 0 16px}
+.drop{border:3px dashed var(--line2);border-radius:24px;padding:36px 20px;text-align:center;background:var(--panel);cursor:pointer;transition:.15s}
+.drop.over{border-color:var(--accent2);background:#2d2133}.drop b{display:block;font:400 26px 'Lilita One',sans-serif;margin-bottom:4px}.drop span{color:var(--muted)}
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.kind{border:2px solid var(--line2);border-radius:18px;padding:14px;background:var(--panel);cursor:pointer;text-align:left}.kind.on{border-color:var(--accent2);background:#2d2133}
+.kind b{font:400 22px 'Lilita One',sans-serif;display:block}.kind span{color:var(--muted)}
+.tips{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.tips div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;color:var(--muted)}.tips b{color:var(--text);display:block}
+#found{margin-top:14px}
+#editor{position:absolute;inset:54px 0 0 0;display:grid;grid-template-columns:280px 1fr 250px}
+aside{background:var(--panel);overflow:auto;padding:10px;border-right:1px solid var(--line)}aside.r{border-right:0;border-left:1px solid var(--line)}
+aside h3{margin:10px 0 6px;font:400 17px 'Lilita One',sans-serif}
+.tabs{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}.tabs button{border:1px solid var(--line2);background:var(--panel2);border-radius:999px;padding:4px 10px;font-weight:800;cursor:pointer;font-size:12.5px}.tabs button.on{background:var(--accent2);color:#1a1210;border-color:transparent}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px}
+.pal button{aspect-ratio:1;border:2px solid transparent;border-radius:8px;background:#0e0a10;padding:2px;cursor:pointer;display:grid;place-items:center;overflow:hidden}
+.pal button.on{border-color:var(--accent2);background:#3a2b20}.pal canvas{width:100%;height:100%;image-rendering:pixelated}
+.pal .thing{font-size:11px;font-weight:800;line-height:1.1;text-align:center}
+.imgs{display:flex;flex-direction:column;gap:6px}.imgs .im{display:flex;gap:8px;align-items:center;background:var(--panel2);border-radius:10px;padding:6px}
+.imgs .im canvas{width:44px;height:44px;image-rendering:pixelated;background:#0e0a10;border-radius:6px;flex:none}.imgs .im div{flex:1;min-width:0}.imgs .im b{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+select.in,input.in{background:#130d15;border:1px solid var(--line2);border-radius:8px;padding:4px 6px;width:100%}
+.row{display:flex;gap:6px;align-items:center;margin:6px 0}.row label{flex:1;color:var(--muted);font-weight:700;font-size:12.5px}.row input.in,.row select.in{width:110px}
+#stagewrap{position:relative;overflow:hidden;background:#0b080c}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.tools{position:absolute;left:10px;top:10px;display:flex;gap:4px;background:#211825ee;border:1px solid var(--line);border-radius:999px;padding:4px;z-index:2}
+.tools button{border:0;background:none;border-radius:999px;padding:6px 10px;font-weight:800;cursor:pointer;font-size:13px}.tools button.on{background:var(--accent);color:#fff}
+.layers{position:absolute;left:10px;bottom:10px;display:flex;gap:4px;background:#211825ee;border:1px solid var(--line);border-radius:999px;padding:4px;z-index:2}
+.layers button{border:0;background:none;border-radius:999px;padding:5px 10px;font-weight:800;cursor:pointer;font-size:12.5px}.layers button.on{background:var(--accent2);color:#1a1210}
+.status{position:absolute;right:10px;bottom:10px;background:#211825ee;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--muted);z-index:2}
+.lvls{display:flex;flex-direction:column;gap:4px}.lvls button{text-align:left;border:1px solid var(--line2);background:var(--panel2);border-radius:10px;padding:6px 10px;cursor:pointer;font-weight:800}.lvls button.on{border-color:var(--accent2)}
+.note{color:var(--muted);font-size:12.5px}
+#play{position:fixed;inset:0;z-index:50;background:#000}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#211825;border:1px solid var(--line2);border-radius:999px;padding:8px 16px;font-weight:800;z-index:99;opacity:0;transition:.25s;pointer-events:none}#toast.on{opacity:1}
+@media (max-width:900px){#editor{grid-template-columns:1fr;grid-template-rows:200px 1fr 0}#editor aside.r{display:none}.tips,.kinds{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧱 Fizz <span>Level Maker</span></h1>
+  <button class="btn small" id="bNew" title="Start again with new art">✨ New</button>
+  <button class="btn small" id="bOpen" title="Open a saved level file">📂 Open</button>
+  <button class="btn small" id="bSave" title="Save your levels and art as one file">💾 Save</button>
+  <span class="sp"></span>
+  <button class="btn small" id="bExport" title="Download a game you can share (one HTML file)">📦 Export game</button>
+  <button class="btn go" id="bPlay">▶ Play</button>
+  <a class="btn small" href="./" title="Back to Fizz Studio">🏠 Studio</a>
+</header>
+
+<section id="start">
+  <div class="welcome">
+    <h2>Make levels from your own art</h2>
+    <p>Drop in a 2D art pack (like the free ones on itch.io): PNG pictures or the whole <b>.zip</b>. The Level Maker cuts the tiles out, finds the player, enemies and coins, and makes a level editor just for that art.</p>
+    <div class="kinds">
+      <div class="kind on" data-type="platformer"><b>🏃 Side-on platformer</b><span>Run, jump on platforms, stomp enemies, grab coins, reach the flag.</span></div>
+      <div class="kind" data-type="topdown"><b>🗺️ Top-down</b><span>Walk around rooms, walls block you, grab coins, avoid monsters, find the exit.</span></div>
+    </div>
+    <div class="drop" id="drop"><b>📥 Drop your art here</b><span>PNG / GIF / JPG files or a .zip · or click to choose</span></div>
+    <input type="file" id="fileIn" multiple accept=".png,.gif,.jpg,.jpeg,.webp,.zip,image/*,application/zip" hidden>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="bSample">🎨 No art? Try the sample art</button><button class="btn" id="bResume" hidden>↩ Carry on with my last levels</button></div>
+    <div id="found"></div>
+    <div class="tips">
+      <div><b>🧩 Tiles</b>Tile sheets are cut into squares (8–64 px). Empty and repeated squares are skipped.</div>
+      <div><b>🦸 Characters</b>Files named player, hero, character… become the player. Strips of frames animate.</div>
+      <div><b>👾 Things</b>enemy / slime / bat… become enemies. coin / gem / fruit… become pickups. bg / sky become backgrounds.</div>
+    </div>
+  </div>
+</section>
+
+<main id="editor" hidden>
+  <aside>
+    <div class="tabs" id="palTabs"><button data-t="tiles" class="on">🧩 Tiles</button><button data-t="things">⭐ Things</button><button data-t="art">🖼️ Art</button></div>
+    <div id="palBody"></div>
+  </aside>
+  <div id="stagewrap">
+    <canvas id="cv"></canvas>
+    <div class="tools" id="tools"><button data-tool="paint" class="on" title="Paint (P)">🖌️ Paint</button><button data-tool="erase" title="Erase (E) · right-click also erases">🧽 Erase</button><button data-tool="fill" title="Fill (F)">🪣 Fill</button><button data-tool="rect" title="Rectangle (R)">⬛ Box</button><button data-tool="pick" title="Pick a tile from the level (I)">💧 Pick</button><button id="bUndo" title="Undo (Ctrl+Z)">↶</button><button id="bRedo" title="Redo (Ctrl+Y)">↷</button></div>
+    <div class="layers" id="layers"></div>
+    <div class="status" id="status">Drag with the middle mouse button (or hold Space) to move · scroll to zoom</div>
+  </div>
+  <aside class="r">
+    <h3>📜 Levels</h3>
+    <div class="lvls" id="lvls"></div>
+    <div class="row"><button class="btn small" id="bAddLvl">➕ New level</button><button class="btn small" id="bDelLvl">🗑️ Delete</button></div>
+    <h3>⚙️ This level</h3>
+    <div class="row"><label>Name</label><input class="in" id="lvName"></div>
+    <div class="row"><label>Width (tiles)</label><input class="in" type="number" id="lvW" min="8" max="400"></div>
+    <div class="row"><label>Height (tiles)</label><input class="in" type="number" id="lvH" min="6" max="200"></div>
+    <div class="row"><label>Background colour</label><input class="in" type="color" id="lvBg"></div>
+    <div class="row"><label>Background picture</label><select class="in" id="lvBgImg"></select></div>
+    <h3>🎮 Game</h3>
+    <div class="row"><label>Game type</label><select class="in" id="gType"><option value="platformer">Platformer</option><option value="topdown">Top-down</option></select></div>
+    <div class="row"><label>Tile size (art px)</label><select class="in" id="gTile"></select></div>
+    <div class="row"><label>Zoom in the game</label><input class="in" type="number" id="gScale" min="1" max="8" step="0.5"></div>
+    <div class="row"><label>Speed</label><input class="in" type="number" id="gSpeed" min="1" max="30" step="0.5"></div>
+    <div class="row" data-pf><label>Jump</label><input class="in" type="number" id="gJump" min="2" max="30" step="0.5"></div>
+    <div class="row" data-pf><label>Gravity</label><input class="in" type="number" id="gGrav" min="5" max="120" step="1"></div>
+    <div class="row"><label>Lives</label><input class="in" type="number" id="gLives" min="1" max="9" step="1"></div>
+    <p class="note">Tip: the <b>Ground</b> layer is solid (walls in top-down). <b>Behind</b> and <b>Front</b> are just for looks.</p>
+  </aside>
+</main>
+<div id="play" hidden></div>
+<input type="file" id="openIn" accept=".json,application/json" hidden>
+<div id="toast"></div>
+
+<script src="js/vendor/jszip.min.js"></script>
+<script>
+/* =====================================================================
+ * THE GAME: runs a level made in the editor. It is also copied into exported games, so it only uses what it is given.
+ * ===================================================================== */
+function FizzLevelGame(host, P, startLevel, opts) {
+  'use strict';
+  opts = opts || {};
+  const doc = host.ownerDocument || document, win = doc.defaultView || window;
+  const T = P.tile, S = P.scale || 3, CELL = T * S;
+  const wrap = doc.createElement('div'); wrap.style.cssText = 'position:absolute;inset:0;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none;font-family:Nunito,system-ui,sans-serif';
+  const cv = doc.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated'; wrap.appendChild(cv); host.appendChild(wrap);
+  const g = cv.getContext('2d');
+  const hud = doc.createElement('div'); hud.style.cssText = 'position:absolute;left:12px;right:12px;top:10px;display:flex;justify-content:space-between;color:#fff;font:400 24px "Lilita One",Nunito,sans-serif;text-shadow:0 3px 0 #000a;pointer-events:none'; wrap.appendChild(hud);
+  const msg = doc.createElement('div'); msg.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff8ec;color:#2a1a40;border:5px solid #2a1a40;border-radius:22px;padding:16px 26px;text-align:center;font:800 16px Nunito,sans-serif;display:none;box-shadow:0 8px 0 #0006'; wrap.appendChild(msg);
+  // pictures
+  const imgs = {}; let waiting = 0;
+  for (const im of P.images) { const e = new win.Image(); waiting++; e.onload = e.onerror = () => { waiting--; }; e.src = im.url; imgs[im.id] = { el: e, d: im }; }
+  const tileList = P.tiles;
+  // input: keyboard, touch buttons, gamepad-ish
+  const keys = new Set(), pressed = new Set();
+  const kmap = k => ({ ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'dn', s: 'dn', S: 'dn', ' ': 'j', z: 'j', Z: 'j', Enter: 'ok', Escape: 'esc' })[k];
+  const kd = e => { const k = kmap(e.key); if (!k) return; e.preventDefault(); if (!keys.has(k)) pressed.add(k); keys.add(k); };
+  const ku = e => { const k = kmap(e.key); if (k) keys.delete(k); };
+  win.addEventListener('keydown', kd); win.addEventListener('keyup', ku);
+  const touch = 'ontouchstart' in win || (win.navigator && win.navigator.maxTouchPoints > 0);
+  if (touch) {
+    const pad = (label, k, css) => { const b = doc.createElement('div'); b.textContent = label; b.style.cssText = 'position:absolute;width:74px;height:74px;border-radius:50%;background:#ffffff33;border:3px solid #ffffff88;color:#fff;display:grid;place-items:center;font:400 30px "Lilita One",sans-serif;' + css; const on = e => { e.preventDefault(); if (!keys.has(k)) pressed.add(k); keys.add(k); }, off = e => { e.preventDefault(); keys.delete(k); }; b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off); wrap.appendChild(b); };
+    if (P.type === 'topdown') { pad('◀', 'l', 'left:14px;bottom:90px'); pad('▶', 'r', 'left:170px;bottom:90px'); pad('▲', 'u', 'left:92px;bottom:168px'); pad('▼', 'dn', 'left:92px;bottom:14px'); }
+    else { pad('◀', 'l', 'left:14px;bottom:24px'); pad('▶', 'r', 'left:100px;bottom:24px'); pad('⤒', 'j', 'right:20px;bottom:24px;width:90px;height:90px'); }
+  }
+  const W = () => cv.clientWidth, H = () => cv.clientHeight;
+  function resize() { const d = Math.min(2, win.devicePixelRatio || 1); cv.width = Math.round(W() * d); cv.height = Math.round(H() * d); g.setTransform(d, 0, 0, d, 0, 0); g.imageSmoothingEnabled = false; }
+  win.addEventListener('resize', resize); resize();
+  // drawing helpers
+  function drawTile(ti, x, y, size) { const t = tileList[ti]; if (!t) return; const im = imgs[t.img]; if (!im || !im.el.complete || !im.el.naturalWidth) return; g.drawImage(im.el, t.sx, t.sy, t.sw, t.sh, Math.floor(x), Math.floor(y), size, size); }
+  function frameOf(id, i) { const im = imgs[id]; if (!im) return null; const d = im.d, n = Math.max(1, d.frames || 1); const fw = d.fw || (im.el.naturalWidth / n), fh = d.fh || im.el.naturalHeight; return { el: im.el, sx: (i % n) * fw, sy: 0, sw: fw, sh: fh }; }
+  function drawThing(th, x, y, w, h, frame, flip) {
+    const id = th.img; const f = id ? frameOf(id, frame || 0) : null;
+    if (f && f.el.complete && f.el.naturalWidth) { g.save(); if (flip) { g.translate(x + w, y); g.scale(-1, 1); g.drawImage(f.el, f.sx, f.sy, f.sw, f.sh, 0, 0, w, h); } else g.drawImage(f.el, f.sx, f.sy, f.sw, f.sh, x, y, w, h); g.restore(); return; }
+    // built-in looks
+    const k = th.k; g.save(); g.lineWidth = Math.max(2, w * 0.08); g.strokeStyle = '#2a1a40';
+    if (k === 'player') { g.fillStyle = '#ff7a1a'; g.beginPath(); g.roundRect ? g.roundRect(x + w * 0.1, y + h * 0.1, w * 0.8, h * 0.85, w * 0.25) : g.rect(x + w * 0.1, y + h * 0.1, w * 0.8, h * 0.85); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillRect(x + w * (flip ? 0.25 : 0.5), y + h * 0.3, w * 0.22, h * 0.22); g.fillStyle = '#2a1a40'; g.fillRect(x + w * (flip ? 0.27 : 0.58), y + h * 0.34, w * 0.1, h * 0.12); }
+    else if (k === 'enemy') { g.fillStyle = '#7bd389'; g.beginPath(); g.ellipse(x + w / 2, y + h * 0.62, w * 0.42, h * 0.36, 0, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = '#2a1a40'; g.fillRect(x + w * 0.32, y + h * 0.5, w * 0.1, h * 0.12); g.fillRect(x + w * 0.58, y + h * 0.5, w * 0.1, h * 0.12); }
+    else if (k === 'coin') { g.fillStyle = '#ffd23f'; g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w * 0.3 * Math.abs(Math.cos(frame * 0.12)) + w * 0.06, h * 0.34, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    else if (k === 'spike') { g.fillStyle = '#c9ced6'; g.beginPath(); for (let i = 0; i < 3; i++) { g.moveTo(x + i * w / 3, y + h); g.lineTo(x + (i + 0.5) * w / 3, y + h * 0.35); g.lineTo(x + (i + 1) * w / 3, y + h); } g.fill(); g.stroke(); }
+    else if (k === 'spring') { g.fillStyle = '#ff5a8a'; g.fillRect(x + w * 0.1, y + h * 0.65, w * 0.8, h * 0.3); g.strokeRect(x + w * 0.1, y + h * 0.65, w * 0.8, h * 0.3); g.fillStyle = '#ffd23f'; g.fillRect(x + w * 0.15, y + h * 0.5, w * 0.7, h * 0.15); }
+    else if (k === 'goal') { g.fillStyle = '#dfe6e9'; g.fillRect(x + w * 0.2, y, w * 0.1, h); g.fillStyle = '#3ddc84'; g.beginPath(); g.moveTo(x + w * 0.3, y + h * 0.05); g.lineTo(x + w * 0.95, y + h * 0.22); g.lineTo(x + w * 0.3, y + h * 0.4); g.fill(); g.stroke(); }
+    g.restore();
+  }
+  // --- the level ---
+  let L, lv = startLevel || 0, cam = { x: 0, y: 0 }, pl, things, coins, total, lives = P.settings.lives || 3, state = 'play', t = 0, stateT = 0, levelsDone = 0;
+  const solidAt = (cx, cy) => { if (cx < 0 || cx >= L.w) return true; if (cy >= L.h) return P.type === 'topdown'; if (cy < 0) return P.type === 'topdown'; return L.layers.ground[cy * L.w + cx] >= 0; };
+  function load(i) {
+    lv = i; L = P.levels[i]; things = []; coins = 0; total = 0; state = 'play'; stateT = 0; msg.style.display = 'none';
+    let start = null;
+    for (const th of L.things) { if (th.k === 'player') { start = th; continue; } const o = Object.assign({}, th, { img: th.img || (P.art || {})[th.k] || '', px: th.x * CELL, py: th.y * CELL, vx: th.k === 'enemy' ? -1 : 0, vy: 0, alive: true, f: Math.random() * 20 }); if (th.k === 'coin') total++; things.push(o); }
+    if (!start) start = { x: 1, y: Math.max(0, L.h - 3), img: (P.images.find(m => m.kind === 'player') || {}).id };
+    const pw = P.type === 'topdown' ? CELL * 0.7 : CELL * 0.62, ph = P.type === 'topdown' ? CELL * 0.7 : CELL * 0.9;
+    pl = { x: start.x * CELL + (CELL - pw) / 2, y: start.y * CELL + (CELL - ph), w: pw, h: ph, vx: 0, vy: 0, ground: false, coyote: 0, buffer: 0, flip: false, hurtT: 0, img: start.img || (P.art || {}).player || '', sx: start.x, sy: start.y, anim: 0 };
+    cam.x = pl.x - W() / 2; cam.y = pl.y - H() / 2;
+  }
+  function respawn() { pl.x = pl.sx * CELL + (CELL - pl.w) / 2; pl.y = pl.sy * CELL + (CELL - pl.h); pl.vx = pl.vy = 0; pl.hurtT = 1.5; }
+  function hurt() { if (pl.hurtT > 0 || state !== 'play') return; lives--; beep(160, 0.25, 'square'); if (lives <= 0) { state = 'lost'; stateT = 0; show('💔 Game over', 'You ran out of lives.', '↺ Try again', () => { lives = P.settings.lives || 3; load(lv); }); } else respawn(); }
+  function show(title, text, btn, fn) { msg.innerHTML = ''; const h = doc.createElement('div'); h.textContent = title; h.style.cssText = 'font:400 34px "Lilita One",Nunito,sans-serif;margin-bottom:4px'; const p = doc.createElement('div'); p.textContent = text; const b = doc.createElement('button'); b.textContent = btn; b.style.cssText = 'margin-top:12px;min-height:46px;padding:0 20px;border:4px solid #2a1a40;border-radius:14px;background:#3ddc84;font:400 22px "Lilita One",sans-serif;cursor:pointer;color:#2a1a40'; b.onclick = fn; msg.append(h, p, b); msg.style.display = 'block'; }
+  // sounds (tiny beeps, no files needed)
+  let ac = null; function beep(f, d, type) { try { ac = ac || new (win.AudioContext || win.webkitAudioContext)(); const o = ac.createOscillator(), v = ac.createGain(); o.type = type || 'square'; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f * 1.6, ac.currentTime + d); v.gain.setValueAtTime(0.06, ac.currentTime); v.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d); o.connect(v); v.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { /* */ } }
+  // movement with tile collisions, one axis at a time
+  function moveX(o, dx) { o.x += dx; const top = Math.floor(o.y / CELL), bot = Math.floor((o.y + o.h - 0.01) / CELL); if (dx > 0) { const cx = Math.floor((o.x + o.w) / CELL); for (let cy = top; cy <= bot; cy++) if (solidAt(cx, cy)) { o.x = cx * CELL - o.w - 0.01; return true; } } else if (dx < 0) { const cx = Math.floor(o.x / CELL); for (let cy = top; cy <= bot; cy++) if (solidAt(cx, cy)) { o.x = (cx + 1) * CELL + 0.01; return true; } } return false; }
+  function moveY(o, dy) { o.y += dy; const l = Math.floor(o.x / CELL), r = Math.floor((o.x + o.w - 0.01) / CELL); if (dy > 0) { const cy = Math.floor((o.y + o.h) / CELL); for (let cx = l; cx <= r; cx++) if (solidAt(cx, cy) && (P.type === 'topdown' || cy < L.h)) { o.y = cy * CELL - o.h - 0.01; return true; } } else if (dy < 0) { const cy = Math.floor(o.y / CELL); for (let cx = l; cx <= r; cx++) if (solidAt(cx, cy) && (P.type === 'topdown' || cy >= 0)) { o.y = (cy + 1) * CELL + 0.01; return true; } } return false; }
+  const overlap = (a, bx, by, bw, bh) => a.x < bx + bw && a.x + a.w > bx && a.y < by + bh && a.y + a.h > by;
+  function step(dt) {
+    t += dt; if (pl.hurtT > 0) pl.hurtT -= dt;
+    const s = P.settings, sp = (s.speed || 7) * CELL, L2 = keys.has('l'), R2 = keys.has('r');
+    if (state === 'play') {
+      if (P.type === 'topdown') {
+        let ix = (R2 ? 1 : 0) - (L2 ? 1 : 0), iy = (keys.has('dn') ? 1 : 0) - (keys.has('u') ? 1 : 0); const n = Math.hypot(ix, iy) || 1; ix /= n; iy /= n;
+        pl.vx += (ix * sp * 0.6 - pl.vx) * Math.min(1, dt * 14); pl.vy += (iy * sp * 0.6 - pl.vy) * Math.min(1, dt * 14);
+        moveX(pl, pl.vx * dt); moveY(pl, pl.vy * dt); if (ix) pl.flip = ix < 0; pl.anim += Math.hypot(pl.vx, pl.vy) * dt / CELL * 3;
+      } else {
+        const want = ((R2 ? 1 : 0) - (L2 ? 1 : 0)) * sp; pl.vx += (want - pl.vx) * Math.min(1, dt * (pl.ground ? 16 : 8)); if (want) pl.flip = want < 0;
+        if (pressed.has('j') || pressed.has('u')) pl.buffer = 0.14; else pl.buffer -= dt;
+        pl.coyote = pl.ground ? 0.1 : pl.coyote - dt;
+        const g0 = (s.gravity || 40) * CELL, jv = Math.sqrt(2 * g0 * (s.jump || 4.2) * CELL);
+        if (pl.buffer > 0 && pl.coyote > 0) { pl.vy = -jv; pl.buffer = 0; pl.coyote = 0; beep(520, 0.12, 'square'); }
+        if (pl.vy < 0 && !(keys.has('j') || keys.has('u'))) pl.vy += g0 * dt * 1.6; // short hop when you let go
+        pl.vy = Math.min(pl.vy + g0 * dt, CELL * 30);
+        moveX(pl, pl.vx * dt); const hit = moveY(pl, pl.vy * dt); pl.ground = hit && pl.vy > 0; if (hit) pl.vy = 0;
+        pl.anim += Math.abs(pl.vx) * dt / CELL * 2.5;
+        if (pl.y > L.h * CELL + CELL * 2) hurt();
+      }
+      // things
+      for (const o of things) {
+        if (!o.alive) continue; o.f += dt * 10;
+        if (o.k === 'enemy') {
+          const e = { x: o.px + CELL * 0.1, y: o.py + CELL * 0.2, w: CELL * 0.8, h: CELL * 0.8 }, es = CELL * 1.6;
+          if (P.type === 'topdown') { const dx = pl.x - e.x, dy = pl.y - e.y, d = Math.hypot(dx, dy); let vx = o.vx * es, vy = 0; if (d < CELL * 5) { vx = dx / d * es * 0.8; vy = dy / d * es * 0.8; } if (moveX(e, vx * dt)) o.vx = -o.vx; moveY(e, vy * dt); }
+          else { if (moveX(e, o.vx * es * dt)) o.vx = -o.vx; else { const ahead = Math.floor((o.vx > 0 ? e.x + e.w + 2 : e.x - 2) / CELL), below = Math.floor((e.y + e.h + 2) / CELL); if (!solidAt(ahead, below)) { e.x -= o.vx * es * dt; o.vx = -o.vx; } } }
+          o.px = e.x - CELL * 0.1; o.py = e.y - CELL * 0.2;
+          if (overlap(pl, e.x, e.y, e.w, e.h)) { if (P.type !== 'topdown' && pl.vy > 0 && pl.y + pl.h - e.y < CELL * 0.45) { o.alive = false; pl.vy = -Math.sqrt(2 * (s.gravity || 40) * CELL * 2.2 * CELL); beep(300, 0.15, 'triangle'); } else hurt(); }
+        } else if (o.k === 'coin') { if (overlap(pl, o.px + CELL * 0.2, o.py + CELL * 0.2, CELL * 0.6, CELL * 0.6)) { o.alive = false; coins++; beep(880, 0.1, 'triangle'); } }
+        else if (o.k === 'spike') { if (overlap(pl, o.px + CELL * 0.15, o.py + CELL * 0.45, CELL * 0.7, CELL * 0.55)) hurt(); }
+        else if (o.k === 'spring') { if (P.type !== 'topdown' && pl.vy > 0 && overlap(pl, o.px, o.py + CELL * 0.5, CELL, CELL * 0.5)) { pl.vy = -Math.sqrt(2 * (s.gravity || 40) * CELL * 7 * CELL); beep(400, 0.25, 'sine'); } }
+        else if (o.k === 'goal') { if (overlap(pl, o.px + CELL * 0.2, o.py, CELL * 0.6, CELL)) { state = 'won'; stateT = 0; levelsDone++; beep(660, 0.4, 'triangle'); const last = lv >= P.levels.length - 1; show(last ? '🏆 You win!' : '⭐ Level done!', 'Coins: ' + coins + ' / ' + total, last ? '↺ Play again' : '▶ Next level', () => { if (last) { lives = P.settings.lives || 3; load(0); } else load(lv + 1); }); } }
+      }
+    }
+    pressed.clear();
+    // camera: follow, stay inside the level
+    const vw = W(), vh = H(), wantX = pl.x + pl.w / 2 - vw / 2 + (P.type === 'topdown' ? 0 : (pl.flip ? -1 : 1) * CELL * 1.5), wantY = pl.y + pl.h / 2 - vh / 2;
+    cam.x += (wantX - cam.x) * Math.min(1, dt * 6); cam.y += (wantY - cam.y) * Math.min(1, dt * 6);
+    cam.x = Math.max(0, Math.min(cam.x, L.w * CELL - vw)); cam.y = Math.max(0, Math.min(cam.y, L.h * CELL - vh)); if (L.w * CELL < vw) cam.x = (L.w * CELL - vw) / 2; if (L.h * CELL < vh) cam.y = (L.h * CELL - vh) / 2;
+  }
+  function draw() {
+    const vw = W(), vh = H(); g.fillStyle = L.bg || '#6fc3ff'; g.fillRect(0, 0, vw, vh);
+    if (L.bgImg && imgs[L.bgImg] && imgs[L.bgImg].el.naturalWidth) { const e = imgs[L.bgImg].el, sc = vh / e.naturalHeight, w2 = e.naturalWidth * sc, off = -((cam.x * 0.3) % w2); for (let x = off - w2; x < vw; x += w2) g.drawImage(e, x, 0, w2, vh); }
+    const x0 = Math.max(0, Math.floor(cam.x / CELL)), x1 = Math.min(L.w - 1, Math.floor((cam.x + vw) / CELL)), y0 = Math.max(0, Math.floor(cam.y / CELL)), y1 = Math.min(L.h - 1, Math.floor((cam.y + vh) / CELL));
+    const layer = name => { const a = L.layers[name]; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const ti = a[y * L.w + x]; if (ti >= 0) drawTile(ti, x * CELL - cam.x, y * CELL - cam.y, CELL); } };
+    layer('back'); layer('ground');
+    for (const o of things) if (o.alive) drawThing(o, o.px - cam.x, o.py - cam.y, CELL, CELL, Math.floor(o.f), o.vx > 0);
+    const blink = pl.hurtT > 0 && Math.floor(t * 12) % 2;
+    if (!blink) { const pd = (P.images.find(m => m.id === pl.img) || {}); const moving = Math.abs(pl.vx) > 5 || Math.abs(pl.vy) > 5; const fr = pd.frames > 1 ? (moving ? Math.floor(pl.anim) % pd.frames : 0) : 0; const dw = CELL * (P.type === 'topdown' ? 1 : 1), dh = CELL; drawThing({ k: 'player', img: pl.img }, pl.x + pl.w / 2 - dw / 2 - cam.x, pl.y + pl.h - dh - cam.y, dw, dh, fr, pl.flip); }
+    layer('front');
+    hud.textContent = ''; const a = doc.createElement('span'), b = doc.createElement('span'), c = doc.createElement('span'); a.textContent = '🪙 ' + coins + '/' + total; b.textContent = L.name || ''; c.textContent = '❤️'.repeat(Math.max(0, lives)); hud.append(a, b, c);
+  }
+  let last = 0, alive = true;
+  function frame(now) { if (!alive) return; const dt = Math.min(0.033, (now - (last || now)) / 1000); last = now; if (!waiting) { step(dt); draw(); } win.requestAnimationFrame(frame); }
+  load(lv); win.requestAnimationFrame(frame);
+  return { stop() { alive = false; win.removeEventListener('keydown', kd); win.removeEventListener('keyup', ku); win.removeEventListener('resize', resize); wrap.remove(); } };
+}
+
+/* =====================================================================
+ * THE EDITOR
+ * ===================================================================== */
+(function () {
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const toastEl = $('#toast'); let toastT = 0;
+function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2400); }
+const uid = () => Math.random().toString(36).slice(2, 9);
+const LAYERS = [['back', '🌄 Behind'], ['ground', '🧱 Ground (solid)'], ['front', '🌿 Front']];
+const THINGS = [['player', '🦸 Player start'], ['coin', '🪙 Coin'], ['enemy', '👾 Enemy'], ['spike', '🔺 Spikes'], ['spring', '🌀 Spring'], ['goal', '🏁 Goal / exit']];
+let P = null, gameType = 'platformer';
+const blankLevel = (name, w, h) => ({ name, w, h, bg: P && P.type === 'topdown' ? '#2b2b3a' : '#6fc3ff', bgImg: '', layers: { back: new Array(w * h).fill(-1), ground: new Array(w * h).fill(-1), front: new Array(w * h).fill(-1) }, things: [] });
+
+/* ---------------- reading the art ---------------- */
+const KW = { bg: /(^|[^a-z])(bg|background|backdrop|sky|parallax|clouds?)([^a-z]|$)/i, player: /(player|hero|character|char[^a-z]|knight|adventurer|ninja|warrior|idle|run)/i, enemy: /(enemy|enemies|monster|slime|bat|skeleton|goblin|zombie|ghost|bee|snail|frog|mushroom|spider|orc|boar)/i, item: /(coin|gem|item|pickup|collect|fruit|heart|key|star|diamond|potion|cherry|apple|banana|crystal)/i, deco: /(deco|tree|bush|plant|flower|prop|rock|decor|grass|sign|fence|house)/i, tiles: /(tile|terrain|ground|platform|world|map|block|wall|floor|dungeon)/i };
+function loadImage(url) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; }); }
+function readFile(f) { return new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); }); }
+function pixels(img) { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(0, 0, c.width, c.height); }
+/** guess the tile size: the grid size where picture edges line up best */
+function guessTile(img, name) {
+  const m = /(\d{1,3})\s*x\s*(\d{1,3})/i.exec(name || ''); if (m && +m[1] === +m[2] && +m[1] >= 8 && +m[1] <= 128 && img.naturalWidth % +m[1] === 0) return +m[1];
+  const w = img.naturalWidth, h = img.naturalHeight, d = pixels(img).data;
+  const px = (x, y) => (y * w + x) * 4;
+  let best = 0, bestScore = 0;
+  for (const T of [8, 16, 24, 32, 48, 64]) {
+    if (w % T || h % T || (w / T) * (h / T) < 4) continue;
+    let edge = 0, inside = 0, ne = 0, ni = 0;
+    for (let x = 1; x < w; x++) { const onLine = x % T === 0; for (let y = 0; y < h; y += 2) { const a = px(x - 1, y), b = px(x, y); const diff = Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]) + Math.abs(d[a + 3] - d[b + 3]) * 2; if (onLine) { edge += diff; ne++; } else { inside += diff; ni++; } } }
+    const score = (edge / Math.max(1, ne) + 1) / (inside / Math.max(1, ni) + 1) * (T === 16 || T === 32 ? 1.15 : 1);
+    if (score > bestScore) { bestScore = score; best = T; }
+  }
+  return best || 16;
+}
+function classify(name, img) {
+  const n = name.toLowerCase(), w = img.naturalWidth, h = img.naturalHeight;
+  if (KW.bg.test(n)) return 'bg';
+  if (/(player|hero|main ?char|playable|protagonist)/i.test(n)) return 'player';
+  if (KW.enemy.test(n)) return 'enemy';
+  if (KW.item.test(n)) return 'item';
+  if (KW.player.test(n) && !KW.tiles.test(n)) return 'player';
+  if (KW.tiles.test(n)) return 'tiles';
+  if (KW.deco.test(n)) return 'deco';
+  if (w >= 300 && h >= 160 && w / h > 1.3 && w % 16 && h % 16) return 'bg';
+  if (w % h === 0 && w / h >= 2 && w / h <= 16 && h <= 64) return 'item';
+  if (w >= 64 && h >= 64 && w % 16 === 0 && h % 16 === 0) return 'tiles';
+  return w <= 64 && h <= 64 ? 'deco' : 'tiles';
+}
+/** frames of a sprite strip */
+function framesOf(img, T, name) { const w = img.naturalWidth, h = img.naturalHeight, m = /\((\d{1,3})\s*x\s*(\d{1,3})\)/i.exec(name || ''); if (m && w % +m[1] === 0 && +m[2] <= h) return { frames: w / +m[1], fw: +m[1], fh: +m[2] }; if (w % h === 0) return { frames: w / h, fw: h, fh: h }; if (T && w % T === 0 && h >= T) { return { frames: w / T, fw: T, fh: Math.min(h, T) }; } return { frames: 1, fw: w, fh: h }; }
+async function addArt(entries) {
+  // entries: [{name, url}]
+  const added = [];
+  for (const e of entries) {
+    let img; try { img = await loadImage(e.url); } catch (er) { continue; }
+    if (!img.naturalWidth || img.naturalWidth > 4096 || img.naturalHeight > 4096) continue;
+    const kind = classify(e.name, img), T = guessTile(img, e.name), fr = framesOf(img, T, e.name);
+    const d = { id: uid(), name: e.name.split('/').pop(), path: e.name, url: e.url, kind, tile: T, w: img.naturalWidth, h: img.naturalHeight, frames: kind === 'tiles' || kind === 'bg' ? 1 : fr.frames, fw: fr.fw, fh: fr.fh };
+    P.images.push(d); added.push(d);
+  }
+  // the most common tile size among tile sheets becomes the grid size
+  const sizes = {}; for (const d of P.images) if (d.kind === 'tiles') sizes[d.tile] = (sizes[d.tile] || 0) + 1;
+  const common = Object.entries(sizes).sort((a, b) => b[1] - a[1])[0]; if (common) P.tile = +common[0];
+  await rebuildTiles();
+  autoThings();
+  return added;
+}
+/** cut every tile sheet into tiles (skipping empty and repeated squares) */
+async function rebuildTiles() {
+  const keep = new Map(P.tiles.map((t, i) => [t.img + ':' + t.sx + ':' + t.sy, i]));
+  const out = [], seen = new Set();
+  for (const d of P.images) {
+    if (d.kind !== 'tiles') continue;
+    const img = await loadImage(d.url), T = d.tile || P.tile, data = pixels(img);
+    for (let y = 0; y + T <= d.h; y += T) for (let x = 0; x + T <= d.w; x += T) {
+      let filled = 0, hash = 0;
+      for (let yy = 0; yy < T; yy++) for (let xx = 0; xx < T; xx++) { const k = ((y + yy) * d.w + x + xx) * 4; if (data.data[k + 3] > 20) filled++; hash = (hash * 31 + data.data[k] * 7 + data.data[k + 1] * 13 + data.data[k + 2] * 17 + data.data[k + 3]) | 0; }
+      if (filled < T * T * 0.04) continue;
+      if (seen.has(hash)) continue; seen.add(hash);
+      out.push({ img: d.id, sx: x, sy: y, sw: T, sh: T });
+    }
+  }
+  // keep tiles already used in levels pointing at the same squares
+  const remap = P.tiles.map(t => out.findIndex(o => o.img === t.img && o.sx === t.sx && o.sy === t.sy));
+  for (const L of P.levels) for (const k of Object.keys(L.layers)) L.layers[k] = L.layers[k].map(i => i >= 0 ? remap[i] : -1);
+  P.tiles = out; void keep;
+}
+/** pick pictures for the player, enemies and coins */
+function autoThings() { const by = k => P.images.find(m => m.kind === k); P.art = { player: (by('player') || {}).id || '', enemy: (by('enemy') || {}).id || '', coin: (by('item') || {}).id || '' }; }
+async function takeFiles(files) {
+  const entries = [];
+  for (const f of files) {
+    if (/\.zip$/i.test(f.name)) {
+      if (!window.JSZip) { toast('Could not open .zip files (no internet?)'); continue; }
+      const zip = await JSZip.loadAsync(f);
+      for (const [path, zf] of Object.entries(zip.files)) { if (zf.dir || !/\.(png|gif|jpe?g|webp)$/i.test(path) || /__MACOSX|\/\._/.test(path)) continue; const b64 = await zf.async('base64'); const ext = path.split('.').pop().toLowerCase(); entries.push({ name: path, url: 'data:image/' + (ext === 'jpg' ? 'jpeg' : ext) + ';base64,' + b64 }); }
+    } else if (/^image\//.test(f.type) || /\.(png|gif|jpe?g|webp)$/i.test(f.name)) entries.push({ name: f.name, url: await readFile(f) });
+  }
+  if (!entries.length) { toast('No pictures found in those files'); return; }
+  if (!P) newProject(gameType);
+  const added = await addArt(entries.slice(0, 400));
+  summary(added); openEditor();
+}
+function summary(added) {
+  const c = k => added.filter(a => a.kind === k).length;
+  toast(`Found ${P.tiles.length} tiles (${P.tile} px), ${c('player')} player, ${c('enemy')} enemies, ${c('item')} pickups, ${c('bg')} backgrounds`);
+}
+/* ---------------- sample art (drawn here, so it always works) ---------------- */
+function sampleArt() {
+  const sheet = document.createElement('canvas'); sheet.width = 128; sheet.height = 64; const g = sheet.getContext('2d');
+  const tile = (i, j, fn) => { g.save(); g.translate(i * 16, j * 16); fn(); g.restore(); };
+  const grass = () => { g.fillStyle = '#8b5a2b'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#6f4520'; g.fillRect(3, 9, 2, 2); g.fillRect(10, 12, 2, 2); g.fillStyle = '#5ec43b'; g.fillRect(0, 0, 16, 5); g.fillStyle = '#4aa52f'; g.fillRect(0, 5, 16, 1); g.fillRect(2, 6, 2, 1); g.fillRect(9, 6, 3, 1); };
+  const dirt = () => { g.fillStyle = '#8b5a2b'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#6f4520'; g.fillRect(3, 3, 2, 2); g.fillRect(11, 7, 2, 2); g.fillRect(5, 12, 2, 2); };
+  const stone = () => { g.fillStyle = '#8f96a3'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#6e7480'; g.fillRect(0, 7, 16, 1); g.fillRect(7, 0, 1, 7); g.fillRect(3, 8, 1, 8); g.fillRect(12, 8, 1, 8); };
+  const brick = () => { g.fillStyle = '#c8553d'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#e8d8c8'; g.fillRect(0, 7, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(7, 0, 1, 7); g.fillRect(3, 8, 1, 7); g.fillRect(12, 8, 1, 7); };
+  const wood = () => { g.fillStyle = '#c98a4b'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#a06a35'; g.fillRect(0, 0, 16, 2); g.fillRect(0, 14, 16, 2); g.fillRect(2, 5, 12, 1); };
+  const water = () => { g.fillStyle = '#3aa0ff'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#8fd3ff'; g.fillRect(0, 2, 6, 1); g.fillRect(9, 8, 6, 1); };
+  const floor = () => { g.fillStyle = '#4d4a5e'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#5c5970'; g.fillRect(1, 1, 6, 6); g.fillRect(9, 9, 6, 6); };
+  const wall = () => { g.fillStyle = '#2b2838'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#3d3a50'; g.fillRect(0, 0, 16, 4); g.fillStyle = '#1d1b27'; g.fillRect(0, 15, 16, 1); };
+  const bush = () => { g.fillStyle = '#3c8a35'; g.beginPath(); g.arc(5, 11, 5, 0, 7); g.arc(11, 10, 5, 0, 7); g.arc(8, 7, 5, 0, 7); g.fill(); };
+  const flower = () => { g.fillStyle = '#2e7d32'; g.fillRect(7, 8, 2, 8); g.fillStyle = '#ff5a8a'; g.fillRect(5, 4, 6, 5); g.fillStyle = '#ffd23f'; g.fillRect(7, 5, 2, 2); };
+  const cloud = () => { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(5, 10, 4, 0, 7); g.arc(10, 9, 5, 0, 7); g.fill(); };
+  const torch = () => { g.fillStyle = '#7a4a24'; g.fillRect(7, 7, 2, 8); g.fillStyle = '#ffb347'; g.fillRect(6, 3, 4, 4); g.fillStyle = '#ffd23f'; g.fillRect(7, 2, 2, 3); };
+  [grass, dirt, stone, brick, wood, water, floor, wall].forEach((f, i) => tile(i, 0, f));
+  [bush, flower, cloud, torch].forEach((f, i) => tile(i, 1, f));
+  tile(0, 2, () => { g.fillStyle = '#5ec43b'; g.fillRect(0, 0, 16, 6); g.fillStyle = '#4aa52f'; g.fillRect(0, 6, 16, 2); }); // thin grass platform
+  tile(1, 2, () => { g.fillStyle = '#c98a4b'; g.fillRect(0, 0, 16, 6); g.fillStyle = '#a06a35'; g.fillRect(0, 6, 16, 2); });
+  const hero = document.createElement('canvas'); hero.width = 64; hero.height = 16; const h = hero.getContext('2d');
+  for (let f = 0; f < 4; f++) { h.save(); h.translate(f * 16, 0); h.fillStyle = '#ff7a1a'; h.fillRect(3, 3, 10, 10); h.fillStyle = '#2a1a40'; h.fillRect(3, 13, 3, 3 - (f % 2)); h.fillRect(10, 13, 3, 2 + (f % 2)); h.fillStyle = '#fff'; h.fillRect(9, 5, 3, 3); h.fillStyle = '#2a1a40'; h.fillRect(10, 6, 2, 2); h.fillStyle = '#3c6cf0'; h.fillRect(3, 3, 10, 2); h.restore(); }
+  const slime = document.createElement('canvas'); slime.width = 32; slime.height = 16; const s = slime.getContext('2d');
+  for (let f = 0; f < 2; f++) { s.save(); s.translate(f * 16, 0); s.fillStyle = '#7bd389'; s.beginPath(); s.ellipse(8, 11 + f, 7, 5 - f, 0, 0, 7); s.fill(); s.fillStyle = '#2a1a40'; s.fillRect(5, 9 + f, 2, 2); s.fillRect(9, 9 + f, 2, 2); s.restore(); }
+  const coin = document.createElement('canvas'); coin.width = 64; coin.height = 16; const c = coin.getContext('2d');
+  for (let f = 0; f < 4; f++) { c.save(); c.translate(f * 16, 0); c.fillStyle = '#ffd23f'; c.beginPath(); c.ellipse(8, 8, [5, 3, 1, 3][f], 6, 0, 0, 7); c.fill(); c.fillStyle = '#e0a43a'; c.fillRect(7, 4, 2, 8); c.restore(); }
+  const bg = document.createElement('canvas'); bg.width = 320; bg.height = 180; const b = bg.getContext('2d'); const gr = b.createLinearGradient(0, 0, 0, 180); gr.addColorStop(0, '#6fc3ff'); gr.addColorStop(1, '#d7f1ff'); b.fillStyle = gr; b.fillRect(0, 0, 320, 180); b.fillStyle = '#a6e38f'; for (let i = 0; i < 5; i++) { b.beginPath(); b.ellipse(i * 80 + 20, 180, 60, 50 + (i % 2) * 20, 0, Math.PI, 0); b.fill(); }
+  return [{ name: 'sample/tiles_16x16.png', url: sheet.toDataURL() }, { name: 'sample/player_run.png', url: hero.toDataURL() }, { name: 'sample/enemy_slime.png', url: slime.toDataURL() }, { name: 'sample/coin.png', url: coin.toDataURL() }, { name: 'sample/background.png', url: bg.toDataURL() }];
+}
+/* ---------------- the project ---------------- */
+function newProject(type) {
+  P = { v: 1, name: 'My levels', type, tile: 16, scale: 3, images: [], tiles: [], art: {}, settings: { speed: 7, jump: 4.2, gravity: 40, lives: 3 }, levels: [] };
+  P.levels.push(blankLevel('Level 1', type === 'topdown' ? 30 : 60, type === 'topdown' ? 20 : 16));
+}
+/** a little starter level so the first Play works straight away */
+function starterLevel(L) {
+  const solid = P.tiles.length ? (P.type === 'topdown' && P.tiles.length > 7 ? 7 : 0) : -1, top = L.h - 3;
+  if (P.type === 'topdown') { for (let x = 0; x < L.w; x++) { L.layers.ground[x] = solid; L.layers.ground[(L.h - 1) * L.w + x] = solid; } for (let y = 0; y < L.h; y++) { L.layers.ground[y * L.w] = solid; L.layers.ground[y * L.w + L.w - 1] = solid; } const floor = P.tiles.length > 6 ? 6 : -1; for (let y = 1; y < L.h - 1; y++) for (let x = 1; x < L.w - 1; x++) L.layers.back[y * L.w + x] = floor; L.things.push({ k: 'player', x: 2, y: 2 }, { k: 'coin', x: 8, y: 5 }, { k: 'coin', x: 14, y: 10 }, { k: 'enemy', x: 18, y: 6 }, { k: 'goal', x: L.w - 3, y: L.h - 3 }); }
+  else { for (let x = 0; x < L.w; x++) { if (x > 22 && x < 26) continue; for (let y = top + 1; y < L.h; y++) L.layers.ground[y * L.w + x] = y === top + 1 ? solid : (P.tiles.length > 1 ? 1 : solid); } for (let x = 30; x < 35; x++) L.layers.ground[(top - 3) * L.w + x] = solid; L.things.push({ k: 'player', x: 2, y: top }, { k: 'coin', x: 10, y: top - 1 }, { k: 'coin', x: 11, y: top - 1 }, { k: 'coin', x: 32, y: top - 4 }, { k: 'enemy', x: 16, y: top }, { k: 'spring', x: 28, y: top }, { k: 'goal', x: L.w - 3, y: top }); }
+}
+/* ---------------- the editor screen ---------------- */
+const cv = $('#cv'), g = cv.getContext('2d');
+let view = { x: -40, y: -40, z: 2 }, cur = { tab: 'tiles', tile: 0, thing: 'player', layer: 'ground', tool: 'paint' }, li = 0, hover = null, undo = [], redo = [];
+const Lv = () => P.levels[li];
+function openEditor() {
+  $('#start').hidden = true; $('#editor').hidden = false;
+  if (!P.levels[0].things.length && !P.levels[0].layers.ground.some(v => v >= 0)) starterLevel(P.levels[0]);
+  fitView(); renderAll(); save();
+}
+function fitView() { const r = cv.getBoundingClientRect(), L = Lv(), T = P.tile; view.z = Math.max(0.5, Math.min(4, Math.min(r.width / (L.w * T + 40), r.height / (L.h * T + 40)) * 1.6)); view.x = -20 / view.z; view.y = Math.max(-20, L.h * T - r.height / view.z + 20); }
+function renderAll() { renderPalette(); renderLayers(); renderLevels(); renderSettings(); draw(); }
+const imgCache = {};
+function imgEl(id) { const d = P.images.find(m => m.id === id); if (!d) return null; if (!imgCache[id]) { const i = new Image(); i.onload = () => { draw(); renderPalette(); }; i.src = d.url; imgCache[id] = i; } return imgCache[id]; }
+function tileCanvas(ti, size) { const c = document.createElement('canvas'); c.width = c.height = size; const t = P.tiles[ti], gg = c.getContext('2d'); gg.imageSmoothingEnabled = false; const e = t && imgEl(t.img); if (e && e.complete) gg.drawImage(e, t.sx, t.sy, t.sw, t.sh, 0, 0, size, size); return c; }
+function thingCanvas(k, size) { const c = document.createElement('canvas'); c.width = c.height = size; const gg = c.getContext('2d'); gg.imageSmoothingEnabled = false; const id = k === 'player' ? P.art.player : k === 'enemy' ? P.art.enemy : k === 'coin' ? P.art.coin : ''; const d = P.images.find(m => m.id === id), e = id && imgEl(id); if (d && e && e.complete) { gg.drawImage(e, 0, 0, d.fw || d.w, d.fh || d.h, 0, 0, size, size); return c; } drawBuiltin(gg, k, size); return c; }
+function drawBuiltin(gg, k, s) { gg.lineWidth = 2; gg.strokeStyle = '#2a1a40'; const C = { player: '#ff7a1a', coin: '#ffd23f', enemy: '#7bd389', spike: '#c9ced6', spring: '#ff5a8a', goal: '#3ddc84' }; gg.fillStyle = C[k] || '#fff'; if (k === 'coin') { gg.beginPath(); gg.arc(s / 2, s / 2, s * 0.3, 0, 7); gg.fill(); gg.stroke(); } else if (k === 'spike') { gg.beginPath(); gg.moveTo(s * 0.1, s * 0.9); gg.lineTo(s / 2, s * 0.2); gg.lineTo(s * 0.9, s * 0.9); gg.closePath(); gg.fill(); gg.stroke(); } else if (k === 'goal') { gg.fillStyle = '#dfe6e9'; gg.fillRect(s * 0.2, 0, s * 0.1, s); gg.fillStyle = '#3ddc84'; gg.beginPath(); gg.moveTo(s * 0.3, s * 0.05); gg.lineTo(s * 0.95, s * 0.22); gg.lineTo(s * 0.3, s * 0.4); gg.fill(); } else if (k === 'enemy') { gg.beginPath(); gg.ellipse(s / 2, s * 0.62, s * 0.4, s * 0.32, 0, 0, 7); gg.fill(); gg.stroke(); } else { gg.fillRect(s * 0.15, s * 0.15, s * 0.7, s * 0.75); gg.strokeRect(s * 0.15, s * 0.15, s * 0.7, s * 0.75); } }
+function renderPalette() {
+  const body = $('#palBody'); body.innerHTML = '';
+  $$('#palTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === cur.tab));
+  if (cur.tab === 'tiles') {
+    if (!P.tiles.length) { body.innerHTML = '<p class="note">No tiles yet. Add a tile sheet in 🖼️ Art (or mark a picture as "Tiles").</p>'; return; }
+    const pal = document.createElement('div'); pal.className = 'pal';
+    P.tiles.forEach((t, i) => { const b = document.createElement('button'); b.title = 'Tile ' + (i + 1); if (cur.tab === 'tiles' && cur.tile === i && !cur.thingMode) b.classList.add('on'); b.append(tileCanvas(i, 32)); b.onclick = () => { cur.tile = i; cur.thingMode = false; if (cur.tool === 'erase' || cur.tool === 'pick') setTool('paint'); renderPalette(); }; pal.append(b); });
+    body.append(pal);
+  } else if (cur.tab === 'things') {
+    const pal = document.createElement('div'); pal.className = 'pal'; pal.style.gridTemplateColumns = 'repeat(3,1fr)';
+    for (const [k, label] of THINGS) { const b = document.createElement('button'); b.style.aspectRatio = 'auto'; b.style.padding = '6px'; if (cur.thingMode && cur.thing === k) b.classList.add('on'); const c = thingCanvas(k, 32); c.style.width = c.style.height = '32px'; const t = document.createElement('div'); t.className = 'thing'; t.textContent = label; b.append(c, t); b.onclick = () => { cur.thing = k; cur.thingMode = true; if (cur.tool !== 'paint' && cur.tool !== 'erase') setTool('paint'); renderPalette(); }; pal.append(b); }
+    body.append(pal);
+    const art = (k, label, kinds) => { const r = document.createElement('div'); r.className = 'row'; const l = document.createElement('label'); l.textContent = label; const s = document.createElement('select'); s.className = 'in'; s.append(new Option('(built-in)', '')); for (const m of P.images.filter(m => kinds.includes(m.kind))) s.append(new Option(m.name, m.id, false, P.art[k] === m.id)); s.onchange = () => { P.art[k] = s.value; for (const L of P.levels) for (const t of L.things) if (t.k === k) t.img = s.value; renderPalette(); draw(); save(); }; r.append(l, s); body.append(r); };
+    const h = document.createElement('h3'); h.textContent = '🎨 Pictures for things'; body.append(h);
+    art('player', 'Player', ['player', 'enemy', 'item', 'deco']); art('enemy', 'Enemy', ['enemy', 'player', 'item', 'deco']); art('coin', 'Coin', ['item', 'deco', 'enemy']);
+    const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Click in the level to place things. Only one player start per level.'; body.append(n);
+  } else {
+    const list = document.createElement('div'); list.className = 'imgs';
+    for (const d of P.images) {
+      const r = document.createElement('div'); r.className = 'im'; const c = document.createElement('canvas'); c.width = c.height = 44; const gg = c.getContext('2d'); gg.imageSmoothingEnabled = false; const e = imgEl(d.id); if (e && e.complete) { const k = Math.min(44 / d.w, 44 / d.h); gg.drawImage(e, (44 - d.w * k) / 2, (44 - d.h * k) / 2, d.w * k, d.h * k); }
+      const info = document.createElement('div'); const b = document.createElement('b'); b.textContent = d.name; b.title = d.path; const sel = document.createElement('select'); sel.className = 'in'; for (const [v, t] of [['tiles', '🧩 Tiles'], ['player', '🦸 Player'], ['enemy', '👾 Enemy'], ['item', '🪙 Pickup'], ['bg', '🌄 Background'], ['deco', '🌿 Picture']]) sel.append(new Option(t, v, false, d.kind === v)); sel.onchange = async () => { d.kind = sel.value; await rebuildTiles(); autoThings(); renderAll(); save(); };
+      const sz = document.createElement('select'); sz.className = 'in'; sz.title = 'Tile / frame size'; for (const v of [8, 16, 24, 32, 48, 64, 128]) sz.append(new Option(v + ' px', v, false, d.tile === v)); sz.onchange = async () => { d.tile = +sz.value; if (d.kind !== 'tiles') { d.fw = d.fh = Math.min(+sz.value, d.h); d.frames = Math.max(1, Math.floor(d.w / d.fw)); } await rebuildTiles(); renderAll(); save(); };
+      const x = document.createElement('button'); x.className = 'btn small'; x.textContent = '✕'; x.title = 'Remove'; x.onclick = async () => { P.images = P.images.filter(m => m !== d); await rebuildTiles(); autoThings(); renderAll(); save(); };
+      const line = document.createElement('div'); line.style.cssText = 'display:flex;gap:4px;margin-top:3px'; line.append(sel, sz); info.append(b, line); r.append(c, info, x); list.append(r);
+    }
+    const add = document.createElement('button'); add.className = 'btn small'; add.textContent = '➕ Add more art'; add.onclick = () => $('#fileIn').click();
+    body.append(add, document.createElement('br'), document.createElement('br'), list);
+  }
+}
+function renderLayers() { const box = $('#layers'); box.innerHTML = ''; for (const [k, label] of LAYERS) { const b = document.createElement('button'); b.textContent = label; if (cur.layer === k) b.classList.add('on'); b.onclick = () => { cur.layer = k; renderLayers(); draw(); }; box.append(b); } }
+function renderLevels() { const box = $('#lvls'); box.innerHTML = ''; P.levels.forEach((L, i) => { const b = document.createElement('button'); b.textContent = (i + 1) + '. ' + L.name; if (i === li) b.classList.add('on'); b.onclick = () => { li = i; fitView(); renderAll(); }; box.append(b); }); }
+function renderSettings() {
+  const L = Lv(); $('#lvName').value = L.name; $('#lvW').value = L.w; $('#lvH').value = L.h; $('#lvBg').value = L.bg || '#6fc3ff';
+  const bs = $('#lvBgImg'); bs.innerHTML = ''; bs.append(new Option('(none)', '')); for (const m of P.images.filter(m => m.kind === 'bg')) bs.append(new Option(m.name, m.id, false, L.bgImg === m.id));
+  $('#gType').value = P.type; const ts = $('#gTile'); ts.innerHTML = ''; for (const v of [8, 16, 24, 32, 48, 64]) ts.append(new Option(v + ' px', v, false, P.tile === v));
+  $('#gScale').value = P.scale; $('#gSpeed').value = P.settings.speed; $('#gJump').value = P.settings.jump; $('#gGrav').value = P.settings.gravity; $('#gLives').value = P.settings.lives;
+  $$('[data-pf]').forEach(e => { e.hidden = P.type === 'topdown'; });
+}
+function setTool(t) { cur.tool = t; $$('#tools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); }
+/* drawing the level */
+function draw() {
+  if (!P || $('#editor').hidden) return;
+  const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (cv.width !== Math.round(r.width * d)) { cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); }
+  g.setTransform(d, 0, 0, d, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = '#0b080c'; g.fillRect(0, 0, r.width, r.height);
+  const L = Lv(), T = P.tile, z = view.z, sx = x => (x - view.x) * z, sy = y => (y - view.y) * z;
+  g.fillStyle = L.bg || '#6fc3ff'; g.fillRect(sx(0), sy(0), L.w * T * z, L.h * T * z);
+  if (L.bgImg) { const e = imgEl(L.bgImg); if (e && e.complete && e.naturalWidth) { const h = L.h * T * z, w = e.naturalWidth * h / e.naturalHeight; g.globalAlpha = 0.8; for (let x = 0; x < L.w * T * z; x += w) g.drawImage(e, sx(0) + x, sy(0), Math.min(w, L.w * T * z - x), h, ); g.globalAlpha = 1; } }
+  const x0 = Math.max(0, Math.floor(view.x / T)), y0 = Math.max(0, Math.floor(view.y / T)), x1 = Math.min(L.w - 1, Math.floor((view.x + r.width / z) / T)), y1 = Math.min(L.h - 1, Math.floor((view.y + r.height / z) / T));
+  for (const [k] of LAYERS) { const a = L.layers[k]; g.globalAlpha = cur.layer === k || cur.thingMode ? 1 : 0.55; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const ti = a[y * L.w + x]; if (ti < 0) continue; const t = P.tiles[ti], e = t && imgEl(t.img); if (e && e.complete) g.drawImage(e, t.sx, t.sy, t.sw, t.sh, Math.floor(sx(x * T)), Math.floor(sy(y * T)), Math.ceil(T * z), Math.ceil(T * z)); } }
+  g.globalAlpha = 1;
+  for (const th of L.things) { const c = thingCanvas(th.k, 32); g.drawImage(c, sx(th.x * T), sy(th.y * T), T * z, T * z); }
+  // grid
+  if (z >= 1) { g.strokeStyle = '#ffffff18'; g.lineWidth = 1; g.beginPath(); for (let x = x0; x <= x1 + 1; x++) { g.moveTo(Math.floor(sx(x * T)) + 0.5, sy(y0 * T)); g.lineTo(Math.floor(sx(x * T)) + 0.5, sy((y1 + 1) * T)); } for (let y = y0; y <= y1 + 1; y++) { g.moveTo(sx(x0 * T), Math.floor(sy(y * T)) + 0.5); g.lineTo(sx((x1 + 1) * T), Math.floor(sy(y * T)) + 0.5); } g.stroke(); }
+  g.strokeStyle = '#ffb347'; g.lineWidth = 2; g.strokeRect(sx(0), sy(0), L.w * T * z, L.h * T * z);
+  if (hover) { g.strokeStyle = cur.tool === 'erase' ? '#ff4f5a' : '#ffffff'; g.lineWidth = 2; const rx = drag && drag.rect ? Math.min(drag.rect[0], hover.x) : hover.x, ry = drag && drag.rect ? Math.min(drag.rect[1], hover.y) : hover.y, rw = drag && drag.rect ? Math.abs(hover.x - drag.rect[0]) + 1 : 1, rh = drag && drag.rect ? Math.abs(hover.y - drag.rect[1]) + 1 : 1; g.strokeRect(sx(rx * T), sy(ry * T), rw * T * z, rh * T * z); }
+}
+/* painting */
+function cellAt(e) { const r = cv.getBoundingClientRect(), T = P.tile; return { x: Math.floor(((e.clientX - r.left) / view.z + view.x) / T), y: Math.floor(((e.clientY - r.top) / view.z + view.y) / T) }; }
+const inside = c => c.x >= 0 && c.y >= 0 && c.x < Lv().w && c.y < Lv().h;
+function snapshot() { undo.push(JSON.stringify(Lv())); if (undo.length > 80) undo.shift(); redo = []; }
+function setCell(c, val) { const L = Lv(); if (!inside(c)) return; L.layers[cur.layer][c.y * L.w + c.x] = val; }
+function placeThing(c, erase) { const L = Lv(); if (!inside(c)) return; L.things = L.things.filter(t => !(t.x === c.x && t.y === c.y)); if (erase) return; if (cur.thing === 'player') L.things = L.things.filter(t => t.k !== 'player'); const img = cur.thing === 'player' ? P.art.player : cur.thing === 'enemy' ? P.art.enemy : cur.thing === 'coin' ? P.art.coin : ''; L.things.push({ k: cur.thing, x: c.x, y: c.y, img }); }
+function fill(c, val) { const L = Lv(), a = L.layers[cur.layer], from = a[c.y * L.w + c.x]; if (from === val) return; const st = [c]; let n = 0; while (st.length && n < 40000) { const p = st.pop(); if (!inside(p) || a[p.y * L.w + p.x] !== from) continue; a[p.y * L.w + p.x] = val; n++; st.push({ x: p.x + 1, y: p.y }, { x: p.x - 1, y: p.y }, { x: p.x, y: p.y + 1 }, { x: p.x, y: p.y - 1 }); } }
+let drag = null, spaceDown = false;
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId); const c = cellAt(e);
+  if (e.button === 1 || spaceDown || (e.pointerType === 'touch' && e.isPrimary === false)) { drag = { pan: true, x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; return; }
+  const erase = e.button === 2 || cur.tool === 'erase';
+  if (cur.tool === 'pick') { const L = Lv(); for (const [k] of [...LAYERS].reverse()) { const v = L.layers[k][c.y * L.w + c.x]; if (v >= 0) { cur.tile = v; cur.layer = k; cur.thingMode = false; cur.tab = 'tiles'; setTool('paint'); renderAll(); return; } } return; }
+  snapshot();
+  if (cur.tool === 'rect' && !cur.thingMode) { drag = { rect: [c.x, c.y], erase }; draw(); return; }
+  if (cur.tool === 'fill' && !cur.thingMode) { fill(c, erase ? -1 : cur.tile); draw(); save(); return; }
+  if (cur.thingMode) { placeThing(c, erase); draw(); save(); drag = { thing: true }; return; }
+  setCell(c, erase ? -1 : cur.tile); drag = { paint: true, erase }; draw();
+});
+cv.addEventListener('pointermove', e => {
+  const c = cellAt(e); hover = inside(c) ? c : null;
+  if (drag && drag.pan) { view.x = drag.vx - (e.clientX - drag.x) / view.z; view.y = drag.vy - (e.clientY - drag.y) / view.z; }
+  else if (drag && drag.paint) setCell(c, drag.erase ? -1 : cur.tile);
+  $('#status').textContent = hover ? `x ${c.x}, y ${c.y} · ${cur.thingMode ? 'placing ' + cur.thing : 'layer: ' + cur.layer}` : 'Drag with the middle mouse button (or hold Space) to move · scroll to zoom';
+  draw();
+});
+cv.addEventListener('pointerup', e => { if (drag && drag.rect) { const c = cellAt(e), [ax, ay] = drag.rect; for (let y = Math.min(ay, c.y); y <= Math.max(ay, c.y); y++) for (let x = Math.min(ax, c.x); x <= Math.max(ax, c.x); x++) setCell({ x, y }, drag.erase ? -1 : cur.tile); } if (drag && !drag.pan) save(); drag = null; draw(); });
+cv.addEventListener('pointerleave', () => { hover = null; draw(); });
+cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, wx = mx / view.z + view.x, wy = my / view.z + view.y; view.z = Math.max(0.25, Math.min(8, view.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); view.x = wx - mx / view.z; view.y = wy - my / view.z; draw(); }, { passive: false });
+addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) || !P || $('#editor').hidden || !$('#play').hidden) return; if (e.key === ' ') { spaceDown = true; e.preventDefault(); } const k = e.key.toLowerCase(); if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); doUndo(); } else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); doRedo(); } else if (!e.ctrlKey && !e.metaKey) { const map = { p: 'paint', e: 'erase', f: 'fill', r: 'rect', i: 'pick' }; if (map[k]) setTool(map[k]); } });
+addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; });
+addEventListener('resize', draw);
+function doUndo() { if (!undo.length) return; redo.push(JSON.stringify(Lv())); P.levels[li] = JSON.parse(undo.pop()); draw(); save(); }
+function doRedo() { if (!redo.length) return; undo.push(JSON.stringify(Lv())); P.levels[li] = JSON.parse(redo.pop()); draw(); save(); }
+$('#bUndo').onclick = doUndo; $('#bRedo').onclick = doRedo;
+$$('#tools [data-tool]').forEach(b => { b.onclick = () => setTool(b.dataset.tool); });
+$$('#palTabs button').forEach(b => { b.onclick = () => { cur.tab = b.dataset.t; if (cur.tab === 'tiles') cur.thingMode = false; if (cur.tab === 'things') cur.thingMode = true; renderPalette(); }; });
+/* settings */
+const num = (el, fn) => { el.onchange = () => { fn(+el.value); renderAll(); save(); }; };
+$('#lvName').oninput = () => { Lv().name = $('#lvName').value; renderLevels(); save(); };
+function resizeLevel(L, w, h) { w = Math.max(8, Math.min(400, w | 0)); h = Math.max(6, Math.min(200, h | 0)); for (const k of Object.keys(L.layers)) { const a = new Array(w * h).fill(-1), dy = h - L.h; for (let y = 0; y < L.h; y++) for (let x = 0; x < Math.min(w, L.w); x++) { const ny = y + (P.type === 'topdown' ? 0 : dy); if (ny >= 0 && ny < h) a[ny * w + x] = L.layers[k][y * L.w + x]; } L.layers[k] = a; } const dy = P.type === 'topdown' ? 0 : h - L.h; L.things = L.things.map(t => Object.assign(t, { y: t.y + dy })).filter(t => t.x < w && t.y >= 0 && t.y < h); L.w = w; L.h = h; }
+num($('#lvW'), v => { snapshot(); resizeLevel(Lv(), v, Lv().h); }); num($('#lvH'), v => { snapshot(); resizeLevel(Lv(), Lv().w, v); });
+$('#lvBg').oninput = () => { Lv().bg = $('#lvBg').value; draw(); save(); }; $('#lvBgImg').onchange = () => { Lv().bgImg = $('#lvBgImg').value; draw(); save(); };
+$('#gType').onchange = () => { P.type = $('#gType').value; renderAll(); save(); };
+$('#gTile').onchange = async () => { P.tile = +$('#gTile').value; for (const d of P.images) if (d.kind === 'tiles') d.tile = P.tile; await rebuildTiles(); fitView(); renderAll(); save(); };
+num($('#gScale'), v => { P.scale = Math.max(1, Math.min(8, v || 3)); }); num($('#gSpeed'), v => { P.settings.speed = v || 7; }); num($('#gJump'), v => { P.settings.jump = v || 4.2; }); num($('#gGrav'), v => { P.settings.gravity = v || 40; }); num($('#gLives'), v => { P.settings.lives = Math.max(1, v | 0); });
+$('#bAddLvl').onclick = () => { const L = Lv(), n = blankLevel('Level ' + (P.levels.length + 1), L.w, L.h); P.levels.push(n); li = P.levels.length - 1; starterLevel(n); fitView(); renderAll(); save(); };
+$('#bDelLvl').onclick = () => { if (P.levels.length < 2) { toast('You need at least one level'); return; } if (!confirm('Delete "' + Lv().name + '"?')) return; P.levels.splice(li, 1); li = Math.max(0, li - 1); renderAll(); save(); };
+/* play, save, open, export */
+let game = null;
+function check() { const L = Lv(); if (!L.things.some(t => t.k === 'player')) { toast('Put a 🦸 Player start in the level first (⭐ Things)'); return false; } if (!L.things.some(t => t.k === 'goal')) toast('Tip: add a 🏁 Goal so the level can be finished'); return true; }
+$('#bPlay').onclick = () => { if (!P) { toast('Add some art first (or try the sample art)'); return; } if (!check()) return; const pw = $('#play'); pw.hidden = false; pw.innerHTML = ''; game = FizzLevelGame(pw, P, li); const x = document.createElement('button'); x.className = 'btn hot'; x.textContent = '✕ Back to editing (Esc)'; x.style.cssText = 'position:absolute;right:12px;bottom:12px;z-index:5'; x.onclick = stopPlay; pw.append(x); };
+function stopPlay() { if (game) game.stop(); game = null; $('#play').hidden = true; draw(); }
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#play').hidden) stopPlay(); });
+function save() { if (!P) return; try { localStorage.setItem('fizz:levelmaker', JSON.stringify(P)); } catch (e) { /* too big for the browser's storage: Save to a file instead */ } }
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+$('#bSave').onclick = () => { if (!P) return; download((P.name || 'levels').replace(/[^\w-]+/g, '_') + '.fizzlevel.json', JSON.stringify(P), 'application/json'); toast('Saved! Open it again with 📂 Open'); };
+$('#bOpen').onclick = () => $('#openIn').click();
+$('#openIn').onchange = async () => { const f = $('#openIn').files[0]; if (!f) return; try { P = JSON.parse(await f.text()); li = 0; openEditor(); toast('Opened ' + f.name); } catch (e) { toast('That file is not a Level Maker file'); } $('#openIn').value = ''; };
+$('#bExport').onclick = () => {
+  if (!P || !check()) return;
+  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + (P.levels[0].name || 'My game').replace(/</g, '') + '</title>' +
+    '<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap" rel="stylesheet"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}</style></head><body>' +
+    '<script>' + FizzLevelGame.toString() + '\nFizzLevelGame(document.body, ' + JSON.stringify(P).replace(/</g, '\\u003c') + ', 0);<\/script></body></html>';
+  download((P.name || 'my-game').replace(/[^\w-]+/g, '_') + '.html', html, 'text/html'); toast('Exported! Open the file in any browser — on phones too.');
+};
+$('#bNew').onclick = () => { if (P && !confirm('Start again with new art? (Save first if you want to keep these levels.)')) return; P = null; li = 0; undo = []; redo = []; $('#editor').hidden = true; $('#start').hidden = false; };
+/* start screen */
+$$('.kind').forEach(k => { k.onclick = () => { $$('.kind').forEach(x => x.classList.remove('on')); k.classList.add('on'); gameType = k.dataset.type; }; });
+const drop = $('#drop');
+drop.onclick = () => $('#fileIn').click();
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); takeFiles([...e.dataTransfer.files]); });
+$('#fileIn').onchange = () => { const f = [...$('#fileIn').files]; $('#fileIn').value = ''; takeFiles(f); };
+$('#bSample').onclick = async () => { newProject(gameType); await addArt(sampleArt()); const L = P.levels[0]; L.bgImg = P.type === 'platformer' ? (P.images.find(m => m.kind === 'bg') || {}).id || '' : ''; openEditor(); toast('Sample art loaded — paint away!'); };
+try { const old = localStorage.getItem('fizz:levelmaker'); if (old) { $('#bResume').hidden = false; $('#bResume').onclick = () => { P = JSON.parse(old); li = 0; openEditor(); }; } } catch (e) { /* */ }
+window.LevelMaker = { get project() { return P; }, takeFiles, openEditor, play: () => $('#bPlay').click() };
+})();
+</script>
+</body>
+</html>
