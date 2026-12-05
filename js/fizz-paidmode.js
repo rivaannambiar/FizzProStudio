@@ -164,12 +164,24 @@
     notify('🎟️ Sponsor code!', m[2] + '% off everything for ' + m[3].replace('M', ' minutes').replace('H', ' hours').replace('D', ' days'));
     return '✅ ' + m[1] + ': ' + m[2] + '% off until ' + new Date(S.code.until).toLocaleString();
   }
+  /** a new dev password for this computer (only its fingerprint is kept, never the password itself) */
+  function changePw() {
+    modal((box, close) => {
+      const a = el('input', { class: 'pm-field', type: 'password', placeholder: 'New password (8+ letters)', autocomplete: 'new-password' }), b = el('input', { class: 'pm-field', type: 'password', placeholder: 'Type it again', autocomplete: 'new-password' }), out = el('p');
+      box.append(tag(), el('h2', { text: '🔑 New dev password' }), el('p', { text: 'This changes the password on this computer. Write it down somewhere safe!' }), a, b, out,
+        el('div', { class: 'pm-row' }, el('button', { class: 'pm-b no', text: 'Cancel', onclick: dev }), el('button', { class: 'pm-b go', text: 'Save', onclick: async () => {
+          if (a.value.length < 8) { out.textContent = '❌ Make it at least 8 letters long.'; return; }
+          if (a.value !== b.value) { out.textContent = '❌ The two passwords are different.'; return; }
+          S.devHash = await sha(a.value.trim()); save(); notify('🔑 Password changed', 'Use the new one next time.'); dev();
+        } })));
+    });
+  }
   function dev() {
     modal((box, close) => {
       if (!S.dev) {
         const pw = el('input', { class: 'pm-field', type: 'password', placeholder: 'Dev password', autocomplete: 'off' }), out = el('p');
         box.append(tag(), el('h2', { text: '🛠️ Dev panel' }), el('p', { text: 'Want to make sponsor codes? Email ' + DEV_EMAIL + ' and ask for the dev password.' }), pw, out,
-          el('div', { class: 'pm-row' }, el('button', { class: 'pm-b no', text: 'Close', onclick: close }), el('button', { class: 'pm-b go', text: 'Unlock', onclick: async () => { if (await sha(pw.value.trim()) === DEV_HASH) { S.dev = true; save(); dev(); } else out.textContent = '❌ Wrong password. Nice try 😏'; } })));
+          el('div', { class: 'pm-row' }, el('button', { class: 'pm-b no', text: 'Close', onclick: close }), el('button', { class: 'pm-b go', text: 'Unlock', onclick: async () => { if (await sha(pw.value.trim()) === (S.devHash || DEV_HASH)) { S.dev = true; save(); dev(); } else out.textContent = '❌ Wrong password. Nice try 😏'; } })));
         return;
       }
       const name = el('input', { class: 'pm-field', placeholder: 'Code name, like PIZZA', autocomplete: 'off' }), pct = el('input', { class: 'pm-field', type: 'number', min: '1', max: '100', value: '50' });
@@ -180,7 +192,7 @@
         name, el('p', { text: '% off' }), pct, el('p', { text: 'Lasts for' }), el('div', { style: 'display:flex;gap:6px' }, n, unit),
         el('div', { class: 'pm-row' }, el('button', { class: 'pm-b go', text: '➕ Make code', onclick: async () => { const c = await makeCode(name.value, +pct.value, Math.max(1, Math.min(9999, +n.value | 0)) + unit.value); S.devCodes.unshift({ code: c, at: Date.now() }); save(); draw(); } })),
         el('p', { text: 'Your codes:' }), list,
-        el('div', { class: 'pm-row' }, el('button', { class: 'pm-b sm', text: '🤑 +1,000,000 FB', onclick: () => { earn(1000000, 'Dev money printer'); notify('🖨️ Brrr', '+1,000,000 FB'); } }), el('button', { class: 'pm-b sm', text: '🔒 Lock dev panel', onclick: () => { S.dev = false; save(); close(); } }), el('button', { class: 'pm-b no', text: 'Close', onclick: close })));
+        el('div', { class: 'pm-row' }, el('button', { class: 'pm-b sm', text: '🤑 +1,000,000 FB', onclick: () => { earn(1000000, 'Dev money printer'); notify('🖨️ Brrr', '+1,000,000 FB'); } }), el('button', { class: 'pm-b sm', text: '🔑 Change password', onclick: changePw }), el('button', { class: 'pm-b sm', text: '🔒 Lock dev panel', onclick: () => { S.dev = false; save(); close(); } }), el('button', { class: 'pm-b no', text: 'Close', onclick: close })));
     });
   }
 
@@ -230,7 +242,17 @@
     }
     if (Math.random() < 0.015) { const f = FAKE[Math.floor(Math.random() * FAKE.length)]; notify(f[0], f[1]); }
     if (S.plan !== 'ultra' && !open && Math.random() < 0.002) plans();
+    // "bug me constantly": a begging pop-up every 20 seconds (only if you switched it on)
+    if (S.nag && !open && Date.now() - lastNag > 20000) { lastNag = Date.now(); beg(); }
   }, 2000);
+  let lastNag = Date.now();
+  function beg() {
+    const asks = [['🥺 pls subscribe', 'Just one tiny subscription. For me. Please.'], ['😭 we are so broke', 'Our pretend servers are running on 2 potatoes.'], ['💸 UPGRADE NOW', 'Fizz ULTRA Deluxe Gold: now with 0% more gold!'], ['👀 still on Free?', 'Your friends all have Fizz Pro Max (not really).'], ['📢 LIMITED OFFER', 'Ends in 20 seconds. Then starts again in 20 seconds.']];
+    const a = asks[Math.floor(Math.random() * asks.length)];
+    modal((box, close) => box.append(tag(), el('h2', { text: a[0] }), el('p', { text: a[1] }),
+      el('div', { class: 'pm-row' }, el('button', { class: 'pm-b no', text: 'Stop bugging me', onclick: () => { S.nag = false; save(); close(); notify('😌 Okay okay', 'No more pop-ups every 20 seconds.'); } }), el('button', { class: 'pm-b', text: 'No 😤', onclick: close }), el('button', { class: 'pm-b gold', text: '⭐ Plans', onclick: plans }))));
+  }
+  function setNag(on) { S.nag = !!on; save(); lastNag = Date.now(); }
   // when it's OFF: once in a while (not often), it asks to be turned on. "Never ask again" really stops it.
   if (!S.on && !S.neverBeg) setTimeout(() => {
     if (S.on || S.neverBeg || open || Math.random() > 0.5) return;
@@ -245,7 +267,6 @@
     else notify('😌 Paid Mode is off', 'Everything is free again.');
   }
   drawWallet();
-  // Tools menu entry (editor)
-  (Fizz.ToolMenu = Fizz.ToolMenu || []).push(() => ({ label: S.on ? '😂 Paid Mode (meme): ON' : '😂 Paid Mode (meme)', icon: '💸', desc: S.on ? 'Click to turn it off. Everything becomes free again.' : 'Pretend everything costs Fizz Bucks. A joke: no real money.', action: () => toggle() }));
-  Fizz.PaidMode = { toggle, wallet, plans, get on() { return S.on; }, _makeCode: makeCode, _redeem: redeem };
+  // turned on and off in the Hub: Settings › Paid Mode (meme)
+  Fizz.PaidMode = { toggle, wallet, plans, setNag, get nag() { return !!S.nag; }, get on() { return S.on; }, _makeCode: makeCode, _redeem: redeem };
 })();
