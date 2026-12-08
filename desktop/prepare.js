@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const here = __dirname, repo = path.join(here, '..'), site = path.join(here, 'site');
 const dev = process.argv.includes('--dev');
-const COPY = ['index.html', 'play.html', 'community.html', 'assets.html', 'LICENSE', 'app-files.json', 'js', 'css', 'docs'];
+const COPY = ['index.html', 'play.html', 'community.html', 'assets.html', 'level-maker.html', 'LICENSE', 'app-files.json', 'js', 'css', 'docs'];
 if (!dev) {
   fs.rmSync(site, { recursive: true, force: true });
   for (const item of COPY) { const from = path.join(repo, item); if (fs.existsSync(from)) fs.cpSync(from, path.join(site, item), { recursive: true }); }

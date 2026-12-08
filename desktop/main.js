@@ -73,7 +73,7 @@ function newProjectFile(name, dir) {
  * version of the app (DESKTOP_API), checks every fingerprint, and keeps the last good set for when you are offline. */
 const DESKTOP_API = 1;
 const liveRoot = () => path.join(DATA(), 'live');
-const LIVE_OK = /^(index\.html|play\.html|community\.html|assets\.html|(js|css|desktop\/hub)\/[\w\-./ ]+\.(js|css|html|json|svg|png))$/;
+const LIVE_OK = /^(index\.html|play\.html|community\.html|assets\.html|level-maker\.html|(js|css|desktop\/hub)\/[\w\-./ ]+\.(js|css|html|json|svg|png))$/;
 let live = null, nextLive = null;
 /** a newly downloaded set is switched on when a window opens, so no window ever mixes old and new files */
 function useNewestLive() { if (nextLive) { live = nextLive; nextLive = null; } }

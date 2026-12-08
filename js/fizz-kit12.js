@@ -822,7 +822,7 @@ function FizzKit12JModule(Fizz) {
     rt.kit.driving = { o, c, st, hud: null, ent: { o, c, st, spec: K.specs[c.type] } };
     play('switch', 0.6); rt.vm.broadcast('got in ' + o.name);
   }
-  function measure(o, st) { const THREE = T(), box = new THREE.Box3().setFromObject(o.node), wp = o.node.getWorldPosition(new THREE.Vector3()); st.bottom = wp.y - box.min.y; st.halfLen = (box.max.z - box.min.z) / 2; st.halfW = (box.max.x - box.min.x) / 2; }
+  function measure(o, st) { const THREE = T(), box = new THREE.Box3().setFromObject(o.node), wp = o.node.getWorldPosition(new THREE.Vector3()); if (box.isEmpty()) box.setFromCenterAndSize(wp.clone().add(new THREE.Vector3(0, 0.6, 0)), new THREE.Vector3(2, 1.2, 3)); /* an object with no shape still gets a size */ st.bottom = wp.y - box.min.y; st.halfLen = (box.max.z - box.min.z) / 2; st.halfW = (box.max.x - box.min.x) / 2; }
   function rideCam(rt, st, p, yaw, dist, h, dt, fovAdd) {
     const THREE = T(), k = rt.kit.driving; const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     const want = p.clone().addScaledVector(f, -dist).add(new THREE.Vector3(0, h, 0)); k.cpos = k.cpos ? k.cpos.lerp(want, 1 - Math.exp(-5 * dt)) : want;
@@ -4680,7 +4680,7 @@ function FizzKit12XModule(Fizz) {
    * MORE THINGS TO RIDE: planes, a real rocket, hot-air balloons
    * ===================================================================== */
   function enter(rt, o, c, st, type) { const p = rt.player; if (!p || rt.kit.driving) return; if (rt.c12 && rt.c12.rag && K9.endRagdoll) K9.endRagdoll(rt, true); if (p.body && p.bodyInWorld) { rt.world.removeBody(p.body); p.bodyInWorld = false; } p.node.visible = false; rt.kit.driving = { o, c, st, hud: null, ent: { o, c, st, spec: K.specs[type] } }; sfx(rt, 'pop'); }
-  function measure(o, st) { const THREE = T(), box = new THREE.Box3().setFromObject(o.node), wp = o.node.getWorldPosition(new THREE.Vector3()); st.bottom = wp.y - box.min.y; st.halfW = (box.max.x - box.min.x) / 2; }
+  function measure(o, st) { const THREE = T(), box = new THREE.Box3().setFromObject(o.node), wp = o.node.getWorldPosition(new THREE.Vector3()); if (box.isEmpty()) box.setFromCenterAndSize(wp.clone().add(new THREE.Vector3(0, 0.6, 0)), new THREE.Vector3(2, 1.2, 3)); /* an object with no shape still gets a size */ st.bottom = wp.y - box.min.y; st.halfW = (box.max.x - box.min.x) / 2; }
   const keys = rt => ({ f: rt.keys.has('w'), b: rt.keys.has('s'), l: rt.keys.has('a'), r: rt.keys.has('d'), up: rt.keys.has('space'), dn: rt.keys.has('shift') });
   const gh = (x, z) => K8.heightAt ? K8.heightAt(x, z) : 0;
   function setPlayerTo(rt, p) { if (rt.player) rt.setWorldPos(rt.player, new L.Vec(p.x, p.y + 0.6, p.z)); }

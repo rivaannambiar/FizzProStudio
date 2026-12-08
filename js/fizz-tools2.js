@@ -232,12 +232,22 @@ function randomLevel(w, hgt) {
   rows[hgt - 4][2] = 'P'; rows[hgt - 4][w - 3] = 'F'; for (let y = hgt - 3; y < hgt; y++) { rows[y][1] = rows[y][2] = rows[y][3] = '#'; rows[y][w - 2] = rows[y][w - 3] = rows[y][w - 4] = '#'; }
   return rows;
 }
-function buildLevel(sc, lv) { const ed = ED(); const n = buildLevelData(ed.project, sc, lv); try { Fizz.Assets.setProject(ed.project); } catch (e) { /* */ } ed.rebuildScene && ed.rebuildScene(); ed.renderAll && ed.renderAll(); commit(); toast(`Built your level: ${n} blocks. Press Play!`); }
+function buildLevel(sc, lv) { const ed = ED(); const o2 = {}; const n = buildLevelData(ed.project, sc, lv, o2); if (o2.hid && o2.hid.length) setTimeout(() => toast('Switched off the 3D ' + o2.hid.join(' and ') + ' so they don\'t cover your 2D level (tick them in the Hierarchy to bring them back).'), 2600); try { Fizz.Assets.setProject(ed.project); } catch (e) { /* */ } ed.rebuildScene && ed.rebuildScene(); ed.renderAll && ed.renderAll(); commit(); toast(`Built your level: ${n} blocks. Press Play!`); }
 T2.buildLevelData = buildLevelData;
 function buildLevelData(pr, sc, lv, opts) {
   opts = opts || {}; pr.scripts = pr.scripts || []; pr.assets = pr.assets || [];
-  sc.settings = sc.settings || {}; sc.settings.twoD = true;
+  sc.settings = sc.settings || {}; const was2D = !!sc.settings.twoD; sc.settings.twoD = true;
   sc.objects = sc.objects.filter(o => !o.levelTile);
+  // a 3D project turning 2D: hide the big 3D ground and the starter cube (they'd cover the level); they stay in the Hierarchy, switched off
+  const hid = [];
+  if (!was2D) for (const o of sc.objects) {
+    const mr = (o.components || []).find(c => c.type === 'MeshRenderer'), sz = (o.transform && o.transform.scale) || [1, 1, 1];
+    if (!mr || o.active === false) continue;
+    if ((/^ground$/i.test(o.name) && (mr.shape === 'plane' || sz[0] >= 20 || sz[2] >= 20)) || (/^cube$/i.test(o.name) && !(o.components || []).some(c => c.type === 'Script'))) { o.active = false; hid.push(o.name); }
+  }
+  opts.hid = hid;
+  // zoom the camera out so a good chunk of the level fits on screen
+  for (const o of sc.objects) for (const c of (o.components || [])) if (c.type === 'Camera' && c.main !== false && !(+c.size >= 14)) c.size = 16;
   const scr = (name, code) => { let s = pr.scripts.find(x => x.name === name); if (!s) { s = { id: U.id('sc'), name, code, lang: 'fizz' }; pr.scripts.push(s); } else s.code = code; return { type: 'Script', script: s.id, vars: {} }; };
   const S = {
     coin: scr('Level Coin', 'when touch "Player"\n    addMoney 1\n    playSound "coin"\n    destroy\nend\n'),
@@ -426,13 +436,22 @@ T2.tutorial = function () {
 };
 
 /* ======================================================= Tools menu + settings cards */
+/** open one of the site's pages; an older desktop app that doesn't have the page yet opens the website's copy in the browser */
+async function openSitePage(page) {
+  const N = window.fizzNative;
+  if (N && N.isDesktop) {
+    let ok = false; try { ok = (await fetch(page, { method: 'HEAD', cache: 'no-store' })).ok; } catch (e) { /* */ }
+    if (!ok) { let site = 'https://rivaannambiar.github.io/FizzProStudio/'; try { site = (await N.info()).site || site; } catch (e) { /* */ } N.openExternal(site + page); toast('Opened in your web browser'); return; }
+  }
+  window.open(page, '_blank');
+}
 Fizz.ToolMenu = Fizz.ToolMenu || [];
 Fizz.ToolMenu.push(
   { label: 'Character Maker', icon: 'player', desc: '60 options, 8 styles, 2D or 3D', action: () => T2.maker('character') },
   { label: 'Monster Maker', icon: 'sparkle', desc: 'Teeth, horns, eyes, tentacles…', action: () => T2.maker('monster') },
   { label: 'UI editor', icon: 'text', desc: 'Menus, HUD, buttons, bars', action: () => T2.uiEditor() },
   { label: 'Level painter (2D)', icon: 'grid', desc: 'Paint platforms, coins, enemies', action: () => T2.levelPainter() },
-  { label: 'Level Maker (your own art)', icon: 'grid', desc: 'Upload itch.io art, get a level editor for it', action: () => window.open('level-maker.html', '_blank') },
+  { label: 'Level Maker (your own art)', icon: 'grid', desc: 'Upload itch.io art, get a level editor for it', action: () => openSitePage('level-maker.html') },
   { head: 'Test & share' },
   { label: 'Chaos Monkeys', icon: 'player', desc: 'Up to 50 bots test your game', action: () => T2.chaos() },
   { label: 'Publish online', icon: 'globe', desc: 'A link anyone can play', action: () => T2.publish() },

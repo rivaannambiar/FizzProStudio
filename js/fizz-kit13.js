@@ -603,6 +603,17 @@ Level 4: Stone fort
     if (K8.setPlaces) K8.setPlaces(list);
     const d = list[0]; K8.hqSpawn = [d.x - 2, groundRay(rt, d.x - 2, d.z) + 1.6, d.z + 2];
   }
+  /* Bubble Post parts in any project: if a game uses them but has no islands world and no Starter world, act as if it had a Starter world */
+  K.hook('pre', rt => {
+    if (rt._k13auto !== undefined) return;
+    rt._k13auto = false;
+    const K8 = Fizz.Kit12J; if (!K8 || !rt.objects) return;
+    let isle = false;
+    for (const o of rt.objects) for (const e of (o.kitEntries || [])) { const ty = e.c && e.c.type; if (ty === 'IsleWorld' || ty === 'StarterWorld') return; if (/^Isle|^DeliveryPlace$/.test(ty)) isle = true; }
+    if (!isle) return;
+    rt._k13auto = true; K8.heightOverride = (x, z) => groundRay(rt, x, z); collectPlaces(rt, K8);
+  });
+  K.hook('dispose', rt => { const K8 = Fizz.Kit12J; if (rt._k13auto && K8) { K8.heightOverride = null; if (K8.setPlaces) K8.setPlaces(null); K8.hqSpawn = null; } });
   K.def('DeliveryPlace', {
     label: 'Delivery place', cat: 'World', icon: '📮', color: '#ffd23f',
     desc: 'A place parcels can be delivered to (with Isle Jobs and a Starter world). Tick "Depot" on one of them: that is where parcels are picked up and where you start.',

@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const API = 1;
 const repo = path.join(__dirname, '..');
-const OK = /^(index\.html|play\.html|community\.html|assets\.html|(js|css|desktop\/hub)\/[\w\-./ ]+\.(js|css|html|json|svg|png))$/;
+const OK = /^(index\.html|play\.html|community\.html|assets\.html|level-maker\.html|(js|css|desktop\/hub)\/[\w\-./ ]+\.(js|css|html|json|svg|png))$/;
 const files = {};
 const walk = rel => {
   const abs = path.join(repo, rel);
@@ -13,7 +13,7 @@ const walk = rel => {
   if (fs.statSync(abs).isDirectory()) { for (const n of fs.readdirSync(abs).sort()) walk(rel ? rel + '/' + n : n); return; }
   if (OK.test(rel)) files[rel] = crypto.createHash('sha1').update(fs.readFileSync(abs)).digest('hex');
 };
-for (const top of ['index.html', 'play.html', 'community.html', 'assets.html', 'js', 'css', 'desktop/hub']) walk(top);
+for (const top of ['index.html', 'play.html', 'community.html', 'assets.html', 'level-maker.html', 'js', 'css', 'desktop/hub']) walk(top);
 const version = crypto.createHash('sha1').update(JSON.stringify(files)).digest('hex').slice(0, 16);
 const old = (() => { try { return JSON.parse(fs.readFileSync(path.join(repo, 'app-files.json'), 'utf8')); } catch (e) { return null; } })();
 if (old && old.version === version && old.api === API) { console.log('app-files.json is already up to date (' + version + ')'); process.exit(0); }

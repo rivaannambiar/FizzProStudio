@@ -2477,6 +2477,34 @@ function exportGame() {
 /* =====================================================================
  * Menus, shortcuts and wiring
  * ===================================================================== */
+/** the Tools menu in tidy groups (tools added by other files land in the right group by their name) */
+const TOOL_GROUPS = [
+  ['Characters & art', ['Character Maker', 'Monster Maker', 'Weapon maker', 'Boss maker', 'Paint (2D art)', 'Workshop (3D builder)', 'Animation editor', 'Sound Lab']],
+  ['Story & screens', ['Cutscene editor', 'Dialogue editor', 'UI screens', 'UI layout']],
+  ['Levels', ['Level painter (2D)', 'Level Maker', 'Add terrain', 'Fence & wall tool', 'Level check']],
+  ['Code', ['Recipe builder']],
+  ['Test', ['Play full screen', 'Play in a new tab', 'Play from the camera spot', 'Test on phone', 'Chaos Monkeys']],
+  ['Share & online', ['Publish online', 'Embed on a website', 'Community', 'Co-op editing', 'Account & sign-in']],
+  ['Library', ['Asset Library', 'Backpack', 'Free asset finder']],
+  ['Help', ['Guided tour']]
+];
+const TOOL_RENAME = { 'UI editor': ['UI screens (HUD & menus)', 'Screens you show and hide with showUI: HUD, main menu, game over'], 'UI editor…': ['UI layout (drag on screen)', 'Drag text, buttons, bars and pictures onto this scene\'s screen'] };
+function toolsMenu(items) {
+  const bare = l => String(l || '').replace(/^[^A-Za-z0-9]+/, '').replace(/…$/, '').trim();
+  const seen = new Set(), list = [];
+  for (const it of items) {
+    if (!it || !it.label) continue;
+    const r = TOOL_RENAME[it.label]; const x = r ? Object.assign({}, it, { label: r[0], desc: r[1] }) : it;
+    const key = bare(x.label).toLowerCase(); if (seen.has(key)) continue; seen.add(key); list.push(x);
+  }
+  const out = [], used = new Set();
+  for (const [head, names] of TOOL_GROUPS) {
+    const g = []; for (const n of names) for (const it of list) if (!used.has(it) && bare(it.label).toLowerCase().startsWith(n.toLowerCase())) { g.push(it); used.add(it); }
+    if (g.length) out.push({ head }, ...g);
+  }
+  const rest = list.filter(it => !used.has(it)); if (rest.length) out.push({ head: 'More' }, ...rest);
+  return out;
+}
 const MENUS = {
   file: () => [
     { label: 'New project…', icon: 'plus', action: showHub },
@@ -2504,21 +2532,18 @@ const MENUS = {
     { label: 'Scene settings', icon: 'gear', action: () => select(null) }
   ],
   add: () => addMenuItems(null),
-  tools: () => [
-    { head: 'Make' },
+  tools: () => toolsMenu([
     { label: 'Cutscene editor', icon: 'camera', desc: 'Camera moves, dialogue, sounds, black bars', action: () => { const l = S.project.cutscenes || []; if (l.length) openStory('cutscene', l[0].id); else { const it = newStory('cutscene'); openStory('cutscene', it.id); } } },
     { label: 'Dialogue editor', icon: 'text', desc: 'Conversations with choices', action: () => { const l = S.project.dialogues || []; if (l.length) openStory('dialogue', l[0].id); else { const it = newStory('dialogue'); openStory('dialogue', it.id); } } },
     { label: 'Paint (2D art)', icon: 'image', desc: 'Draw sprites and textures, remove backgrounds', action: () => Fizz.Tools && Fizz.Tools.paint() },
     { label: 'Workshop (3D builder)', icon: 'cube', desc: 'Build buildings and props from simple shapes', action: () => Fizz.Tools && Fizz.Tools.workshop() },
     { label: 'Sound Lab', icon: 'sound', desc: 'Record voice lines, trim and add effects', action: () => Fizz.Tools && Fizz.Tools.soundlab() },
     ...(Fizz.ToolMenu || []).map(f => typeof f === 'function' ? f() : f),
-    { head: 'Library' },
     { label: 'Asset Library…', icon: 'sparkle', action: () => openLibrary(null) },
     { label: 'Backpack', icon: 'folder', desc: 'Your things for every project', action: () => { S.btab = 'backpack'; renderBottom(); } },
-    { head: 'Play' },
     { label: 'Play full screen', icon: 'play', action: fullscreenGame },
     { label: 'Play in a new tab', icon: 'export', desc: 'Your game on its own page', action: playInNewTab }
-  ],
+  ]),
   help: () => [
     { label: 'Open the docs', icon: 'book', action: () => window.open('docs/index.html', '_blank') },
     { label: 'Fizz cheat sheet', icon: 'script', desc: 'Every command, with examples', action: () => window.open('docs/reference.html', '_blank') },
