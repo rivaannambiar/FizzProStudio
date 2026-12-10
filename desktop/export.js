@@ -109,7 +109,11 @@ async function macDmg(shell, out, game, tmpRoot) {
     await run('codesign', ['--force', '--deep', '--sign', '-', app]);
     await fsp.symlink('/Applications', path.join(stage, 'Applications'));
     await fsp.rm(out, { force: true });
-    await run('hdiutil', ['create', '-volname', name.slice(0, 27), '-srcfolder', stage, '-ov', '-format', 'UDZO', out]);
+    // hdiutil sometimes says "Resource busy" (the Mac is still scanning the new app): wait and try again
+    for (let i = 0; ; i++) {
+      try { await run('hdiutil', ['create', '-volname', name.slice(0, 27), '-srcfolder', stage, '-ov', '-format', 'UDZO', out]); break; }
+      catch (e) { if (i >= 5 || !/busy|in use|temporarily/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 2000 * (i + 1))); }
+    }
     return out;
   } finally { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); }
 }
