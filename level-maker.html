@@ -49,11 +49,11 @@ select.in,input.in{background:#130d15;border:1px solid var(--line2);border-radiu
 .tools button{border:0;background:none;border-radius:999px;padding:6px 10px;font-weight:800;cursor:pointer;font-size:13px}.tools button.on{background:var(--accent);color:#fff}
 .layers{position:absolute;left:10px;bottom:10px;display:flex;gap:4px;background:#211825ee;border:1px solid var(--line);border-radius:999px;padding:4px;z-index:2}
 .layers button{border:0;background:none;border-radius:999px;padding:5px 10px;font-weight:800;cursor:pointer;font-size:12.5px}.layers button.on{background:var(--accent2);color:#1a1210}
-.status{position:absolute;right:10px;bottom:10px;background:#211825ee;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--muted);z-index:2}
+.status{position:absolute;right:10px;top:10px;max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#211825ee;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--muted);z-index:2}
 .lvls{display:flex;flex-direction:column;gap:4px}.lvls button{text-align:left;border:1px solid var(--line2);background:var(--panel2);border-radius:10px;padding:6px 10px;cursor:pointer;font-weight:800}.lvls button.on{border-color:var(--accent2)}
 .note{color:var(--muted);font-size:12.5px}
 #play{position:fixed;inset:0;z-index:50;background:#000}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#211825;border:1px solid var(--line2);border-radius:999px;padding:8px 16px;font-weight:800;z-index:99;opacity:0;transition:.25s;pointer-events:none}#toast.on{opacity:1}
+#toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#211825;border:1px solid var(--line2);border-radius:999px;padding:8px 16px;font-weight:800;z-index:99;opacity:0;transition:.25s;pointer-events:none}#toast.on{opacity:1}
 @media (max-width:900px){#editor{grid-template-columns:1fr;grid-template-rows:200px 1fr 0}#editor aside.r{display:none}.tips,.kinds{grid-template-columns:1fr}}
 </style>
 </head>
@@ -161,7 +161,7 @@ function FizzLevelGame(host, P, startLevel, opts) {
   win.addEventListener('resize', resize); resize();
   // drawing helpers
   function drawTile(ti, x, y, size) { const t = tileList[ti]; if (!t) return; const im = imgs[t.img]; if (!im || !im.el.complete || !im.el.naturalWidth) return; g.drawImage(im.el, t.sx, t.sy, t.sw, t.sh, Math.floor(x), Math.floor(y), size, size); }
-  function frameOf(id, i) { const im = imgs[id]; if (!im) return null; const d = im.d, n = Math.max(1, d.frames || 1); const fw = d.fw || (im.el.naturalWidth / n), fh = d.fh || im.el.naturalHeight; return { el: im.el, sx: (i % n) * fw, sy: 0, sw: fw, sh: fh }; }
+  function frameOf(id, i) { const im = imgs[id]; if (!im) return null; const d = im.d, n = Math.max(1, d.frames || 1); const fw = d.fw || (im.el.naturalWidth / n), fh = d.fh || im.el.naturalHeight, sp = d.fsp || 0, mg = d.fmg || 0; return { el: im.el, sx: mg + (i % n) * (fw + sp), sy: mg, sw: fw, sh: fh }; }
   function drawThing(th, x, y, w, h, frame, flip) {
     const id = th.img; const f = id ? frameOf(id, frame || 0) : null;
     if (f && f.el.complete && f.el.naturalWidth) { g.save(); if (flip) { g.translate(x + w, y); g.scale(-1, 1); g.drawImage(f.el, f.sx, f.sy, f.sw, f.sh, 0, 0, w, h); } else g.drawImage(f.el, f.sx, f.sy, f.sw, f.sh, x, y, w, h); g.restore(); return; }
@@ -270,32 +270,50 @@ let P = null, gameType = 'platformer';
 const blankLevel = (name, w, h) => ({ name, w, h, bg: P && P.type === 'topdown' ? '#2b2b3a' : '#6fc3ff', bgImg: '', layers: { back: new Array(w * h).fill(-1), ground: new Array(w * h).fill(-1), front: new Array(w * h).fill(-1) }, things: [] });
 
 /* ---------------- reading the art ---------------- */
-const KW = { bg: /(^|[^a-z])(bg|background|backdrop|sky|parallax|clouds?)([^a-z]|$)/i, player: /(player|hero|character|char[^a-z]|knight|adventurer|ninja|warrior|idle|run)/i, enemy: /(enemy|enemies|monster|slime|bat|skeleton|goblin|zombie|ghost|bee|snail|frog|mushroom|spider|orc|boar)/i, item: /(coin|gem|item|pickup|collect|fruit|heart|key|star|diamond|potion|cherry|apple|banana|crystal)/i, deco: /(deco|tree|bush|plant|flower|prop|rock|decor|grass|sign|fence|house)/i, tiles: /(tile|terrain|ground|platform|world|map|block|wall|floor|dungeon)/i };
+const KW = { bg: /(^|[^a-z])(bg|backgrounds?|backdrops?|sky|skies|parallax|clouds?)([^a-z]|$)/i, player: /(player|hero|character|char[^a-z]|knight|adventurer|ninja|warrior|idle|run)/i, enemy: /(enemy|enemies|monster|slime|bat|skeleton|goblin|zombie|ghost|bee|snail|frog|mushroom|spider|orc|boar)/i, item: /(coin|gem|item|pickup|collect|fruit|heart|key|star|diamond|potion|cherry|apple|banana|crystal)/i, deco: /(deco|tree|bush|plant|flower|prop|rock|decor|grass|sign|fence|house)/i, tiles: /(tile|terrain|ground|platform|world|map|block|wall|floor|dungeon)/i };
 function loadImage(url) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; }); }
 function readFile(f) { return new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); }); }
 function pixels(img) { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(0, 0, c.width, c.height); }
-/** guess the tile size: the grid size where picture edges line up best */
-function guessTile(img, name) {
-  const m = /(\d{1,3})\s*x\s*(\d{1,3})/i.exec(name || ''); if (m && +m[1] === +m[2] && +m[1] >= 8 && +m[1] <= 128 && img.naturalWidth % +m[1] === 0) return +m[1];
-  const w = img.naturalWidth, h = img.naturalHeight, d = pixels(img).data;
-  const px = (x, y) => (y * w + x) * 4;
-  let best = 0, bestScore = 0;
-  for (const T of [8, 16, 24, 32, 48, 64]) {
+/** find the grid in a picture: tile size T, the see-through gap between tiles (sp) and the edge margin (mg).
+ *  Handles any size (16, 18, 21, 24…), sheets with 1–2 px gaps, and one-tile pictures. */
+function gridOf(img, name) {
+  const w = img.naturalWidth, h = img.naturalHeight, base = String(name || '').split('/').pop();
+  if (w === h && w <= 64 && !/sheet|map|set|atlas|strip|frames/i.test(base)) return { T: w, sp: 0, mg: 0, single: true };
+  const m = /(\d{1,3})\s*x\s*(\d{1,3})/i.exec(base);
+  const d = pixels(img).data, px = (x, y) => (y * w + x) * 4, A = (x, y) => d[px(x, y) + 3];
+  const fits = (T, sp, mg) => { const cx = (w - 2 * mg + sp) / (T + sp), cy = (h - 2 * mg + sp) / (T + sp); return Number.isInteger(cx) && Number.isInteger(cy) && cx * cy >= 2 ? [cx, cy] : null; };
+  if (m && +m[1] >= 8 && +m[1] <= 128) for (const sp of [0, 1, 2]) for (const mg of [0, 1]) if (fits(+m[1], sp, mg)) return { T: +m[1], sp, mg };
+  const SIZES = [8, 10, 12, 16, 18, 20, 21, 24, 32, 48, 64];
+  // sheets with gaps: every gap column and row must be see-through
+  let best = null;
+  for (const T of SIZES) for (const sp of [1, 2]) for (const mg of [0, 1]) {
+    const c = fits(T, sp, mg); if (!c) continue;
+    let clear = 0, total = 0;
+    for (let k = 0; k < c[0] - 1; k++) for (let g = 0; g < sp; g++) { const x = mg + k * (T + sp) + T + g; for (let y = 0; y < h; y += 2) { total++; if (A(x, y) <= 10) clear++; } }
+    for (let k = 0; k < c[1] - 1; k++) for (let g = 0; g < sp; g++) { const y = mg + k * (T + sp) + T + g; for (let x = 0; x < w; x += 2) { total++; if (A(x, y) <= 10) clear++; } }
+    if (!total || clear / total < 0.97) continue;
+    // the gaps must not just be empty space between nothing: some tiles must have pixels
+    const sc = clear / total + T / 1000; if (!best || sc > best.sc) best = { T, sp, mg, sc };
+  }
+  if (best) return { T: best.T, sp: best.sp, mg: best.mg };
+  // no gaps: the size where colour changes line up on the grid lines
+  let bestT = 0, bestScore = 0;
+  for (const T of SIZES) {
     if (w % T || h % T || (w / T) * (h / T) < 4) continue;
     let edge = 0, inside = 0, ne = 0, ni = 0;
     for (let x = 1; x < w; x++) { const onLine = x % T === 0; for (let y = 0; y < h; y += 2) { const a = px(x - 1, y), b = px(x, y); const diff = Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]) + Math.abs(d[a + 3] - d[b + 3]) * 2; if (onLine) { edge += diff; ne++; } else { inside += diff; ni++; } } }
     const score = (edge / Math.max(1, ne) + 1) / (inside / Math.max(1, ni) + 1) * (T === 16 || T === 32 ? 1.15 : 1);
-    if (score > bestScore) { bestScore = score; best = T; }
+    if (score > bestScore) { bestScore = score; bestT = T; }
   }
-  return best || 16;
+  return { T: bestT || (w === h ? w : 16), sp: 0, mg: 0 };
 }
 function classify(name, img) {
   const n = name.toLowerCase(), w = img.naturalWidth, h = img.naturalHeight;
   if (KW.bg.test(n)) return 'bg';
-  if (/(player|hero|main ?char|playable|protagonist)/i.test(n)) return 'player';
+  if (/(player|hero|main ?char|playable|protagonist|(^|[^a-z])characters?([^a-z]|$))/i.test(n)) return 'player';
   if (KW.enemy.test(n)) return 'enemy';
   if (KW.item.test(n)) return 'item';
-  if (KW.player.test(n) && !KW.tiles.test(n)) return 'player';
+  if (KW.player.test(n)) return 'player';
   if (KW.tiles.test(n)) return 'tiles';
   if (KW.deco.test(n)) return 'deco';
   if (w >= 300 && h >= 160 && w / h > 1.3 && w % 16 && h % 16) return 'bg';
@@ -303,16 +321,23 @@ function classify(name, img) {
   if (w >= 64 && h >= 64 && w % 16 === 0 && h % 16 === 0) return 'tiles';
   return w <= 64 && h <= 64 ? 'deco' : 'tiles';
 }
-/** frames of a sprite strip */
-function framesOf(img, T, name) { const w = img.naturalWidth, h = img.naturalHeight, m = /\((\d{1,3})\s*x\s*(\d{1,3})\)/i.exec(name || ''); if (m && w % +m[1] === 0 && +m[2] <= h) return { frames: w / +m[1], fw: +m[1], fh: +m[2] }; if (w % h === 0) return { frames: w / h, fw: h, fh: h }; if (T && w % T === 0 && h >= T) { return { frames: w / T, fw: T, fh: Math.min(h, T) }; } return { frames: 1, fw: w, fh: h }; }
+/** animation frames: a strip, or the first row of a grid (sheets with many characters: the first 2 frames) */
+function framesOf(img, g, name) {
+  const w = img.naturalWidth, h = img.naturalHeight, m = /\((\d{1,3})\s*x\s*(\d{1,3})\)/i.exec(name || '');
+  if (m && w % +m[1] === 0 && +m[2] <= h) return { frames: w / +m[1], fw: +m[1], fh: +m[2], sp: 0, mg: 0 };
+  if (!(g && g.sp) && w % h === 0 && w / h <= 32) return { frames: w / h, fw: h, fh: h, sp: 0, mg: 0 }; // a strip of square frames
+  if (g && !g.single && (g.sp || h > g.T)) { const cx = Math.round((w - 2 * g.mg + g.sp) / (g.T + g.sp)), cy = Math.round((h - 2 * g.mg + g.sp) / (g.T + g.sp)); return { frames: cy > 1 && cx > 4 ? 2 : cx, fw: g.T, fh: g.T, sp: g.sp, mg: g.mg }; }
+  if (w % h === 0) return { frames: w / h, fw: h, fh: h, sp: 0, mg: 0 };
+  return { frames: 1, fw: w, fh: h, sp: 0, mg: 0 };
+}
 async function addArt(entries) {
   // entries: [{name, url}]
   const added = [];
   for (const e of entries) {
     let img; try { img = await loadImage(e.url); } catch (er) { continue; }
     if (!img.naturalWidth || img.naturalWidth > 4096 || img.naturalHeight > 4096) continue;
-    const kind = classify(e.name, img), T = guessTile(img, e.name), fr = framesOf(img, T, e.name);
-    const d = { id: uid(), name: e.name.split('/').pop(), path: e.name, url: e.url, kind, tile: T, w: img.naturalWidth, h: img.naturalHeight, frames: kind === 'tiles' || kind === 'bg' ? 1 : fr.frames, fw: fr.fw, fh: fr.fh };
+    const kind = classify(e.name, img), g = gridOf(img, e.name), fr = framesOf(img, g, e.name);
+    const d = { id: uid(), name: e.name.split('/').pop(), path: e.name, url: e.url, kind, tile: g.T, gap: g.sp, margin: g.mg, w: img.naturalWidth, h: img.naturalHeight, frames: kind === 'tiles' || kind === 'bg' ? 1 : fr.frames, fw: fr.fw, fh: fr.fh, fsp: fr.sp, fmg: fr.mg };
     P.images.push(d); added.push(d);
   }
   // the most common tile size among tile sheets becomes the grid size
@@ -328,8 +353,8 @@ async function rebuildTiles() {
   const out = [], seen = new Set();
   for (const d of P.images) {
     if (d.kind !== 'tiles') continue;
-    const img = await loadImage(d.url), T = d.tile || P.tile, data = pixels(img);
-    for (let y = 0; y + T <= d.h; y += T) for (let x = 0; x + T <= d.w; x += T) {
+    const img = await loadImage(d.url), T = d.tile || P.tile, sp = d.gap || 0, mg = d.margin || 0, data = pixels(img);
+    for (let y = mg; y + T <= d.h; y += T + sp) for (let x = mg; x + T <= d.w; x += T + sp) {
       let filled = 0, hash = 0;
       for (let yy = 0; yy < T; yy++) for (let xx = 0; xx < T; xx++) { const k = ((y + yy) * d.w + x + xx) * 4; if (data.data[k + 3] > 20) filled++; hash = (hash * 31 + data.data[k] * 7 + data.data[k + 1] * 13 + data.data[k + 2] * 17 + data.data[k + 3]) | 0; }
       if (filled < T * T * 0.04) continue;
@@ -411,12 +436,12 @@ function openEditor() {
   if (!P.levels[0].things.length && !P.levels[0].layers.ground.some(v => v >= 0)) starterLevel(P.levels[0]);
   fitView(); renderAll(); save();
 }
-function fitView() { const r = cv.getBoundingClientRect(), L = Lv(), T = P.tile; view.z = Math.max(0.5, Math.min(4, Math.min(r.width / (L.w * T + 40), r.height / (L.h * T + 40)) * 1.6)); view.x = -20 / view.z; view.y = Math.max(-20, L.h * T - r.height / view.z + 20); }
+function fitView() { const r = cv.getBoundingClientRect(), L = Lv(), T = P.tile; view.z = Math.max(0.5, Math.min(4, Math.min((r.width - 40) / (L.w * T), (r.height - 120) / (L.h * T)) * 1.6)); view.x = -20 / view.z; const top = -60 / view.z; view.y = Math.max(top, L.h * T - (r.height - 60) / view.z); }
 function renderAll() { renderPalette(); renderLayers(); renderLevels(); renderSettings(); draw(); }
 const imgCache = {};
 function imgEl(id) { const d = P.images.find(m => m.id === id); if (!d) return null; if (!imgCache[id]) { const i = new Image(); i.onload = () => { draw(); renderPalette(); }; i.src = d.url; imgCache[id] = i; } return imgCache[id]; }
 function tileCanvas(ti, size) { const c = document.createElement('canvas'); c.width = c.height = size; const t = P.tiles[ti], gg = c.getContext('2d'); gg.imageSmoothingEnabled = false; const e = t && imgEl(t.img); if (e && e.complete) gg.drawImage(e, t.sx, t.sy, t.sw, t.sh, 0, 0, size, size); return c; }
-function thingCanvas(k, size) { const c = document.createElement('canvas'); c.width = c.height = size; const gg = c.getContext('2d'); gg.imageSmoothingEnabled = false; const id = k === 'player' ? P.art.player : k === 'enemy' ? P.art.enemy : k === 'coin' ? P.art.coin : ''; const d = P.images.find(m => m.id === id), e = id && imgEl(id); if (d && e && e.complete) { gg.drawImage(e, 0, 0, d.fw || d.w, d.fh || d.h, 0, 0, size, size); return c; } drawBuiltin(gg, k, size); return c; }
+function thingCanvas(k, size) { const c = document.createElement('canvas'); c.width = c.height = size; const gg = c.getContext('2d'); gg.imageSmoothingEnabled = false; const id = k === 'player' ? P.art.player : k === 'enemy' ? P.art.enemy : k === 'coin' ? P.art.coin : ''; const d = P.images.find(m => m.id === id), e = id && imgEl(id); if (d && e && e.complete) { gg.drawImage(e, d.fmg || 0, d.fmg || 0, d.fw || d.w, d.fh || d.h, 0, 0, size, size); return c; } drawBuiltin(gg, k, size); return c; }
 function drawBuiltin(gg, k, s) { gg.lineWidth = 2; gg.strokeStyle = '#2a1a40'; const C = { player: '#ff7a1a', coin: '#ffd23f', enemy: '#7bd389', spike: '#c9ced6', spring: '#ff5a8a', goal: '#3ddc84' }; gg.fillStyle = C[k] || '#fff'; if (k === 'coin') { gg.beginPath(); gg.arc(s / 2, s / 2, s * 0.3, 0, 7); gg.fill(); gg.stroke(); } else if (k === 'spike') { gg.beginPath(); gg.moveTo(s * 0.1, s * 0.9); gg.lineTo(s / 2, s * 0.2); gg.lineTo(s * 0.9, s * 0.9); gg.closePath(); gg.fill(); gg.stroke(); } else if (k === 'goal') { gg.fillStyle = '#dfe6e9'; gg.fillRect(s * 0.2, 0, s * 0.1, s); gg.fillStyle = '#3ddc84'; gg.beginPath(); gg.moveTo(s * 0.3, s * 0.05); gg.lineTo(s * 0.95, s * 0.22); gg.lineTo(s * 0.3, s * 0.4); gg.fill(); } else if (k === 'enemy') { gg.beginPath(); gg.ellipse(s / 2, s * 0.62, s * 0.4, s * 0.32, 0, 0, 7); gg.fill(); gg.stroke(); } else { gg.fillRect(s * 0.15, s * 0.15, s * 0.7, s * 0.75); gg.strokeRect(s * 0.15, s * 0.15, s * 0.7, s * 0.75); } }
 function renderPalette() {
   const body = $('#palBody'); body.innerHTML = '';
@@ -439,9 +464,15 @@ function renderPalette() {
     for (const d of P.images) {
       const r = document.createElement('div'); r.className = 'im'; const c = document.createElement('canvas'); c.width = c.height = 44; const gg = c.getContext('2d'); gg.imageSmoothingEnabled = false; const e = imgEl(d.id); if (e && e.complete) { const k = Math.min(44 / d.w, 44 / d.h); gg.drawImage(e, (44 - d.w * k) / 2, (44 - d.h * k) / 2, d.w * k, d.h * k); }
       const info = document.createElement('div'); const b = document.createElement('b'); b.textContent = d.name; b.title = d.path; const sel = document.createElement('select'); sel.className = 'in'; for (const [v, t] of [['tiles', '🧩 Tiles'], ['player', '🦸 Player'], ['enemy', '👾 Enemy'], ['item', '🪙 Pickup'], ['bg', '🌄 Background'], ['deco', '🌿 Picture']]) sel.append(new Option(t, v, false, d.kind === v)); sel.onchange = async () => { d.kind = sel.value; await rebuildTiles(); autoThings(); renderAll(); save(); };
-      const sz = document.createElement('select'); sz.className = 'in'; sz.title = 'Tile / frame size'; for (const v of [8, 16, 24, 32, 48, 64, 128]) sz.append(new Option(v + ' px', v, false, d.tile === v)); sz.onchange = async () => { d.tile = +sz.value; if (d.kind !== 'tiles') { d.fw = d.fh = Math.min(+sz.value, d.h); d.frames = Math.max(1, Math.floor(d.w / d.fw)); } await rebuildTiles(); renderAll(); save(); };
+      const SZ = [...new Set([8, 10, 12, 16, 18, 20, 21, 24, 32, 48, 64, 128, d.tile])].sort((a, b) => a - b);
+      const sz = document.createElement('select'); sz.className = 'in'; sz.title = 'Tile / frame size'; for (const v of SZ) sz.append(new Option(v + ' px', v, false, d.tile === v));
+      const gap = document.createElement('select'); gap.className = 'in'; gap.title = 'Gap between tiles'; for (const v of [0, 1, 2, 4]) gap.append(new Option(v ? v + ' px gap' : 'no gap', v, false, (d.gap || 0) === v));
+      const resize = async () => { d.tile = +sz.value; d.gap = +gap.value; if (d.kind !== 'tiles') { d.fw = d.fh = Math.min(d.tile, d.h); d.fsp = d.gap; d.fmg = d.margin || 0; d.frames = Math.max(1, Math.floor((d.w - 2 * d.fmg + d.fsp) / (d.fw + d.fsp))); } await rebuildTiles(); renderAll(); save(); };
+      sz.onchange = resize; gap.onchange = resize;
       const x = document.createElement('button'); x.className = 'btn small'; x.textContent = '✕'; x.title = 'Remove'; x.onclick = async () => { P.images = P.images.filter(m => m !== d); await rebuildTiles(); autoThings(); renderAll(); save(); };
-      const line = document.createElement('div'); line.style.cssText = 'display:flex;gap:4px;margin-top:3px'; line.append(sel, sz); info.append(b, line); r.append(c, info, x); list.append(r);
+      const line = document.createElement('div'); line.style.cssText = 'display:flex;gap:4px;margin-top:3px;flex-wrap:wrap'; line.append(sel, sz, gap);
+      if (d.kind !== 'tiles' && d.kind !== 'bg') { const fr = document.createElement('input'); fr.type = 'number'; fr.min = 1; fr.max = 64; fr.className = 'in'; fr.style.width = '70px'; fr.title = 'How many animation frames (from the left)'; fr.value = d.frames || 1; fr.onchange = () => { d.frames = Math.max(1, Math.min(64, fr.value | 0)); renderPalette(); draw(); save(); }; const lab = document.createElement('small'); lab.textContent = 'frames'; lab.style.alignSelf = 'center'; line.append(fr, lab); }
+      info.append(b, line); r.append(c, info, x); list.append(r);
     }
     const add = document.createElement('button'); add.className = 'btn small'; add.textContent = '➕ Add more art'; add.onclick = () => $('#fileIn').click();
     body.append(add, document.createElement('br'), document.createElement('br'), list);
@@ -452,7 +483,7 @@ function renderLevels() { const box = $('#lvls'); box.innerHTML = ''; P.levels.f
 function renderSettings() {
   const L = Lv(); $('#lvName').value = L.name; $('#lvW').value = L.w; $('#lvH').value = L.h; $('#lvBg').value = L.bg || '#6fc3ff';
   const bs = $('#lvBgImg'); bs.innerHTML = ''; bs.append(new Option('(none)', '')); for (const m of P.images.filter(m => m.kind === 'bg')) bs.append(new Option(m.name, m.id, false, L.bgImg === m.id));
-  $('#gType').value = P.type; const ts = $('#gTile'); ts.innerHTML = ''; for (const v of [8, 16, 24, 32, 48, 64]) ts.append(new Option(v + ' px', v, false, P.tile === v));
+  $('#gType').value = P.type; const ts = $('#gTile'); ts.innerHTML = ''; for (const v of [...new Set([8, 10, 12, 16, 18, 20, 21, 24, 32, 48, 64, P.tile])].sort((a, b) => a - b)) ts.append(new Option(v + ' px', v, false, P.tile === v));
   $('#gScale').value = P.scale; $('#gSpeed').value = P.settings.speed; $('#gJump').value = P.settings.jump; $('#gGrav').value = P.settings.gravity; $('#gLives').value = P.settings.lives;
   $$('[data-pf]').forEach(e => { e.hidden = P.type === 'topdown'; });
 }

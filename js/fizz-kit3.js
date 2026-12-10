@@ -625,7 +625,7 @@ function FizzKit3Module(Fizz) {
     if (k.bots.length) log(rt, `🐒 ${k.bots.length} Chaos Monkeys let loose! Jobs: explorers, finishers, breakers and button-tappers.`); else log(rt, '🐒 Ready. Send the Test Monkey in, drive a monkey, or type an order.');
     return k.bots.length;
   };
-  function log(rt, t) { const k = rt.k3; const s = Math.floor((k.chaosStats ? k.chaosStats.t : 0)); k.chaosLog.push(`[${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}] ${t}`); if (k.chaosLog.length > 300) k.chaosLog.shift(); k.logDirty = true; }
+  function log(rt, t) { const k = rt.k3; if (!k.chaosLog) return; const s = Math.floor((k.chaosStats ? k.chaosStats.t : 0)); k.chaosLog.push(`[${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}] ${t}`); if (k.chaosLog.length > 300) k.chaosLog.shift(); k.logDirty = true; }
   function chaosPanel(rt) {
     const k = rt.k3; if (k.chaosPanel) k.chaosPanel.remove();
     const p = el('div', 'fz3-chaos'); p.addEventListener('pointerdown', e => e.stopPropagation()); p.addEventListener('click', e => e.stopPropagation());
@@ -638,7 +638,7 @@ function FizzKit3Module(Fizz) {
     const stats = el('div', 'st'); p.appendChild(stats);
     const ctl = el('div'); const follow = el('button', '', '🎥 Watch next monkey'), stop = el('button', '', '⏹ Stop all'), copy = el('button', '', '📋 Copy report');
     follow.addEventListener('click', () => { const live = k.bots.filter(b => !b.o.destroyed); if (!live.length) return; const i = k.follow ? (live.indexOf(k.follow) + 1) % (live.length + 1) : 0; k.follow = i < live.length ? live[i] : null; follow.textContent = k.follow ? `🎥 Watching Monkey ${k.follow.id} (next)` : '🎥 Watch next monkey'; });
-    stop.addEventListener('click', () => { K3.pilot(rt, null); K3.drive(rt, null); for (const b of k.bots) if (!b.o.destroyed) rt.destroyObj(b.o); k.bots = []; k.follow = null; if (k.chaosOff) k.chaosOff(); p.remove(); k.chaosPanel = null; });
+    stop.addEventListener('click', () => { K3.pilot(rt, null); K3.drive(rt, null); for (const b of k.bots) if (!b.o.destroyed) rt.destroyObj(b.o); k.bots = []; k.follow = null; if (k.chaosOff) k.chaosOff(); k.chaosOff = null; p.remove(); k.chaosPanel = null; k.chaosLog = null; k.pilot = null; /* forget the old run, so the 🐒 button offers new monkeys again */ });
     copy.addEventListener('click', () => { const s = k.chaosStats; const txt = `Chaos Monkeys report\nBots: ${k.bots.length}\nTime: ${Math.round(s.t)} s\nActions: ${s.actions}\nDoors used: ${s.doors}\nItems grabbed: ${s.items}\nJumps: ${s.jumps}\nFell out of the world: ${s.falls}\nGot stuck: ${s.stuck}\nErrors: ${s.errors}\nExplored: ${k.visited.size} areas\n\n` + k.chaosLog.join('\n'); try { navigator.clipboard.writeText(txt); K.toast(rt, 'Report copied'); } catch (e) { /* */ } });
     ctl.append(follow, stop, copy); p.appendChild(ctl);
     const pil = el('div'); const pst = el('div', 'pst'); Object.assign(pst.style, { font: '700 12px Nunito,sans-serif', color: '#ffd166', margin: '4px 2px', minHeight: '15px' });
@@ -946,7 +946,7 @@ function FizzKit3Module(Fizz) {
     if (rt.player) { const q = rt.posOf(rt.player); g.fillStyle = '#fff'; g.fillRect(sx(q.x) - 3, sz(q.z) - 3, 6, 6); }
     k.chaosStatsEl.innerHTML = '';
     for (const [a, v] of [['⏱ Time', Math.round(s.t) + ' s'], ['🤖 Bots', k.bots.filter(b => !b.o.destroyed).length], ['⚡ Actions', s.actions], ['🚪 Doors', s.doors], ['🎒 Items', s.items], ['🦘 Jumps', s.jumps], ['🧱 Stuck', s.stuck], ['🕳️ Falls', s.falls], ['❌ Errors', s.errors], ['🗺 Explored', k.visited.size + ' areas']]) k.chaosStatsEl.appendChild(el('div', '', a + ': ' + v));
-    if (k.logDirty) { k.logDirty = false; k.chaosLogEl.textContent = k.chaosLog.slice(-60).join('\n'); k.chaosLogEl.style.whiteSpace = 'pre-wrap'; k.chaosLogEl.scrollTop = 1e9; }
+    if (k.logDirty && k.chaosLog && k.chaosLogEl) { k.logDirty = false; k.chaosLogEl.textContent = k.chaosLog.slice(-60).join('\n'); k.chaosLogEl.style.whiteSpace = 'pre-wrap'; k.chaosLogEl.scrollTop = 1e9; }
   }
 
   /* ------------------------------------------------ commands */
