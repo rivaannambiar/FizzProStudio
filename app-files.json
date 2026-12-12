@@ -1,7 +1,7 @@
 {
  "api": 1,
- "version": "b62ffa8cf62c47f0",
- "built": 1797074472250,
+ "version": "79778db1883283ae",
+ "built": 1797074860059,
  "files": {
   "index.html": "1965945fba5776c5300e54bb8ffec7572e5b5cdf",
   "play.html": "eb5493a7677878b0124d5a11c8e97e27d4fa5fc4",
@@ -14,7 +14,7 @@
   "js/fizz-auth.js": "d3312038c58bffa1b83e57053f0a9167a432e0ae",
   "js/fizz-desktop.js": "d21e723be627e10c36758fda9f8eb570eb406100",
   "js/fizz-docs-data.js": "f37b873cd4be6e50211d42f1d32be3f4ad6703b4",
-  "js/fizz-editor.js": "682abdf1aa163260ab110bf3170d7500f157e743",
+  "js/fizz-editor.js": "885bed4ade9473d2328527192145f0760a8090c3",
   "js/fizz-engine.js": "fcef1c22fa48dfa3f21cae37c3e43a70439522ba",
   "js/fizz-kit.js": "991f8cc0fefb43d31ff9edff3c7100a3179f2ba5",
   "js/fizz-kit10.js": "a9e78a28c9f3d64c3769fab291fad2af0fdb36ac",
@@ -53,7 +53,7 @@
   "js/vendor/qrcode.js": "4c79be1679603ef9691b98a90617aa1e534e93ef",
   "css/codemirror.css": "9418deb1a71da46e05221938cb45b272e81d77a5",
   "css/docs.css": "328d99dcf9e305c98a3034175eafc52289aaa661",
-  "css/studio.css": "d5d14e0f02a2d3386deb233a3e1e4f47a2c2e352",
+  "css/studio.css": "6dcb3ecc6858bde79c569404037a2c8192a5d59a",
   "desktop/hub/hub.css": "b18658629d5425c1941dbeb6aac170ef58885651",
   "desktop/hub/hub.js": "b9c0fbed840db91974b572550e1272dff7503bc2",
   "desktop/hub/index.html": "c9550236c5ecbc93c742c0c4f499dbc6b30e3faa"

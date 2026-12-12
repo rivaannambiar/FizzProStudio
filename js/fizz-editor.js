@@ -2061,6 +2061,17 @@ function renderBottom() {
         { label: 'Duplicate', icon: 'copy', action: () => { const c = { id: U.id('sc'), name: uniqueScriptName(s.name + ' copy'), code: s.code, lang: s.lang }; S.project.scripts.push(c); commit(); renderBottom(); } },
         { label: 'Delete', icon: 'trash', action: async () => { if (await confirmBox('Delete script?', `"${s.name}" will be removed from every object that uses it.`, 'Delete')) { S.project.scripts = S.project.scripts.filter(x => x !== s); for (const sc of S.project.scenes) for (const o of sc.objects) o.components = o.components.filter(c => c.script !== s.id); closeScriptTab(s.id); commit(); renderAll(); } } }] });
     });
+    // the code inside the parts this game uses (so every template shows its code, even without scripts)
+    const uses = new Map();
+    for (const sc of S.project.scenes) for (const o of sc.objects) o.components.forEach((c, idx) => { if (!c || c.type === 'Script' || !Fizz.Kit.specs[c.type]) return; const u = uses.get(c.type) || { n: 0, o, c, idx }; u.n++; uses.set(c.type, u); });
+    if (uses.size && Fizz.Kit14) {
+      grid.appendChild(h('div', { class: 'empty-note', style: { gridColumn: '1/-1', textAlign: 'left' }, text: '</> Code inside this game\'s parts (' + uses.size + '). Double-click one to read the real code, or make your own version to change it.' }));
+      [...uses.entries()].sort((x, y) => y[1].n - x[1].n).forEach(([type, u]) => {
+        const mine = (S.project.customParts || []).some(e => e.type === type), label = (Fizz.Kit.specs[type] || {}).label || type;
+        item((mine ? '⭐ ' : '</> ') + label, (mine ? 'your code · ' : 'part code · ') + 'on ' + u.n + ' object' + (u.n > 1 ? 's' : ''), 'script', { key: 'part:' + type, open: () => openPartCode(u.o, u.c, u.idx, true), title: 'Double-click to see the code', menu: [
+          { label: 'See the code', icon: 'script', action: () => openPartCode(u.o, u.c, u.idx, true) }] });
+      });
+    }
   } else if (f === 'prefabs') {
     if (!(S.project.prefabs || []).length) grid.appendChild(h('div', { class: 'empty-note', style: { gridColumn: '1/-1' }, text: 'No prefabs yet. Right-click an object in the Hierarchy and pick "Make prefab". Then spawn copies with spawn("Name").' }));
     (S.project.prefabs || []).forEach(pf => item(pf.name, pf.objects.length + ' part' + (pf.objects.length > 1 ? 's' : ''), 'prefab', { key: pf.id, drag: 'prefab:' + pf.id, open: () => addPrefab(pf.id), title: 'Drag into the scene, or double-click to add', menu: [
@@ -2448,7 +2459,7 @@ function modelThumb(tpl) {
  * ===================================================================== */
 function validProject(p) { return p && Array.isArray(p.scenes) && p.scenes.length && p.scenes.every(s => Array.isArray(s.objects)); }
 /** see how a part works, and make your own version of it (saved in the project, works in exported games) */
-function openPartCode(o, c, idx) {
+function openPartCode(o, c, idx, all) {
   const K14 = Fizz.Kit14, mine = (S.project.customParts || []).find(e => e.type === c.type);
   if (mine) { editPartCode(mine); return; }
   const src = K14.partSource(c.type);
@@ -2461,8 +2472,9 @@ function openPartCode(o, c, idx) {
     const entry = { type: nt, base: c.type, code: K14.customTemplate(c.type, nt) };
     (S.project.customParts = S.project.customParts || []).push(entry);
     const err = K14.defineCustom(entry); if (err) { toast('Could not make it: ' + err, true); return; }
-    const copy = Object.assign({}, c, { type: nt }); o.components[idx] = copy;
-    refreshNode(o); renderInspector(); commit(); toast('⭐ Made "' + nt + '". It works like the original; open it to change the code.');
+    if (all) { for (const sc of S.project.scenes) for (const x of sc.objects) x.components.forEach((k, i) => { if (k && k.type === c.type) { x.components[i] = Object.assign({}, k, { type: nt }); if (V.nodes.get(x.id)) refreshNode(x); } }); }
+    else { const copy = Object.assign({}, c, { type: nt }); o.components[idx] = copy; refreshNode(o); }
+    renderInspector(); renderBottom(); commit(); toast('⭐ Made "' + nt + '"' + (all ? ' for every object that used it' : '') + '. It works like the original; open it to change the code.');
     editPartCode(entry);
   });
 }
