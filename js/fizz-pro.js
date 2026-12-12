@@ -39,7 +39,7 @@
   const base = Fizz.configureRenderer;
   Fizz.configureRenderer = function (r) {
     base(r);
-    r.shadowMap.type = T().PCFSoftShadowMap;
+    r.shadowMap.type = Fizz.softwareGL && Fizz.softwareGL() ? T().PCFShadowMap : T().PCFSoftShadowMap;
     r.toneMappingExposure = 1.08;
     return r;
   };

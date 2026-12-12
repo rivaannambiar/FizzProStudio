@@ -648,6 +648,7 @@ function angryNeighbour() {
   };
   B.light('Sun', [0, 60, 0], 'sun', '#ffd2a6', 1.1, 12, { rot: [35, 40, 0] });
   B.obj('Game Rules', [scr(story), scr(hints), scr(rgb)]);
+  B.obj('Performance', [{ type: 'PerformanceBoost', maxLights: 4, drawDistance: 0, instancing: false, shadowDistance: 0, maxPixelRatio: 0 }]);
   B.ui('Objective', '🎯 …', 'top-left', { fontSize: 21 });
   B.ui('Help', 'H = hint · Q = use magic cube', 'bottom-left', { fontSize: 15, color: '#ffe8c2' });
   // ===== THE STREET =====
@@ -788,7 +789,7 @@ function angryNeighbour() {
   B.box('Furnace Fire', [-11, 0.8, -35.58], [1.2, 0.6, 0.05], '#ff7a1a', null, { noCol: true, mr: { glow: 2 } });
   B.light('Furnace Glow', [-11, 1, -34.8], 'point', '#ff7a1a', 2, 7);
   B.box('Smoke Pipe', [-16.7, 9, -35], [0.8, 18, 0.8], '#5d4037', null, { shape: 'cylinder' });
-  B.obj('Smoke', [scr(script(p, 'Smoke', '# Puffs of smoke out of the big pipe.\nevery 1.5 seconds\n    burst "smoke"\nend\n'))], { position: [-16.7, 18.3, -35] });
+  B.obj('Smoke', [scr(script(p, 'Smoke', '# Puffs of smoke out of the big pipe.\nevery 1.5 seconds\n    burst "smoke", (-16.7, 18.3, -35)\nend\n'))], { position: [-16.7, 18.3, -35] });
   // mannequin room (no door!) with whispers
   for (const [x, z, r] of [[-7, -32.5, 200], [-4, -33, 150], [-6.5, -35.5, 120], [-4.2, -36.8, 210], [-5.5, -34.3, 180]]) manne([x, 0.2, z], r);
   nearZone('Whisper Zone', [-5.5, 1.5, -34.5], [5, 3, 7], { snd: 'ghost', words: '*whisper… whisper…* (the mannequins…?)', gap: 4, stopOn: 'bolt awake' });

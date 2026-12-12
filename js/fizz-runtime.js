@@ -66,10 +66,29 @@ function FizzRuntimeModule(Fizz) {
   }
 
   Fizz.injectRuntimeCSS = injectCSS;
+  /**
+   * Is the browser drawing WITHOUT the graphics card (hardware acceleration off or blocked)? Then every pixel is
+   * slow, so games start lighter (no edge smoothing, simpler shadows, lower resolution) and show a tip once.
+   */
+  let swGL;
+  Fizz.softwareGL = function () {
+    if (swGL !== undefined) return swGL;
+    swGL = false;
+    try {
+      const c = document.createElement('canvas'), gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (gl) {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        Fizz.glName = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+        swGL = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(Fizz.glName);
+        const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+      }
+    } catch (e) { swGL = false; }
+    return swGL;
+  };
   Fizz.configureRenderer = function (renderer) {
     const THREE = Fizz.libs.THREE;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = Fizz.softwareGL() ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -2182,7 +2201,7 @@ function FizzRuntimeModule(Fizz) {
       bootOpts = bootOpts || {};
       const THREE = Fizz.libs.THREE;
       container.style.position = 'fixed'; container.style.inset = '0';
-      const renderer = Fizz.configureRenderer(new THREE.WebGLRenderer({ antialias: true }));
+      const renderer = Fizz.configureRenderer(new THREE.WebGLRenderer({ antialias: !Fizz.softwareGL() }));
       renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
       container.appendChild(renderer.domElement);
       renderer.domElement.style.display = 'block';

@@ -251,7 +251,7 @@ const V = {
 function initView() {
   THREE = Fizz.libs.THREE;
   const vp = $('#viewport');
-  V.renderer = Fizz.configureRenderer(new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false }));
+  V.renderer = Fizz.configureRenderer(new THREE.WebGLRenderer({ antialias: !(Fizz.softwareGL && Fizz.softwareGL()), preserveDrawingBuffer: false }));
   V.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   vp.prepend(V.renderer.domElement);
   V.renderer.domElement.tabIndex = 0;

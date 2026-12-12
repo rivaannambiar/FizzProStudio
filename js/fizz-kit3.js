@@ -326,7 +326,14 @@ function FizzKit3Module(Fizz) {
     dispose() { if (this.points.parent) this.points.parent.remove(this.points); this.geo.dispose(); this.mat.dispose(); }
   }
   K3.System = System;
-  K3.effect = function (rt, preset, at, extra) { const THREE = T(); const s = new System(rt, Object.assign({}, PRESETS[preset] || PRESETS.sparks, { loop: false, rate: 0, burst: (PRESETS[preset] && PRESETS[preset].burst) || 40 }, extra || {})); if (at) { s.at = at.node ? at.node.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(at.x, at.y, at.z); s.emit(0); } s.oneShot = true; s.o.playing = false; if (!PRESETS[preset] || !PRESETS[preset].burst) s.emit(40); ensure(rt).systems.push(s); return s; };
+  K3.effect = function (rt, preset, at, extra) {
+    const THREE = T(), P = PRESETS[preset] || PRESETS.sparks, count = (extra && extra.burst) || P.burst || 40;
+    // make it with no particles first, put it in the right place, THEN fire (it used to fire at the world's centre)
+    const s = new System(rt, Object.assign({}, P, { loop: false, rate: 0 }, extra || {}, { burst: 0 }));
+    if (at) s.at = at.node ? at.node.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(at.x, at.y, at.z);
+    s.emit(count); if (!PRESETS[preset] || !PRESETS[preset].burst) s.emit(40);
+    s.oneShot = true; s.o.playing = false; ensure(rt).systems.push(s); return s;
+  };
   function updateSystems(rt, dt) { const k = rt.k3; for (let i = k.systems.length - 1; i >= 0; i--) { const s = k.systems[i]; const alive = s.update(dt); if (!alive && s.oneShot && s.t > 0.2) { s.dispose(); k.systems.splice(i, 1); } } }
   K.def('Particles', {
     label: 'Particle System', cat: 'Effects', icon: '✨', color: '#ffd166', desc: 'Fire, smoke, sparks, rain, snow, magic, confetti and more. Pick a preset, then change anything.',

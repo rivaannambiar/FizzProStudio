@@ -390,7 +390,15 @@ function FizzKit4Module(Fizz) {
     const r = rt.renderer; if (!r) return;
     const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
     const weak = typeof navigator !== 'undefined' && ((navigator.hardwareConcurrency || 8) <= 4 || /Android|iPhone|iPad|CrOS/i.test(navigator.userAgent || ''));
-    if (!k.perf.started) { k.perf.started = true; k.perf.max = dpr; k.perf.pr = weak ? Math.min(dpr, 1) : r.getPixelRatio(); if (weak) setPR(rt, k.perf.pr); }
+    const soft = !!(Fizz.softwareGL && Fizz.softwareGL());
+    if (!k.perf.started) {
+      k.perf.started = true; k.perf.max = soft ? Math.min(dpr, 1) : dpr; k.perf.pr = soft ? Math.min(dpr, 0.7) : weak ? Math.min(dpr, 1) : r.getPixelRatio(); if (weak || soft) setPR(rt, k.perf.pr);
+      if (soft && (rt.project.game || {}).autoQuality !== false) {
+        // no graphics card: shadows are the most expensive thing, start without them
+        k.perf.shadowsOff = true; rt.scene.traverse(n => { if (n.isLight && n.castShadow) n.castShadow = false; });
+        if (!Fizz._softTip) { Fizz._softTip = true; setTimeout(() => { try { K.toast(rt, '🐢 Your browser is drawing WITHOUT your graphics card, so 3D games are slow. Fix: browser Settings → System → turn ON "Use graphics acceleration when available", then restart the browser.', 9); } catch (e) { /* */ } }, 2500); }
+      }
+    }
     const g = rt.project.game || {};
     if (g.optimize !== false) { try { mergeStatics(rt); } catch (e) { console.warn('Fizz merge skipped:', e); } }
   });
@@ -400,12 +408,15 @@ function FizzKit4Module(Fizz) {
     const pf = k.perf; if (pf.manual) return;
     if (pf.set !== undefined && Math.abs(rt.renderer.getPixelRatio() - pf.set) > 0.01) { pf.manual = true; return; } // the player picked a quality themselves
     const now = performance.now(); if (pf.last) { pf.frames.push(now - pf.last); if (pf.frames.length > 90) pf.frames.shift(); } pf.last = now;
-    if (pf.frames.length < 60 || rt.paused) return;
+    // enough to judge: 60 frames, or 1.5 seconds' worth when the game is very slow (it used to wait 30 s at 2 fps)
+    if (rt.paused || pf.frames.length < 6 || (pf.frames.length < 60 && pf.frames.reduce((a, b) => a + b, 0) < 1500)) return;
     const avg = pf.frames.reduce((a, b) => a + b, 0) / pf.frames.length, fps = 1000 / avg;
     pf.check = (pf.check || 0) + dt; if (pf.check < 1.5) return; pf.check = 0;
     if (fps < 45) {
-      if (pf.pr > 0.6) setPR(rt, Math.max(0.55, +(pf.pr - 0.2).toFixed(2)));
+      // first a little sharpness, then shadows (they cost a lot and are missed less than a blurry screen), then more sharpness
+      if (pf.pr > 0.85) setPR(rt, Math.max(0.8, +(pf.pr - (fps < 20 ? 0.35 : 0.2)).toFixed(2)));
       else if (!pf.shadowsOff) { pf.shadowsOff = true; rt.scene.traverse(n => { if (n.isLight && n.castShadow) { n.castShadow = false; } }); }
+      else if (pf.pr > 0.6) setPR(rt, Math.max(0.55, +(pf.pr - 0.15).toFixed(2)));
       pf.frames.length = 0;
     } else if (fps > 57 && pf.pr < pf.max) { pf.good++; if (pf.good > 4) { pf.good = 0; setPR(rt, Math.min(pf.max, +(pf.pr + 0.15).toFixed(2))); pf.frames.length = 0; } }
   });

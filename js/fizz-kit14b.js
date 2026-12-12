@@ -526,22 +526,52 @@ function FizzKit14bModule(Fizz) {
   K.def('PerformanceBoost', {
     label: 'Performance boost (big worlds)', cat: 'World', icon: '⚡', color: '#ffd23f',
     desc: 'For huge games: hides things far away (draw distance), draws hundreds of identical objects (trees, crates, fences) as one, and skips shadows far away. Put one in the scene.',
-    defaults: { drawDistance: 180, instancing: true, minCopies: 8, shadowDistance: 70, maxPixelRatio: 1.5 },
-    fields: [{ k: 'drawDistance', label: 'Draw distance (m, 0 = all)', type: 'number', step: 10, min: 0 }, { k: 'instancing', label: 'Draw copies as one', type: 'bool' }, { k: 'minCopies', label: '…when there are at least', type: 'number', step: 1, min: 2 }, { k: 'shadowDistance', label: 'Shadows up to (m)', type: 'number', step: 10, min: 0 }, { k: 'maxPixelRatio', label: 'Max sharpness (pixel ratio)', type: 'number', step: 0.25, min: 0.5 }],
+    defaults: { drawDistance: 180, instancing: true, minCopies: 8, shadowDistance: 70, maxPixelRatio: 1.5, maxLights: 0 },
+    fields: [{ k: 'maxLights', label: 'Lamps lit at once (0 = all)', type: 'number', step: 1, min: 0 }, { k: 'drawDistance', label: 'Draw distance (m, 0 = all)', type: 'number', step: 10, min: 0 }, { k: 'instancing', label: 'Draw copies as one', type: 'bool' }, { k: 'minCopies', label: '…when there are at least', type: 'number', step: 1, min: 2 }, { k: 'shadowDistance', label: 'Shadows up to (m)', type: 'number', step: 10, min: 0 }, { k: 'maxPixelRatio', label: 'Max sharpness (pixel ratio)', type: 'number', step: 0.25, min: 0.5 }],
     init(rt, o, c, st) { st.t = 0; st.list = null; st.done = false; try { if (rt.renderer && +c.maxPixelRatio) rt.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, +c.maxPixelRatio)); } catch (e) { /* */ } },
     update(rt, o, c, st, dt) {
       const THREE = T();
       if (!st.done && rt.time > 0.3) { st.done = true; if (c.instancing !== false) st.inst = instanceCopies(rt, +c.minCopies || 8); }
+      if (+c.maxLights > 0 && rt.camera) lightBudget(rt, st, Math.round(+c.maxLights), rt.camera.getWorldPosition(new THREE.Vector3()));
       st.t -= dt; if (st.t > 0 || !rt.camera) return; st.t = 0.3;
       const cp = rt.camera.getWorldPosition(new THREE.Vector3()), dd = +c.drawDistance || 0, sd = +c.shadowDistance || 0;
       for (const x of rt.objects) {
         if (x.destroyed || x === rt.player || x.instanced || !x.node.userData.mesh) continue;
         const d = x.node.getWorldPosition(new THREE.Vector3()).distanceTo(cp);
         const far = dd > 0 && d > dd; if (x.k14far !== far) { x.k14far = far; x.node.userData.mesh.visible = !far; }
-        if (sd > 0) { const m = x.node.userData.mesh, cast = d < sd; if (m.k14cast !== cast) { m.k14cast = cast; m.traverse(n => { if (n.isMesh) n.castShadow = cast && n.userData.k14cast0 !== false; }); } }
+        if (sd > 0) { const m = x.node.userData.mesh, cast = d < sd; if (m.k14cast !== cast) { m.k14cast = cast; m.traverse(n => { if (n.isMesh) { if (n.userData.k14cast0 === undefined) n.userData.k14cast0 = n.castShadow; n.castShadow = cast && n.userData.k14cast0 !== false; } }); } }
       }
     }
   });
+  /**
+   * Light budget: every lamp costs time for every pixel on screen, so 30+ lamps make games crawl.
+   * Only the N lamps nearest the camera really shine (a fixed set of N lights that move to them); far ones wait their turn.
+   */
+  function lightBudget(rt, st, max, cp) {
+    const THREE = T(), lb = st.lb || (st.lb = { pool: [], src: [], scan: 0, slot: new Map(), v: new THREE.Vector3() });
+    if (--lb.scan <= 0) {
+      lb.scan = 60;
+      const known = new Set(lb.src);
+      rt.scene.traverse(n => { if (n.isPointLight && !n.userData.k14pool && !known.has(n)) { lb.src.push(n); n.userData.k14want = n.visible; } });
+      lb.src = lb.src.filter(n => n.parent);
+      while (lb.pool.length < max) { const L = new THREE.PointLight(0xffffff, 0, 10, 2); L.userData.k14pool = true; L.castShadow = false; rt.scene.add(L); lb.pool.push(L); }
+    }
+    const cand = [];
+    for (const n of lb.src) {
+      if (n.visible) { n.userData.k14want = true; n.visible = false; } // turned on (by the game or a script): we light it through the pool instead
+      if (!n.userData.k14want || !n.parent) continue;
+      let p = n.parent, on = true; while (p) { if (!p.visible) { on = false; break; } p = p.parent; }
+      if (!on || !(n.intensity > 0)) continue;
+      const w = n.getWorldPosition(lb.v);
+      cand.push({ n, d: w.distanceTo(cp) - (n.distance || 0) * 0.5, x: w.x, y: w.y, z: w.z });
+    }
+    cand.sort((a, b) => a.d - b.d);
+    const pick = cand.slice(0, max), chosen = new Set(pick.map(c => c.n)), used = new Set();
+    for (const [n, i] of lb.slot) { if (!chosen.has(n)) lb.slot.delete(n); else used.add(i); }
+    for (const c of pick) if (!lb.slot.has(c.n)) { let i = 0; while (used.has(i)) i++; lb.slot.set(c.n, i); used.add(i); }
+    for (const L of lb.pool) L.intensity = 0;
+    for (const c of pick) { const L = lb.pool[lb.slot.get(c.n)]; if (!L) continue; L.position.set(c.x, c.y, c.z); L.color.copy(c.n.color); L.intensity = c.n.intensity; L.distance = c.n.distance; L.decay = c.n.decay; }
+  }
   function instanceCopies(rt, min) {
     const THREE = T(), groups = new Map();
     for (const o of rt.objects) {
