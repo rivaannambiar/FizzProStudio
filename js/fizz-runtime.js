@@ -1350,6 +1350,10 @@ function FizzRuntimeModule(Fizz) {
       else { cam.getWorldDirection(focus); focus.multiplyScalar(12).add(cam.position); }
       Fizz.Build.frameUpdate(this.scene, cam, focus);
       Fizz.Build.lightBudget(this.scene, cam);
+      // under 60 fps, the sun's shadow map is redrawn every other frame: still things look identical and a moving
+      // shadow one frame late can't be seen. Back to every frame when the game is fast.
+      { const sm = this.renderer.shadowMap, now = performance.now(), fdt = this._rl ? now - this._rl : 16; this._rl = now; this._ft = this._ft ? this._ft * 0.9 + fdt * 0.1 : fdt;
+        if (this._ft < 17.5 || fdt > 250) sm.autoUpdate = true; else { sm.autoUpdate = false; this._sf = ((this._sf || 0) + 1) % 2; if (this._sf === 0) sm.needsUpdate = true; } }
       if (!(this.renderOverride && this.renderOverride(cam)) && !(Fizz.Pro && Fizz.Pro.render(this, cam))) Fizz.Build.renderCulled(this.renderer, this.scene, cam);
       if (Fizz.Kit && this.kit) Fizz.Kit.render(this);
     }
