@@ -536,9 +536,9 @@ function FizzKit14bModule(Fizz) {
       st.t -= dt; if (st.t > 0 || !rt.camera) return; st.t = 0.3;
       const cp = rt.camera.getWorldPosition(new THREE.Vector3()), dd = +c.drawDistance || 0, sd = +c.shadowDistance || 0;
       for (const x of rt.objects) {
-        if (x.destroyed || x === rt.player || x.instanced || !x.node.userData.mesh) continue;
+        if (x.destroyed || x === rt.player || x.instanced || !x.node.userData.mesh || x.node.userData.mesh.userData.fzMergedAway) continue; // merged into scenery: must stay hidden (it used to be drawn twice)
         const d = x.node.getWorldPosition(new THREE.Vector3()).distanceTo(cp);
-        const far = dd > 0 && d > dd; if (x.k14far !== far) { x.k14far = far; x.node.userData.mesh.visible = !far; }
+        const far = dd > 0 && d > dd; if (dd > 0 && x.k14far !== far) { x.k14far = far; x.node.userData.mesh.visible = !far; }
         if (sd > 0) { const m = x.node.userData.mesh, cast = d < sd; if (m.k14cast !== cast) { m.k14cast = cast; m.traverse(n => { if (n.isMesh) { if (n.userData.k14cast0 === undefined) n.userData.k14cast0 = n.castShadow; n.castShadow = cast && n.userData.k14cast0 !== false; } }); } }
       }
     }

@@ -466,7 +466,7 @@ function FizzKit4Module(Fizz) {
       const big = new THREE.Mesh(geo, list[0].material); big.castShadow = list[0].castShadow; big.receiveShadow = list[0].receiveShadow; big.name = 'Fizz merged scenery'; big.userData.fizzMerged = true;
       rt.scene.add(big);
       // the originals are hidden and never move: stop three.js recalculating them every frame (anything that moves one unfreezes it)
-      for (const mesh of list) { mesh.visible = false; mesh.updateMatrix(); mesh.matrixAutoUpdate = false; const ow = mesh.userData.fzOwner; if (ow && ow.node) { ow.node.updateMatrix(); ow.node.matrixAutoUpdate = false; } }
+      for (const mesh of list) { mesh.visible = false; mesh.userData.fzMergedAway = true; mesh.updateMatrix(); mesh.matrixAutoUpdate = false; const ow = mesh.userData.fzOwner; if (ow && ow.node) { ow.node.updateMatrix(); ow.node.matrixAutoUpdate = false; } }
       merged++; saved += list.length - 1;
     }
     void words;
