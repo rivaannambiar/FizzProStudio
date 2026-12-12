@@ -982,26 +982,60 @@ function FizzEngineModule(Fizz) {
       return node;
     },
     /** Every frame: point sprites at the camera, keep suns' shadows near the action. */
+    /**
+     * Draw the scene, skipping things too small to see (under ~1.5 pixels on screen) — big worlds get far fewer
+     * draw calls, and you can't tell the difference. Everything is put back right after drawing.
+     */
+    /** Lists of suns, camera-facing sprites and meshes in a scene, refreshed when things are added (or every 0.7 s) instead of searching every node every frame. */
+    index(scene) {
+      const now = performance.now(); let ix = scene.userData._fzIx;
+      if (!ix || ix.n !== scene.children.length || now - ix.at > 700) {
+        ix = scene.userData._fzIx = { n: scene.children.length, at: now, suns: [], bills: [], meshes: [] };
+        scene.traverse(o => { if (o.isDirectionalLight && o.userData.isSun) ix.suns.push(o); const b = o.userData.billboard; if (b && b !== 'none') ix.bills.push(o); if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry && o.frustumCulled !== false) ix.meshes.push(o); });
+      }
+      return ix;
+    },
+    renderCulled(renderer, scene, camera, px) {
+      const THREE = T(); px = px || 1.5;
+      if (!camera.isPerspectiveCamera) return renderer.render(scene, camera);
+      const list = this._cullList || (this._cullList = []), hid = this._cullHid || (this._cullHid = []);
+      list.length = 0; hid.length = 0;
+      for (const o of this.index(scene).meshes) if (o.visible && o.parent) list.push(o);
+      if (list.length < 400) return renderer.render(scene, camera);
+      scene.updateMatrixWorld(); camera.updateMatrixWorld();
+      const cp = this._cp || (this._cp = new THREE.Vector3()), c = this._cc || (this._cc = new THREE.Vector3());
+      cp.setFromMatrixPosition(camera.matrixWorld);
+      const h = renderer.domElement.height || 600, k = h / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / (camera.zoom || 1);
+      for (const m of list) {
+        const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const bs = g.boundingSphere; if (!bs || !Number.isFinite(bs.radius)) continue;
+        c.copy(bs.center).applyMatrix4(m.matrixWorld);
+        const e = m.matrixWorld.elements, sc = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
+        const d = c.distanceTo(cp) - bs.radius * sc;
+        if (d > 0 && bs.radius * sc * k / d < px) { m.visible = false; hid.push(m); }
+      }
+      const au = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false; // already updated above
+      try { renderer.render(scene, camera); } finally { scene.matrixWorldAutoUpdate = au; for (const m of hid) m.visible = true; }
+    },
     frameUpdate(scene, camera, focus) {
       const THREE = T();
       const cp = camera.getWorldPosition(new THREE.Vector3()), wp = new THREE.Vector3(), pq = new THREE.Quaternion(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
       const camQ = camera.getWorldQuaternion(new THREE.Quaternion());
-      scene.traverse(o => {
+      for (const o of this.index(scene).bills) {
         const b = o.userData.billboard;
-        if (!b || b === 'none' || !o.parent) return;
+        if (!b || b === 'none' || !o.parent) continue;
         o.parent.getWorldQuaternion(pq);
         if (b === 'full') q.copy(camQ);
         else { o.getWorldPosition(wp); q.setFromAxisAngle(up, Math.atan2(cp.x - wp.x, cp.z - wp.z)); }
         o.quaternion.copy(pq.invert().multiply(q));
-      });
+      }
       this.updateSuns(scene, focus);
     },
     /** Keep each sun's shadow box centered on what the camera is looking at. */
     updateSuns(scene, focus) {
       const THREE = T();
       const dir = new THREE.Vector3(), q = new THREE.Quaternion(), p = new THREE.Vector3();
-      scene.traverse(o => {
-        if (!o.isDirectionalLight || !o.userData.isSun || !o.parent) return;
+      for (const o of this.index(scene).suns) {
+        if (!o.isDirectionalLight || !o.userData.isSun || !o.parent) continue;
         const node = o.parent;
         node.getWorldQuaternion(q);
         dir.set(0, 0, 1).applyQuaternion(q).normalize();
@@ -1011,7 +1045,7 @@ function FizzEngineModule(Fizz) {
         o.updateMatrixWorld(true);
         o.target.position.copy(o.worldToLocal(focus.clone()));
         o.target.updateMatrixWorld(true);
-      });
+      }
     }
   };
 
@@ -1130,7 +1164,7 @@ function FizzEngineModule(Fizz) {
       const u = sky.userData;
       if (!u.sun.visible) return;
       let sun = null;
-      scene.traverse(o => { if (!sun && o.isDirectionalLight && o.userData.isSun) sun = o; });
+      for (const o of Fizz.Build.index(scene).suns) if (o.parent) { sun = o; break; }
       if (!sun) { u.sun.visible = false; return; }
       const THREE = T();
       const q = new THREE.Quaternion();

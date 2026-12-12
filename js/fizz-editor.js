@@ -197,13 +197,31 @@ function commit(label) {
 const commitSoon = U.debounce(() => commit(), 350);
 function restore(snap) {
   const d = JSON.parse(snap);
+  const before = scene(), beforeSet = before && JSON.stringify(before.settings || {}), beforeObjs = before ? before.objects : [];
   Object.assign(S.project, d);
   lastSnap = snap;
   if (!S.project.scenes.find(s => s.id === S.sceneId)) S.sceneId = S.project.scenes[0].id;
   if (S.sel && !byId(S.sel)) S.sel = null;
   for (const id of S.openScripts.slice()) if (!scriptById(id)) closeScriptTab(id);
   Code.syncDocs();
-  rebuildScene(); renderAll(); markDirty();
+  const now = S.project.scenes.find(x => x.id === S.sceneId);
+  if (!(before && now && now.id === before.id && JSON.stringify(now.settings || {}) === beforeSet && patchScene(beforeObjs, now.objects))) rebuildScene();
+  renderAll(); markDirty();
+}
+/** Undo/redo in big scenes: only rebuild the objects that changed, instead of the whole 3D scene. */
+function patchScene(oldList, newList) {
+  if (!THREE || !V.scene || !V.nodes) return false;
+  const oldById = new Map(oldList.map(o => [o.id, o])), newIds = new Set(newList.map(o => o.id)), changed = new Set();
+  for (const o of newList) { const was = oldById.get(o.id); if (!was || !V.nodes.get(o.id) || JSON.stringify(was) !== JSON.stringify(o)) changed.add(o.id); }
+  let gone = 0; for (const o of oldList) if (!newIds.has(o.id)) gone++;
+  if (changed.size + gone > Math.max(40, newList.length * 0.3)) return false;
+  const drop = id => { const n = V.nodes.get(id); if (n && n.parent) n.parent.remove(n); V.nodes.delete(id); V.icons.delete(id); };
+  for (const o of oldList) if (!newIds.has(o.id)) drop(o.id);
+  for (const id of changed) drop(id);
+  for (const o of newList) if (changed.has(o.id)) buildNode(o);
+  for (const o of newList) if (changed.has(o.id) || (o.parent && changed.has(o.parent))) linkNode(o);
+  attachGizmo(); renderUIPreview(); apply2D();
+  return true;
 }
 function undo() { if (S.playing) return toast('Stop the game first to undo.'); if (!S.history.length) return toast('Nothing to undo'); S.future.push(lastSnap); restore(S.history.pop()); }
 function redo() { if (S.playing) return; if (!S.future.length) return toast('Nothing to redo'); S.history.push(lastSnap); restore(S.future.pop()); }
@@ -281,7 +299,9 @@ function rebuildScene() {
   Fizz.Sky.apply(V.sky, V.scene, Object.assign(Fizz.defaultSceneSettings(), scene().settings || {}), V.hemi);
   V.grid = makeGrid(); V.grid.visible = S.showGrid; V.scene.add(V.grid);
   Fizz.Assets.setProject(S.project);
+  V.kidSet = new Set(objs().map(o => o.parent).filter(Boolean));
   for (const o of objs()) buildNode(o);
+  V.kidSet = null;
   for (const o of objs()) linkNode(o);
   if (V.gizmo) V.scene.add(V.gizmo.getHelper());
   V.selBox = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#5cc8ff')); V.selBox.visible = false; V.selBox.userData.editorIcon = true;
@@ -311,7 +331,7 @@ function buildNode(o) {
   const lc = U.comp(o, 'Light'), cam = U.comp(o, 'Camera'), mr = U.comp(o, 'MeshRenderer');
   const isUI = isUIObj(o);
   let kind = null;
-  if (lc) kind = lc.kind === 'sun' ? 'sun' : lc.kind; else if (cam) kind = 'camera'; else if (!mr && !isUI && !U.comp(o, 'PlayerController') && !objs().some(x => x.parent === o.id)) kind = kitIconFor(o) || 'empty';
+  if (lc) kind = lc.kind === 'sun' ? 'sun' : lc.kind; else if (cam) kind = 'camera'; else if (!mr && !isUI && !U.comp(o, 'PlayerController') && !(V.kidSet ? V.kidSet.has(o.id) : objs().some(x => x.parent === o.id))) kind = kitIconFor(o) || 'empty';
   if (kind) { const ic = makeIconSprite(kind); ic.visible = S.showIcons; node.add(ic); V.icons.set(o.id, ic); }
   if (isUI) node.visible = false;
   addPathLine(o, node);
@@ -550,7 +570,7 @@ function frame(now) {
       const b = new THREE.Box3().setFromObject(node, true);
       V.selBox.visible = !b.isEmpty(); if (!b.isEmpty()) { V.selBox.box.copy(b.expandByScalar(0.03)); }
     } else if (V.selBox) V.selBox.visible = false;
-    V.renderer.render(V.scene, V.camera);
+    Fizz.Build.renderCulled(V.renderer, V.scene, V.camera);
     if (V.viewHelper) { V.renderer.autoClear = false; V.viewHelper.render(V.renderer); V.renderer.autoClear = true; }
   }
   const info = $('#vp-info');
@@ -735,20 +755,36 @@ function renderTree() {
   const q = ($('#hier-search').value || '').trim().toLowerCase();
   tree.innerHTML = '';
   tree.appendChild(h('div', { class: 'hier-scene' }, icon('scene'), scene().name));
+  // children of every object, worked out once (big scenes used to rescan the whole list for every object)
+  const kidsOf = new Map();
+  for (const o of objs()) { const k = o.parent || null; let l = kidsOf.get(k); if (!l) kidsOf.set(k, l = []); l.push(o); }
   const rows = [];
   const walk = (parentId, depth) => {
-    for (const o of childrenOf(parentId)) {
-      const kids = childrenOf(o.id);
+    for (const o of kidsOf.get(parentId) || []) {
+      const kids = kidsOf.get(o.id) || [];
       const match = !q || o.name.toLowerCase().includes(q);
-      if (match || q) {
-        if (match) rows.push({ o, depth: q ? 0 : depth, kids: kids.length });
-      }
+      if (match) rows.push({ o, depth: q ? 0 : depth, kids: kids.length });
       if (kids.length && (q || !S.collapsed.has(o.id))) walk(o.id, depth + 1);
     }
   };
   walk(null, 0);
   if (!rows.length) tree.appendChild(h('div', { class: 'empty-note', text: q ? 'Nothing matches.' : 'This scene is empty. Click + to add something.' }));
-  for (const { o, depth, kids } of rows) {
+  if (rows.length <= 300) { for (const r of rows) tree.appendChild(treeRow(r.o, r.depth, r.kids)); return; }
+  // big scenes: only the rows you can see are made, the rest appear as you scroll
+  const RH = 26, box = h('div', { class: 'tree-virt', style: { position: 'relative', height: rows.length * RH + 'px' } });
+  tree.appendChild(box);
+  V.treeVirt = { rows, box, RH, from: -1, to: -1 };
+  if (!tree._virtScroll) { tree._virtScroll = true; tree.addEventListener('scroll', () => { if (V.treeVirt && V.treeVirt.box.isConnected) drawTreeWindow(); }, { passive: true }); }
+  drawTreeWindow(true);
+}
+function drawTreeWindow(force) {
+  const tree = $('#tree'), T = V.treeVirt; if (!tree || !T) return;
+  const top = tree.scrollTop - T.box.offsetTop, from = Math.max(0, Math.floor(top / T.RH) - 15), to = Math.min(T.rows.length, Math.ceil((top + tree.clientHeight) / T.RH) + 15);
+  if (!force && from === T.from && to === T.to) return;
+  T.from = from; T.to = to; T.box.innerHTML = '';
+  for (let i = from; i < to; i++) { const r = T.rows[i], row = treeRow(r.o, r.depth, r.kids); row.style.position = 'absolute'; row.style.left = '0'; row.style.right = '0'; row.style.top = (i * T.RH) + 'px'; T.box.appendChild(row); }
+}
+function treeRow(o, depth, kids) {
     const scripts = o.components.filter(c => c.type === 'Script').length;
     const row = h('div', { class: 'row' + (S.sel === o.id ? ' sel' : '') + (o.active === false ? ' inactive' : '') + (S.collapsed.has(o.id) ? ' closed' : ''), draggable: 'true', style: { paddingLeft: (6 + depth * 14) + 'px' }, 'data-id': o.id },
       kids ? h('button', { class: 'tw', title: 'Show or hide children', onclick: e => { e.stopPropagation(); S.collapsed.has(o.id) ? S.collapsed.delete(o.id) : S.collapsed.add(o.id); renderTree(); } }, icon('chev')) : h('span', { class: 'tw' }),
@@ -772,8 +808,7 @@ function renderTree() {
       if (asset) { const [k, id] = asset.split(':'); if (k === 'script') attachScript(o.id, id); else if (k === 'texture') applyTexture(o.id, id); return; }
       if (dragId) moveObject(dragId, o.id, mode);
     });
-    tree.appendChild(row);
-  }
+    return row;
 }
 function wireTreeDrop() {
   const tree = $('#tree');
@@ -1346,7 +1381,8 @@ function fieldRow(o, c, f, root) {
     }
     case 'pattern': {
       input = h('div', { class: 'pattern-swatch' }, Fizz.Patterns.list.map(p => {
-        const b = h('button', { class: c.pattern === p || (!c.pattern && p === 'none') ? 'on' : '', title: p, style: p === 'none' ? { background: c.color || '#ccc' } : { backgroundImage: `url(${patternThumb(p, c.color)})` } }, h('span', { text: p }));
+        const b = h('button', { class: c.pattern === p || (!c.pattern && p === 'none') ? 'on' : '', title: p, style: p === 'none' ? { background: c.color || '#ccc' } : {} }, h('span', { text: p }));
+        if (p !== 'none') lazyPatternThumb(b, p, c.color);
         b.addEventListener('click', () => set(p));
         return b;
       }));
@@ -1526,6 +1562,13 @@ async function removeBgFor(o, c) {
   } catch (e) { toast('Could not remove the background: ' + e.message, true); }
 }
 const patThumbs = new Map();
+/** Pattern previews take a moment to draw: the Inspector shows first, then they fill in (a few per frame). */
+const patQueue = [];
+function lazyPatternThumb(el, p, color) {
+  const k = p + color; if (patThumbs.has(k)) { el.style.backgroundImage = `url(${patThumbs.get(k)})`; return; }
+  patQueue.push([el, p, color]);
+  if (patQueue.length === 1) requestAnimationFrame(function pump() { const t = performance.now(); while (patQueue.length && performance.now() - t < 8) { const [e, pp, cc] = patQueue.shift(); if (e.isConnected) e.style.backgroundImage = `url(${patternThumb(pp, cc)})`; } if (patQueue.length) requestAnimationFrame(pump); });
+}
 function patternThumb(p, color) { const k = p + color; if (!patThumbs.has(k)) patThumbs.set(k, Fizz.Patterns.preview(p, color || '#cccccc')); return patThumbs.get(k); }
 function scriptCard(o, c, idx, menu) {
   const s = scriptById(c.script);

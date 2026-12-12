@@ -577,18 +577,20 @@ function FizzKitModule(Fizz) {
       const stamp = this.stamp && this.stamp.length === N ? this.stamp : (this.stamp = new Uint32Array(N));
       this.gen = (this.gen || 0) + 1; const gen = this.gen;
       const heap = [], hf = [];
-      const push = (n, f) => { heap.push(n); hf.push(f); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (hf[p] <= hf[i]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; [hf[p], hf[i]] = [hf[i], hf[p]]; i = p; } };
-      const pop = () => { const top = heap[0]; const ln = heap.pop(), lf = hf.pop(); if (heap.length) { heap[0] = ln; hf[0] = lf; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && hf[l] < hf[m]) m = l; if (r < heap.length && hf[r] < hf[m]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; [hf[m], hf[i]] = [hf[i], hf[m]]; i = m; } } return top; };
+      const push = (n, f) => { heap.push(n); hf.push(f); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (hf[p] <= hf[i]) break; let t = heap[p]; heap[p] = heap[i]; heap[i] = t; t = hf[p]; hf[p] = hf[i]; hf[i] = t; i = p; } };
+      const pop = () => { const top = heap[0]; const ln = heap.pop(), lf = hf.pop(); if (heap.length) { heap[0] = ln; hf[0] = lf; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && hf[l] < hf[m]) m = l; if (r < heap.length && hf[r] < hf[m]) m = r; if (m === i) break; let t = heap[m]; heap[m] = heap[i]; heap[i] = t; t = hf[m]; hf[m] = hf[i]; hf[i] = t; i = m; } } return top; };
       const gx = g % w, gy = (g / w) | 0;
       const hfun = n => { const dx = Math.abs(n % w - gx), dy = Math.abs(((n / w) | 0) - gy); return (dx + dy) + (1.414 - 2) * Math.min(dx, dy); };
       stamp[s] = gen; gs[s] = 0; came[s] = -1; push(s, hfun(s));
-      const closed = new Set();
+      const shut = this.shut && this.shut.length === N ? this.shut : (this.shut = new Uint32Array(N));
+      // search budget grows with distance, so a far or unreachable goal can't freeze the game
+      const cap = Math.min(60000, 2000 + 60 * (Math.abs(s % w - gx) + Math.abs(((s / w) | 0) - gy)) * 8);
       let found = false, iters = 0;
-      while (heap.length && iters++ < 60000) {
+      while (heap.length && iters++ < cap) {
         const cur = pop();
         if (cur === g) { found = true; break; }
-        if (closed.has(cur)) continue;
-        closed.add(cur);
+        if (shut[cur] === gen) continue;
+        shut[cur] = gen;
         const cx = cur % w, cy = (cur / w) | 0;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
           if (!dx && !dy) continue;
@@ -630,8 +632,13 @@ function FizzKitModule(Fizz) {
       st.pathT = (st.pathT || 0) - dt;
       const moved = st.pathGoal ? Math.hypot(st.pathGoal.x - tp.x, st.pathGoal.z - tp.z) : 99;
       if (!st.path || st.pathT <= 0 || moved > 1.2) {
-        try { st.path = K.nav(rt).find(p, tp); } catch (e) { st.path = null; }
-        st.pathGoal = tp; st.pathT = 0.6;
+        // big worlds: at most a few route searches per frame, the rest wait their turn (keeping their old route)
+        const k = rt.kit; if (k._navT !== rt.time) { k._navT = rt.time; k._navN = 0; }
+        if (k._navN < 4 || !st.path) {
+          k._navN++;
+          try { st.path = K.nav(rt).find(p, tp); } catch (e) { st.path = null; }
+          st.pathGoal = tp; st.pathT = 0.5 + Math.random() * 0.3;
+        } else st.pathT = 0.02;
       }
       if (st.path && st.path.length) {
         while (st.path.length > 1 && Math.hypot(st.path[0].x - p.x, st.path[0].z - p.z) < 0.5) st.path.shift();

@@ -146,6 +146,87 @@ function FizzRuntimeModule(Fizz) {
   /* ======================================================================
    * The runtime
    * ====================================================================== */
+  /** A contact table that only stores pairs that touched (same API as cannon's ArrayCollisionMatrix). */
+  /**
+   * Big-world physics speed-up: still things (walls, floors, scenery) sit in a fixed grid; only moving things look up
+   * what is near them, instead of every body being compared with lots of others every step. Raycasts use the grid too.
+   */
+  function makeGridBroadphase(CANNON) {
+    if (!makeGridBroadphase.C) {
+      const STATIC = CANNON.Body.STATIC, SLEEPING = CANNON.Body.SLEEPING, CELL = 6, MAXC = 64;
+      makeGridBroadphase.C = class extends CANNON.Broadphase {
+        constructor() { super(); this.useBoundingBoxes = true; this.grid = new Map(); this.big = []; this.movers = []; this.changed = true; this.ns = -1; this.st = 0; }
+        setWorld(world) { if (this.world === world) return; this.world = world; this.changed = true; const f = () => { this.changed = true; }; world.addEventListener('addBody', f); world.addEventListener('removeBody', f); }
+        range(lo, hi) { const x0 = Math.floor(lo.x / CELL), x1 = Math.floor(hi.x / CELL), z0 = Math.floor(lo.z / CELL), z1 = Math.floor(hi.z / CELL); return Number.isFinite(x0 + x1 + z0 + z1) ? [x0, x1, z0, z1] : null; }
+        put(b) {
+          if (b.aabbNeedsUpdate) b.updateAABB();
+          const r = this.range(b.aabb.lowerBound, b.aabb.upperBound);
+          if (!r || (r[1] - r[0] + 1) * (r[3] - r[2] + 1) > MAXC) { b._gk = 'big'; this.big.push(b); return; }
+          const keys = b._gk = [];
+          for (let x = r[0]; x <= r[1]; x++) for (let z = r[2]; z <= r[3]; z++) { const k = x * 1e6 + z; let l = this.grid.get(k); if (!l) this.grid.set(k, l = []); l.push(b); keys.push(k); }
+        }
+        take(b) {
+          if (b._gk === 'big') { const i = this.big.indexOf(b); if (i >= 0) this.big.splice(i, 1); }
+          else if (b._gk) for (const k of b._gk) { const l = this.grid.get(k); if (l) { const i = l.indexOf(b); if (i >= 0) l.splice(i, 1); } }
+          b._gk = null;
+        }
+        rebuild(bodies) { this.grid.clear(); this.big.length = 0; let n = 0; for (const b of bodies) { b._gk = null; if (b.type === STATIC) { n++; this.put(b); } } this.ns = n; this.changed = false; }
+        test(a, b, p1, p2) { if (this.needBroadphaseCollision(a, b)) this.intersectionTest(a, b, p1, p2); }
+        collisionPairs(world, p1, p2) {
+          const bodies = world.bodies, mv = this.movers; mv.length = 0; let ns = 0;
+          if (this.changed) this.rebuild(bodies);
+          for (let i = 0; i < bodies.length; i++) {
+            const b = bodies[i];
+            if (b.type === STATIC) { ns++; if (!b._gk) this.put(b); else if (b.aabbNeedsUpdate) { this.take(b); this.put(b); } }
+            else { if (b._gk) this.take(b); if (b.aabbNeedsUpdate) b.updateAABB(); mv.push(b); }
+          }
+          if (ns !== this.ns) { this.rebuild(bodies); }
+          // moving things against each other: small counts pairwise, big counts through a grid of their own
+          const M = mv.length;
+          let dgrid = null, dbig = null;
+          if (M > 48) { dgrid = this.dgrid || (this.dgrid = new Map()); dgrid.clear(); dbig = []; for (const b of mv) { const r = this.range(b.aabb.lowerBound, b.aabb.upperBound); if (!r || (r[1] - r[0] + 1) * (r[3] - r[2] + 1) > MAXC) { dbig.push(b); b._dr = null; continue; } b._dr = r; for (let x = r[0]; x <= r[1]; x++) for (let z = r[2]; z <= r[3]; z++) { const k = x * 1e6 + z; let l = dgrid.get(k); if (!l) dgrid.set(k, l = []); l.push(b); } } }
+          for (let i = 0; i < M; i++) {
+            const a = mv[i], awake = a.sleepState !== SLEEPING;
+            if (dgrid) {
+              if (awake) {
+                const st = ++this.st; a._gs = st;
+                const near = b => { if (b._gs === st) return; b._gs = st; if (b.sleepState !== SLEEPING && b.id < a.id) return; this.test(a, b, p1, p2); };
+                for (const b of dbig) near(b);
+                const r = a._dr; if (r) { for (let x = r[0]; x <= r[1]; x++) for (let z = r[2]; z <= r[3]; z++) { const l = dgrid.get(x * 1e6 + z); if (l) for (const b of l) near(b); } } else for (const b of mv) near(b);
+              }
+            } else for (let j = i + 1; j < M; j++) this.test(a, mv[j], p1, p2);
+            if (!awake) continue;
+            // moving thing against the still things near it
+            const st = ++this.st;
+            for (const b of this.big) this.test(a, b, p1, p2);
+            const r = this.range(a.aabb.lowerBound, a.aabb.upperBound);
+            if (!r || (r[1] - r[0] + 1) * (r[3] - r[2] + 1) > 400) { for (const b of bodies) if (b.type === STATIC && b._gk !== 'big') this.test(a, b, p1, p2); continue; }
+            for (let x = r[0]; x <= r[1]; x++) for (let z = r[2]; z <= r[3]; z++) { const l = this.grid.get(x * 1e6 + z); if (l) for (const b of l) if (b._gs !== st) { b._gs = st; this.test(a, b, p1, p2); } }
+          }
+        }
+        aabbQuery(world, aabb, result) {
+          result = result || [];
+          if (this.changed) this.rebuild(world.bodies);
+          const r = this.range(aabb.lowerBound, aabb.upperBound), bodies = world.bodies;
+          if (!r || (r[1] - r[0] + 1) * (r[3] - r[2] + 1) > 600) { for (const b of bodies) { if (b.aabbNeedsUpdate) b.updateAABB(); if (b.aabb.overlaps(aabb)) result.push(b); } return result; }
+          const st = ++this.st, see = b => { if (b._gs === st) return; b._gs = st; if (b.aabbNeedsUpdate) b.updateAABB(); if (b.aabb.overlaps(aabb)) result.push(b); };
+          for (const b of this.big) see(b);
+          for (const b of bodies) if (b.type !== STATIC || !b._gk) see(b);
+          for (let x = r[0]; x <= r[1]; x++) for (let z = r[2]; z <= r[3]; z++) { const l = this.grid.get(x * 1e6 + z); if (l) for (const b of l) see(b); }
+          return result;
+        }
+      };
+    }
+    return new makeGridBroadphase.C();
+  }
+  class SparseContacts {
+    constructor() { this.m = new Set(); }
+    key(bi, bj) { let i = bi.index, j = bj.index; if (j > i) { const t = j; j = i; i = t; } return i * (i + 1) / 2 + j; }
+    get(bi, bj) { return this.m.has(this.key(bi, bj)) ? 1 : 0; }
+    set(bi, bj, v) { const k = this.key(bi, bj); if (v) this.m.add(k); else this.m.delete(k); }
+    reset() { this.m.clear(); }
+    setNumObjects() { }
+  }
   class Runtime {
     constructor(opts) {
       this.opts = opts;
@@ -221,6 +302,7 @@ function FizzRuntimeModule(Fizz) {
       this.sceneData = sd; this.sceneId = sd.id;
       this.settings = Object.assign(Fizz.defaultSceneSettings(), sd.settings || {});
       this.scene = new THREE.Scene();
+      this.scene.matrixAutoUpdate = false; // the scene itself never moves, so it shouldn't make every object recalculate every frame
       this.sky = Fizz.Sky.create(); this.scene.add(this.sky);
       this.hemi = new THREE.HemisphereLight('#ffffff', '#444444', 1); this.scene.add(this.hemi);
       Fizz.Sky.apply(this.sky, this.scene, this.settings, this.hemi);
@@ -228,8 +310,11 @@ function FizzRuntimeModule(Fizz) {
       this.camera = new THREE.PerspectiveCamera(65, (r.width || 16) / (r.height || 9), 0.05, (Fizz.Pro && Fizz.Pro.far) || 1500);
       this.camera.position.set(0, 5, 10);
       this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, +this.settings.gravity || -18, 0) });
-      this.world.broadphase = new CANNON.SAPBroadphase(this.world);
+      this.world.broadphase = (Fizz.Pro && Fizz.Pro.sapBroadphase) ? new CANNON.SAPBroadphase(this.world) : makeGridBroadphase(CANNON); this.world.broadphase.setWorld(this.world);
       this.world.allowSleep = true;
+      // Big-world speed-up: cannon's default contact table has a slot for EVERY pair of bodies and clears all of them
+      // every step (millions with a few thousand bodies). This one only remembers pairs that touched.
+      this.world.collisionMatrix = new SparseContacts(); this.world.collisionMatrixPrevious = new SparseContacts();
       this.physHz = (Fizz.Pro && Fizz.Pro.hz) || 60;
       this.world.solver.iterations = (Fizz.Pro && Fizz.Pro.iterations) || 12;
       this.world.defaultContactMaterial.friction = 0.4;
@@ -598,6 +683,7 @@ function FizzRuntimeModule(Fizz) {
       for (const o of this.statics) {
         const b = o.body;
         if (!b || o.destroyed || !o.bodyInWorld) continue;
+        if (!o.node.matrixAutoUpdate && o.node.parent === this.scene && !o.kinTarget) continue; // frozen: can't have moved
         const m = o.node.matrixWorld;
         if (!o.lastMatrix.equals(m)) {
           m.decompose(p, q, s);
@@ -1025,8 +1111,12 @@ function FizzRuntimeModule(Fizz) {
       const THREE = this.THREE, info = o.shapeInfo;
       if (!o.obb) { o.obb = new Fizz.libs.OBB(); o.aabb = new THREE.Box3(); o.center = new THREE.Vector3(); }
       if (o.isTrigger && !o.lastScaleCheck) o.lastScaleCheck = 0;
-      o.node.updateWorldMatrix(true, false);
+      // frozen still things (see mergeStatics) sitting straight in the scene can't have moved: skip the matrix work
+      if (o.node.matrixAutoUpdate || !o._obbM || o.node.parent !== this.scene) o.node.updateWorldMatrix(true, false);
       const m = o.node.matrixWorld;
+      // nothing moved since last time? keep the old box (big worlds have thousands of still objects)
+      if (!o.isPlayer && o._obbM && o._obbInfo === info) { const a = o._obbM, b = m.elements; let same = true; for (let i = 0; i < 16; i++) if (a[i] !== b[i]) { same = false; break; } if (same) return; }
+      if (!o.isPlayer) { if (!o._obbM) o._obbM = new Float64Array(16); o._obbM.set(m.elements); o._obbInfo = info; }
       if (o.isPlayer && o.body) {
         const p = o.body.interpolatedPosition;
         o.center.set(p.x, p.y, p.z);
@@ -1081,14 +1171,34 @@ function FizzRuntimeModule(Fizz) {
       }
       return now;
     }
+    /** Big worlds: sort objects into 8 m squares so each listener only checks things near it. */
+    touchGrid(cands) {
+      const C = 8, cells = new Map(), big = [];
+      for (const O of cands) {
+        const a = O.aabb, x0 = Math.floor(a.min.x / C), x1 = Math.floor(a.max.x / C), z0 = Math.floor(a.min.z / C), z1 = Math.floor(a.max.z / C);
+        if ((x1 - x0 + 1) * (z1 - z0 + 1) > 36 || !Number.isFinite(x0 + x1 + z0 + z1)) { big.push(O); continue; }
+        for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const k = x * 1e6 + z; let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(O); }
+      }
+      return { C, cells, big, stamp: (this._tStamp = (this._tStamp || 0) + 1) };
+    }
+    nearTouch(g, L1) {
+      if (!L1.aabb) this.updateOBB(L1);
+      const a = L1.aabb, C = g.C, x0 = Math.floor(a.min.x / C), x1 = Math.floor(a.max.x / C), z0 = Math.floor(a.min.z / C), z1 = Math.floor(a.max.z / C);
+      if (!Number.isFinite(x0 + x1 + z0 + z1) || (x1 - x0 + 1) * (z1 - z0 + 1) > 400) return [...g.cells.values()].flat().concat(g.big);
+      const out = g.big.slice(), st = ++this._tStamp;
+      for (const O of g.big) O._tSeen = st;
+      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const l = g.cells.get(x * 1e6 + z); if (l) for (const O of l) if (O._tSeen !== st) { O._tSeen = st; out.push(O); } }
+      return out;
+    }
     updateTouches() {
       let any = false;
       for (const o of this.objects) if ((o.listens || o.wantsTouching) && !o.destroyed) { any = true; break; }
       if (!any) return;
       const cands = this.touchCandidates();
+      const grid = cands.length > 150 ? this.touchGrid(cands) : null;
       for (const L1 of this.objects) {
         if (!(L1.listens || L1.wantsTouching) || L1.destroyed) continue;
-        const now = this.computeTouches(L1, cands);
+        const now = this.computeTouches(L1, grid ? this.nearTouch(grid, L1) : cands);
         const before = L1.touching;
         L1.touching = now;
         if (!L1.listens) continue;
@@ -1214,7 +1324,7 @@ function FizzRuntimeModule(Fizz) {
       if (this.player && !this.player.destroyed) this.player.node.getWorldPosition(focus);
       else { cam.getWorldDirection(focus); focus.multiplyScalar(12).add(cam.position); }
       Fizz.Build.frameUpdate(this.scene, cam, focus);
-      if (!(this.renderOverride && this.renderOverride(cam)) && !(Fizz.Pro && Fizz.Pro.render(this, cam))) this.renderer.render(this.scene, cam);
+      if (!(this.renderOverride && this.renderOverride(cam)) && !(Fizz.Pro && Fizz.Pro.render(this, cam))) Fizz.Build.renderCulled(this.renderer, this.scene, cam);
       if (Fizz.Kit && this.kit) Fizz.Kit.render(this);
     }
     resize(w, h) {
@@ -1540,6 +1650,7 @@ function FizzRuntimeModule(Fizz) {
       const par = o.node.parent;
       if (par && par !== this.scene) { par.updateWorldMatrix(true, false); par.worldToLocal(p); }
       o.node.position.copy(p);
+      if (!o.node.matrixAutoUpdate) o.node.matrixAutoUpdate = true; // a frozen (still) object is moving after all
       o.node.updateMatrixWorld(true);
       if (o.body && o.dynamic) {
         const b = o.body;

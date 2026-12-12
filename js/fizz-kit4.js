@@ -418,7 +418,7 @@ function FizzKit4Module(Fizz) {
     addWords(JSON.stringify(proj.cutscenes || [])); addWords(JSON.stringify(proj.dialogues || []));
     const refText = (JSON.stringify(proj.cutscenes || []) + JSON.stringify(proj.dialogues || []) + (proj.scripts || []).map(s => s.code).join('\n')).toLowerCase();
     const named = o => refText.includes(String(o.name || '').toLowerCase());
-    const plain = o => { if (!o || o.destroyed || o.isPlayer || o.ui) return false; const comps = (o.data && o.data.components) || []; if (comps.some(c => !['MeshRenderer', 'Collider'].includes(c.type))) return false; if (o.rb || o.pc || o.light || o.cam) return false; if (o.visibleFlag === false) return false; if (named(o)) return false; return true; };
+    const plain = o => { if (!o || o.destroyed || o.isPlayer || o.ui) return false; const comps = (o.data && o.data.components) || []; if (comps.some(c => !['MeshRenderer', 'Collider'].includes(c.type))) return false; if (o.rb || o.pc || o.light || o.cam) return false; if (o.visibleFlag === false) return false; if (named(o)) return false; const tg = o.data && o.data.tag; if (tg && !/^(untagged)?$/i.test(tg) && refText.includes(String(tg).toLowerCase())) return false; return true; };
     const ok = o => { let p = o; while (p) { if (!plain(p)) return false; p = p.parent; } return true; };
     const groups = new Map();
     rt.scene.updateMatrixWorld(true);
@@ -428,7 +428,10 @@ function FizzKit4Module(Fizz) {
       const mesh = o.node.userData.mesh; if (!mesh || !mesh.isMesh || !mesh.visible || !mesh.geometry || Array.isArray(mesh.material)) continue;
       const m = mesh.material; if (m.transparent || m.onBeforeCompile && m.onBeforeCompile.toString().length > 30 && !m.userData.fizzToon) { /* custom shaders stay separate */ }
       if (m.transparent) continue;
-      const key = [m.type, m.color ? m.color.getHex() : 0, m.emissive ? m.emissive.getHex() : 0, m.roughness, m.metalness, m.map ? ((m.map.source && m.map.source.uuid) || m.map.uuid) + ':' + m.map.repeat.x.toFixed(3) + ',' + m.map.repeat.y.toFixed(3) : '', m.side, mesh.castShadow, mesh.receiveShadow].join('|');
+      // merged in 48 m blocks, so blocks out of view are skipped when drawing
+      const wpos = new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld), blk = Math.floor(wpos.x / 48) + ',' + Math.floor(wpos.z / 48);
+      mesh.userData.fzOwner = o;
+      const key = [blk, m.type, m.color ? m.color.getHex() : 0, m.emissive ? m.emissive.getHex() : 0, m.roughness, m.metalness, m.map ? ((m.map.source && m.map.source.uuid) || m.map.uuid) + ':' + m.map.repeat.x.toFixed(3) + ',' + m.map.repeat.y.toFixed(3) : '', m.side, mesh.castShadow, mesh.receiveShadow].join('|');
       if (!groups.has(key)) groups.set(key, []); groups.get(key).push(mesh);
     }
     let merged = 0, saved = 0;
@@ -450,7 +453,9 @@ function FizzKit4Module(Fizz) {
       if (hasUV && uv.length === pos.length / 3 * 2) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geo.computeBoundingSphere();
       const big = new THREE.Mesh(geo, list[0].material); big.castShadow = list[0].castShadow; big.receiveShadow = list[0].receiveShadow; big.name = 'Fizz merged scenery'; big.userData.fizzMerged = true;
-      rt.scene.add(big); for (const mesh of list) mesh.visible = false;
+      rt.scene.add(big);
+      // the originals are hidden and never move: stop three.js recalculating them every frame (anything that moves one unfreezes it)
+      for (const mesh of list) { mesh.visible = false; mesh.updateMatrix(); mesh.matrixAutoUpdate = false; const ow = mesh.userData.fzOwner; if (ow && ow.node) { ow.node.updateMatrix(); ow.node.matrixAutoUpdate = false; } }
       merged++; saved += list.length - 1;
     }
     void words;
