@@ -1152,7 +1152,7 @@ function FizzKitModule(Fizz) {
   K.def('Door', {
     label: 'Door', cat: 'Doors & puzzles', icon: 'move', color: 'var(--berry)',
     desc: 'Swings, slides or lifts open. Can be locked with a key, a keycard, a keypad or a message.',
-    defaults: { kind: 'swing', openBy: 'interact', message: '', locked: false, key: '', consumeKey: false, angle: 95, slide: 1.8, seconds: 0.7, autoClose: 0, hinge: 'left', sound: 'creak', lockedText: 'It\'s locked.', startOpen: false },
+    defaults: { kind: 'swing', openBy: 'interact', message: '', locked: false, key: '', consumeKey: false, angle: 95, slide: 1.8, seconds: 0.7, autoClose: 0, hinge: 'left', away: false, sound: 'creak', lockedText: 'It\'s locked.', startOpen: false },
     fields: [
       { k: 'kind', label: 'Opens by', type: 'select', options: () => [['swing', 'Swinging on a hinge'], ['slide', 'Sliding sideways'], ['lift', 'Lifting up'], ['sink', 'Sinking down']] },
       { k: 'openBy', label: 'Trigger', type: 'select', options: () => [['interact', 'Pressing E'], ['approach', 'Walking up to it'], ['message', 'A message'], ['none', 'Only code']] },
@@ -1162,6 +1162,7 @@ function FizzKitModule(Fizz) {
       { k: 'consumeKey', label: 'Use up key', type: 'bool', text: 'The key disappears', when: c => c.locked },
       { k: 'lockedText', label: 'Locked text', type: 'text', when: c => c.locked },
       { k: 'hinge', label: 'Hinge side', type: 'select', options: () => [['left', 'Left'], ['right', 'Right']], when: c => c.kind === 'swing' },
+      { k: 'away', label: 'Opens away from you', type: 'bool', text: 'Swings to the far side, never into your face', when: c => c.kind === 'swing' },
       { k: 'angle', label: 'Open angle', type: 'number', step: 5, when: c => c.kind === 'swing' },
       { k: 'slide', label: 'Slide distance', type: 'number', step: 0.1, when: c => c.kind !== 'swing' },
       { k: 'seconds', label: 'Open time', type: 'number', step: 0.1, min: 0.05 },
@@ -1181,7 +1182,8 @@ function FizzKitModule(Fizz) {
       const mr0 = U.comp(o.data, 'MeshRenderer'), mt0 = mr0 && mr0.shape === 'model' && mr0.model ? Fizz.Assets.modelSync(mr0.model) : null;
       st.halfW = Math.max(0.2, mt0 ? mt0.size.x * Math.abs(s.x) / 2 : (mr0 ? 0.5 * Math.abs(s.x) : size.x / 2));
       st.right = right; st.height = size.y || 2;
-      st.sign = c.hinge === 'right' ? -1 : 1;
+      st.sign = c.hinge === 'right' ? -1 : 1; st.dir = 1;
+      st.fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q); st.c0 = o.node.getWorldPosition(new THREE.Vector3());
       apply(rt, o, c, st);
     },
     update(rt, o, c, st, dt) {
@@ -1206,7 +1208,7 @@ function FizzKitModule(Fizz) {
     const THREE = T();
     const e = K.EASE.smooth(st.amt);
     if (c.kind === 'swing') {
-      const ang = (+c.angle || 90) * D2R * e * st.sign;
+      const ang = (+c.angle || 90) * D2R * e * st.sign * (st.dir || 1);
       const hingeLocal = st.right.clone().multiplyScalar(-st.halfW * st.sign);
       const offset = hingeLocal.clone().negate().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(hingeLocal);
       o.node.position.copy(st.pos0).add(o.node.parent && o.node.parent !== rt.scene ? offset.applyQuaternion(o.node.parent.getWorldQuaternion(new THREE.Quaternion()).invert()) : offset);
@@ -1236,6 +1238,13 @@ function FizzKitModule(Fizz) {
     if (open && st.locked) return;
     const t = open ? 1 : 0;
     if (st.target === t) return;
+    // "Opens away from you": before opening a closed door, pick the swing direction that moves it to the far side
+    if (open && c.away && c.kind === 'swing' && st.amt === 0 && rt.player && st.fwd) {
+      const THREE = T(), pp = rt.posOf(rt.player), d = (pp.x - st.c0.x) * st.fwd.x + (pp.z - st.c0.z) * st.fwd.z;
+      const hingeLocal = st.right.clone().multiplyScalar(-st.halfW * st.sign);
+      const off = hingeLocal.clone().negate().applyAxisAngle(new THREE.Vector3(0, 1, 0), (+c.angle || 90) * D2R * st.sign).add(hingeLocal);
+      st.dir = (off.x * st.fwd.x + off.z * st.fwd.z) * d > 0 ? -1 : 1;
+    }
     st.target = t; st.openT = 0;
     if (c.sound) Fizz.Audio.play(c.sound, 0.8);
     rt.kit.navDirty = true;

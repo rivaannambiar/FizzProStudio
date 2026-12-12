@@ -620,7 +620,9 @@ function angryNeighbour() {
   const nearZone = (name, pos, size, vars) => B.obj(name, [COL({ isTrigger: true }), { type: 'Script', script: nearS.id, vars }], { position: pos, scale: size });
   const item = (name, shape, color, pos, size, msg, desc, rot) => B.obj(name, [MR(shape, color, { style: 'shiny' }), { type: 'Item', name: name.replace(/([a-z])([A-Z])/g, '$1 $2'), pickup: 'interact', goes: 'inventory', desc: desc || '', message: msg || '', sound: 'coin' }], { position: pos, scale: size, rotation: rot || [0, 0, 0] });
   const key = (name, color, pos, msg, desc) => item(name, 'cylinder', color, pos, [0.13, 0.28, 0.13], msg, desc, [0, 0, 90]);
-  const door = (name, pos, size, comp, x) => B.box(name, pos, size, (x && x.color) || '#6b3d1f', [Object.assign({ type: 'Door', kind: 'swing', hinge: 'left', sound: 'creak' }, comp)], x);
+  // doors: width along their own left-right (side-wall doors are turned 90°), and they always swing away from you
+  const door = (name, pos, size, comp, x) => B.box(name, pos, size, (x && x.color) || '#6b3d1f', [Object.assign({ type: 'Door', kind: 'swing', hinge: 'left', away: true, sound: 'creak' }, comp)], x);
+  const sideDoor = (name, pos, w, comp, x) => door(name, pos, [w, 2.4, 0.1], comp, Object.assign({ rot: [0, 90, 0] }, x || {}));
   const box = (pos, sz) => B.obj('Box', [MR('cube', '#c79a5a', { pattern: 'planks' }), COL(), RB(4), { type: 'Carryable', throwForce: 13, hold: 1.6, noisy: true }], { position: pos, scale: [sz || 0.9, sz || 0.9, sz || 0.9] });
   const note = (name, title, text, pos, size, rot) => B.obj(name, [MR('cube', '#ffe8c2'), COL(), { type: 'Popup', title, text, style: 'paper', prompt: 'Read' }], { position: pos, scale: size || [0.6, 0.45, 0.05], rotation: rot || [0, 0, 0] });
   const lamp = (pos, color, b, r) => B.light('Lamp', pos, 'point', color || '#ffe1b0', b || 1.2, r || 12);
@@ -675,7 +677,7 @@ function angryNeighbour() {
   for (const [sx, ry] of [[-1, 90], [1, -90]]) B.box('Your Roof', [sx * 3.3, YH * 2 + 1.1, 25], [11, 2, 6.6], '#4d5d80', null, { shape: 'ramp', rot: [0, ry, 0] });
   B.box('Your Back Roof', [0, YH - 0.1, 32], [12, 0.2, 4], '#6e7f9e'); // flat roof of the back porch, out the upstairs window
   for (const x of [-5.8, 5.8]) B.box('Porch Post', [x, YH / 2, 33.8], [0.2, YH, 0.2], '#f4efe6');
-  door('Your Front Door', [0.7, 1.15, 20], [1.4, 2.3, 0.1], { locked: true, key: 'House Key', consumeKey: true, lockedText: 'Locked. Where did you put your house key…?' }, { color: '#2f6fb0' });
+  door('Your Front Door', [0, 1.15, 20], [1.4, 2.3, 0.1], { locked: true, key: 'House Key', consumeKey: true, lockedText: 'Locked. Where did you put your house key…?' }, { color: '#2f6fb0' });
   B.box('Your Path', [0, 0.04, 17], [2, 0.06, 6], '#b9a98f', null, { noCol: true });
   for (let x = -8; x <= 8; x += 2) if (Math.abs(x) > 1) B.box('Your Fence', [x, 0.5, 13.6], [1.9, 1, 0.1], '#ffffff');
   B.box('Garden Table', [3.5, 0.7, 16], [1.2, 0.08, 1.2], '#ffffff'); B.box('Garden Table Leg', [3.5, 0.35, 16], [0.12, 0.7, 0.12], '#ffffff');
@@ -692,10 +694,10 @@ function angryNeighbour() {
   B.box('Your Pillow', [-4.4, 0.8, 21], [1.4, 0.2, 0.6], '#ffffff', null, { noCol: true });
   B.obj('Your Wardrobe', [MR('cube', '#8d6e63'), COL(), { type: 'HidingSpot', style: 'closet', prompt: 'Hide' }], { position: [0.5, 1.2, 29.4], scale: [1.4, 2.4, 0.8] });
   // stairs to your 2nd floor: planks (crowbar), then a door (red key)
-  B.box('Your Stairs', [4.8, YH / 2, 25], [2, YH, 7], '#8a6338', null, { shape: 'ramp', mr: { pattern: 'planks' } });
+  B.box('Your Stairs', [4.9, YH / 2, 25], [1.8, YH, 7], '#8a6338', null, { shape: 'ramp', mr: { pattern: 'planks' } });
   B.box('Your Stair Wall', [3.7, YH / 2 + 0.1, 25], [0.15, YH, 7], YIN);
   B.box('Your Stair Header', [4.8, 2.75, 21.4], [2.1, 0.9, 0.15], YIN);
-  door('Upstairs Door', [4.8, 1.15, 21.4], [2, 2.3, 0.1], { locked: true, key: 'Red Key', consumeKey: true, lockedText: 'Your upstairs door is locked. The red key is somewhere in your living room…', hinge: 'left' });
+  door('Upstairs Door', [4.8, 1.15, 21.4], [2, 2.3, 0.1], { locked: true, key: 'Red Key', consumeKey: true, lockedText: 'Your upstairs door is locked. The red key is somewhere in your living room…', hinge: 'left', angle: 88 });
   B.obj('Your Planks', [MR('cube', '#8a6338', { pattern: 'planks' }), COL(), { type: 'ItemLock', item: 'Crowbar', prompt: 'Pry off the planks', need: 'Planks are nailed over your upstairs door. You need a crowbar…', message: 'home boards off', remove: true }], { position: [4.8, 1.2, 21.2], scale: [2.1, 2.2, 0.12] });
   // your 2nd floor: poster, flashlight, window out to the porch roof (red cube)
   B.box('Your Desk', [-3, YH + 0.75, 28.6], [2, 0.08, 1], '#8d6e63');
@@ -737,7 +739,7 @@ function angryNeighbour() {
   B.wall('Brick Back', 'x', -16, 16, -38, 0, H, T, C0, [{ c: -5.5, w: 1.6, h: 1.2, b: 1.1 }], brick);
   B.wall('Brick Left', 'z', -38, -14, -16, 0, H, T, C0, [{ c: -20, w: 1.6, h: 1.2, b: 1 }], brick);
   B.wall('Brick Right', 'z', -38, -14, 16, 0, H, T, C0, [{ c: -18, w: 1.4, h: 2.4, b: 0 }, { c: -34.5, w: 1.4, h: 1.2, b: 1 }], brick);
-  door('Front Door', [0.7, 1.2, -14], [1.4, 2.4, 0.1], { locked: false });
+  door('Front Door', [0, 1.2, -14], [1.4, 2.4, 0.1], { locked: false });
   B.box('Porch', [0, 0.15, -12.6], [5, 0.3, 2.6], '#8a6338'); B.box('Porch Roof', [0, 2.95, -12.8], [5, 0.15, 2.4], '#6e3b2f');
   const win = (n, pos, size) => { B.obj('Window Glass ' + n, [MR('cube', '#9fd8ff', { opacity: 0.35 }), COL(), { type: 'Breakable', strength: 5, pieces: 10, sound: 'crackle', loud: 3, message: 'window ' + n + ' broke' }], { position: pos, scale: size }); B.obj('BoardSpot' + n, [], { position: pos }); B.box('Board' + n, [pos[0], -60 - n * 3, pos[2]], [size[0] + 0.2, size[1] + 0.2, 0.12], '#8a6338', null, { mr: { pattern: 'planks' } }); };
   win(1, [-9.5, 1.6, -14], [2, 1.2, 0.05]); win(2, [9.5, 1.6, -14], [2, 1.2, 0.05]);
@@ -756,10 +758,10 @@ function angryNeighbour() {
   // pipe chase in the furnace room (the big pipe up to the Water Room)
   B.wall('Pipe Chase', 'z', -38, -35, -13, 0.2, H - 0.2, 0.2, '#6d4c41', []); B.wall('Pipe Chase', 'x', -16, -13, -35, 0.2, H - 0.2, 0.2, '#6d4c41', []);
   // doors
-  door('Bedroom Door', [3, 1.2, -18], [0.1, 2.4, 1.4], { locked: false });
-  door('Hammer Room Door', [3, 1.2, -25], [0.1, 2.4, 1.6], { locked: true, key: 'Silver Key', consumeKey: true, lockedText: 'A heavy door with a SILVER lock. A sign says: "TOOLS. KEEP OUT."' }, { color: '#95a5a6', mr: { style: 'shiny' } });
-  door('Garage Inner Door', [16, 1.2, -18], [0.1, 2.4, 1.4], { locked: false });
-  door('BasementDoor', [3.05, 1.2, -34.5], [0.1, 2.4, 1.6], { locked: true, key: 'Gold Key', consumeKey: true, lockedText: 'The basement door has a big GOLD lock.' }, { color: '#7a4a2a' });
+  sideDoor('Bedroom Door', [3, 1.2, -18], 1.4, { locked: false });
+  sideDoor('Hammer Room Door', [3, 1.2, -25], 1.6, { locked: true, key: 'Silver Key', consumeKey: true, lockedText: 'A heavy door with a SILVER lock. A sign says: "TOOLS. KEEP OUT."' }, { color: '#95a5a6', mr: { style: 'shiny' } });
+  sideDoor('Garage Inner Door', [16, 1.2, -18], 1.4, { locked: false });
+  sideDoor('BasementDoor', [3.05, 1.2, -34.5], 1.6, { locked: true, key: 'Gold Key', consumeKey: true, lockedText: 'The basement door has a big GOLD lock.' }, { color: '#7a4a2a' });
   B.box('Gold Lock', [2.95, 1.2, -34], [0.12, 0.3, 0.2], '#ffd23f', null, { noCol: true, mr: { style: 'shiny' } });
   B.obj('Basement Planks', [MR('cube', '#8a6338', { pattern: 'planks' }), COL(), { type: 'ItemLock', item: 'Crowbar', prompt: 'Pry off the planks', need: 'Thick planks are nailed over a door. You need something to pry them off…', message: 'basement boards off', remove: true, sound: 'creak', noise: 3 }], { position: [2.8, 1.2, -34.5], scale: [0.12, 2.4, 1.9] });
   // living room: TV + his armchair
@@ -860,7 +862,7 @@ function angryNeighbour() {
   B.obj('Pipe Ladder', [MR('cube', '#b07a3c', { pattern: 'stripes' }), COL(), { type: 'Ladder', speed: 3.5, autoGrab: true }], { position: [-14.5, 0, -37.7], scale: [1.2, 7.4, 0.15] });
   // ===== 2nd FLOOR (green) =====
   slab('Floor 2', L1, -16, 16, -14, -38, [[-2.8, -0.6, -22, -30], [9, 16, -22, -31], [-15.5, -13.5, -36, -38]], '#a07850', 0.2, plank);
-  B.wall('Green Front', 'x', -16, 16, -14, L1, H, T, C1, [{ c: -10, w: 1.8, h: 1.2, b: 1 }, { c: -4, w: 1.4, h: 1.2, b: 1 }, { c: 6, w: 1.8, h: 1.2, b: 1 }, { c: 12.5, w: 1.8, h: 1.2, b: 1 }], plank);
+  B.wall('Green Front', 'x', -16, 16, -14, L1, H, T, C1, [{ c: -10, w: 1.8, h: 1.2, b: 1 }, { c: -4, w: 1.4, h: 1.2, b: 1 }, { c: 6, w: 1.4, h: 2.4, b: 0 }, { c: 12.5, w: 1.8, h: 1.2, b: 1 }], plank);
   B.wall('Green Back', 'x', -16, 16, -38, L1, H, T, C1, [{ c: -9, w: 1.6, h: 1.2, b: 1 }], plank);
   B.wall('Green Left', 'z', -38, -14, -16, L1, H, T, C1, [{ c: -20, w: 1.6, h: 1.2, b: 1 }], plank);
   B.wall('Green Right', 'z', -38, -14, 16, L1, H, T, C1, [{ c: -18, w: 1.6, h: 1.2, b: 1 }], plank);
@@ -880,7 +882,7 @@ function angryNeighbour() {
   B.box('Radio Table', [-6, L1 + 0.5, -20], [1.4, 0.08, 0.8], '#7a4a2a');
   B.obj('Radio', [MR('cube', '#c0392b'), COL(), { type: 'Popup', title: 'The radio', text: '*crackle* …lightning storm hit Maple Street last night… power out… *crackle* …Grimsby Toys closed until further notice… *bzzzt*', style: 'paper', prompt: 'Listen' }], { position: [-6, L1 + 0.75, -20], scale: [0.6, 0.4, 0.3] });
   // the Water Room: locked door, water sounds; solved in act 2 from below
-  B.box('WaterDoor', [-3.05, L1 + 1.2, -32], [0.1, 2.4, 1.6], '#2f8cff', [{ type: 'Door', kind: 'swing', hinge: 'left', locked: true, key: 'Nothing opens this', lockedText: 'The door is ice-cold and won\'t budge. Behind it: rushing water… and BUBBLES?', sound: 'splash' }], { mr: { pattern: 'water', style: 'shiny' } });
+  B.box('WaterDoor', [-3.05, L1 + 1.2, -32], [1.6, 2.4, 0.1], '#2f8cff', [{ type: 'Door', kind: 'swing', hinge: 'left', away: true, locked: true, key: 'Nothing opens this', lockedText: 'The door is ice-cold and won\'t budge. Behind it: rushing water… and BUBBLES?', sound: 'splash' }], { mr: { pattern: 'water', style: 'shiny' }, rot: [0, 90, 0] });
   nearZone('Water Sounds', [-1.5, L1 + 1.5, -32], [3, 3, 4], { snd: 'splash', words: '*glug… glug…* Something underwater…?', gap: 5, stopOn: 'water room found' });
   B.box('Water Tank', [-9, L1 + 1.6, -32], [6, 3, 4], '#4fc3f7', null, { mr: { opacity: 0.45, style: 'shiny' } });
   B.box('Tank Core', [-9, L1 + 1.4, -32], [1, 1, 1], '#00e5ff', null, { noCol: true, mr: { glow: 2, style: 'shiny' } });
