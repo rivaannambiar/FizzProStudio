@@ -1262,7 +1262,11 @@ function FizzRuntimeModule(Fizz) {
         this.updatePlayer(dt);
         if (Fizz.Kit && Fizz.Kit.hooks.move) for (const fn of Fizz.Kit.hooks.move) { try { fn(this, dt); } catch (e) { console.error(e); } }
         this.syncKinematic(dt);
-        try { this.world.step(1 / (this.physHz || 60), dt, Math.ceil((this.physHz || 60) / 15)); } catch (e) { console.error(e); }
+        // 120+ physics steps a second are lovely when the game is fast; when frames are slow, catching up with up to 8 steps
+        // a frame makes the next frame slower still. Then it steps 60 times a second for the same time (looks the same).
+        this._dtAvg = this._dtAvg ? this._dtAvg * 0.9 + dt * 0.1 : dt;
+        const hz = this.physHz || 60, behind = hz > 60 && this._dtAvg > 1 / 45, stepHz = behind ? 60 : hz;
+        try { this.world.step(1 / stepHz, dt, Math.ceil(stepHz / 15)); } catch (e) { console.error(e); }
         this.afterStepKinematic();
         this.syncDynamic();
         this.watchdog(dt);
@@ -2243,7 +2247,7 @@ function FizzRuntimeModule(Fizz) {
   Fizz.Export = {
     html(project, opts) {
       opts = opts || {};
-      const keep = ['lang', 'docs', 'engine', 'runtime', 'library', 'maker', 'kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit7', 'kit8', 'kit9', 'kit10', 'kit11', 'kit12j', 'kit12c', 'kit12w', 'kit12x', 'kit13', 'kit14a', 'kit14b', 'arduino'];
+      const keep = ['lang', 'docs', 'engine', 'runtime', 'library', 'maker', 'kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit7', 'kit8', 'kit9', 'kit10', 'kit11', 'kit12j', 'kit12c', 'kit12w', 'kit12x', 'kit13', 'kit14a', 'kit14b', 'arduino', 'speedcheck'];
       const mods = (Fizz.__modules || []).filter(m => keep.includes(m.name));
       const seen = new Set();
       const code = mods.filter(m => !seen.has(m.name) && seen.add(m.name)).map(m => '(' + m.fn.toString() + ')(window.Fizz = window.Fizz || {});').join('\n\n');
