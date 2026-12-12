@@ -990,10 +990,50 @@ function FizzEngineModule(Fizz) {
     index(scene) {
       const now = performance.now(); let ix = scene.userData._fzIx;
       if (!ix || ix.n !== scene.children.length || now - ix.at > 700) {
-        ix = scene.userData._fzIx = { n: scene.children.length, at: now, suns: [], bills: [], meshes: [] };
-        scene.traverse(o => { if (o.isDirectionalLight && o.userData.isSun) ix.suns.push(o); const b = o.userData.billboard; if (b && b !== 'none') ix.bills.push(o); if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry && o.frustumCulled !== false) ix.meshes.push(o); });
+        ix = scene.userData._fzIx = { n: scene.children.length, at: now, suns: [], bills: [], meshes: [], lamps: [] };
+        scene.traverse(o => { if (o.isPointLight && !o.userData.fzPool && !o.userData.k14pool) ix.lamps.push(o); if (o.isDirectionalLight && o.userData.isSun) ix.suns.push(o); const b = o.userData.billboard; if (b && b !== 'none') ix.bills.push(o); if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry && o.frustumCulled !== false) ix.meshes.push(o); });
       }
       return ix;
+    },
+    /**
+     * Smart lamps: every lamp costs time for every pixel on screen, so a scene with dozens of lamps crawls on laptops.
+     * With more than 8 lamps (or scene.userData.maxLights), only the lamps whose light can reach what the camera sees,
+     * nearest first, really shine: a fixed set of lights moves to them, fading in when they swap.
+     * Lamps whose light can't reach the view are skipped (they change nothing you can see).
+     */
+    lightBudget(scene, camera) {
+      const THREE = T(), ix = this.index(scene), src = ix.lamps;
+      const want = scene.userData.maxLights > 0 ? scene.userData.maxLights : scene.userData.maxLights === 0 ? 0 : (src.length > 8 ? 8 : 0);
+      let lb = scene.userData._lb;
+      if (!want) {
+        if (lb) { for (const n of lb.src) if (n.userData.fzWant) n.visible = true; for (const L of lb.pool) L.parent && L.parent.remove(L); scene.userData._lb = null; }
+        return;
+      }
+      if (!lb) lb = scene.userData._lb = { pool: [], src: [], slot: new Map(), v: new THREE.Vector3(), cp: new THREE.Vector3(), fr: new THREE.Frustum(), m: new THREE.Matrix4(), sph: new THREE.Sphere() };
+      while (lb.pool.length < want) { const L = new THREE.PointLight(0xffffff, 0, 10, 2); L.userData.fzPool = true; L.castShadow = false; scene.add(L); lb.pool.push(L); }
+      lb.src = src;
+      camera.updateMatrixWorld(); lb.cp.setFromMatrixPosition(camera.matrixWorld); camera.getWorldDirection(lb.fw || (lb.fw = new THREE.Vector3()));
+      lb.fr.setFromProjectionMatrix(lb.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const cand = [];
+      for (const n of src) {
+        if (n.visible) { n.userData.fzWant = true; n.visible = false; } // the game (or a script) has it on: we light it through the set instead
+        if (!n.userData.fzWant || !n.parent || !(n.intensity > 0)) continue;
+        let p = n.parent, on = true; while (p) { if (!p.visible) { on = false; break; } p = p.parent; }
+        if (!on) continue;
+        const w = n.getWorldPosition(lb.v), range = n.distance || 0;
+        if (range > 0) { lb.sph.center.copy(w); lb.sph.radius = range; if (!lb.fr.intersectsSphere(lb.sph)) continue; } // can't reach anything on screen
+        // what you look at matters most: lamps in front of the camera win over equally near ones behind it
+        const dx = w.x - lb.cp.x, dy = w.y - lb.cp.y, dz = w.z - lb.cp.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+        const facing = (dx * lb.fw.x + dy * lb.fw.y + dz * lb.fw.z) / dist;
+        cand.push({ n, d: dist - range * 0.35 + (facing < 0 ? range * 0.8 + 4 : (1 - facing) * 3), x: w.x, y: w.y, z: w.z });
+      }
+      cand.sort((a, b) => a.d - b.d);
+      const pick = cand.slice(0, want), chosen = new Set(pick.map(c => c.n)), used = new Set();
+      for (const [n, i] of lb.slot) { if (!chosen.has(n) || i >= want) lb.slot.delete(n); else used.add(i); }
+      for (const c of pick) if (!lb.slot.has(c.n)) { let i = 0; while (used.has(i)) i++; lb.slot.set(c.n, i); used.add(i); const L = lb.pool[i]; if (L) L.intensity = 0; }
+      const target = new Array(lb.pool.length).fill(0);
+      for (const c of pick) { const i = lb.slot.get(c.n), L = lb.pool[i]; if (!L) continue; L.position.set(c.x, c.y, c.z); L.color.copy(c.n.color); L.distance = c.n.distance; L.decay = c.n.decay; target[i] = c.n.intensity; }
+      lb.pool.forEach((L, i) => { L.intensity += (target[i] - L.intensity) * (target[i] > L.intensity ? 0.2 : 1); });
     },
     renderCulled(renderer, scene, camera, px) {
       const THREE = T(); px = px || 1.5;

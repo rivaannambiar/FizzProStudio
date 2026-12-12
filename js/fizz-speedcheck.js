@@ -60,7 +60,7 @@ function FizzSpeedModule(Fizz) {
   function facts(rt) {
     const r = rt.renderer, P = Fizz.Pro, Q = P && P.settings, canvas = r.domElement;
     let lamps = 0, lit = 0, shadowSize = 0, shadows = false;
-    rt.scene.traverse(n => { if (n.isPointLight || n.isSpotLight) { if (n.userData.k14pool) { if (n.intensity > 0) lit++; } else { lamps++; if (n.visible) lit++; } } if (n.isLight && n.castShadow) { shadows = true; shadowSize = Math.max(shadowSize, n.shadow.mapSize.x); } });
+    rt.scene.traverse(n => { if (n.isPointLight || n.isSpotLight) { if (n.userData.k14pool || n.userData.fzPool) { if (n.intensity > 0) lit++; } else { lamps++; if (n.visible) lit++; } } if (n.isLight && n.castShadow) { shadows = true; shadowSize = Math.max(shadowSize, n.shadow.mapSize.x); } });
     const proOn = !!(rt._pro && rt._pro.comp);
     return {
       chip: Fizz.glName || (() => { try { const gl = r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (e) { return '?'; } })(),

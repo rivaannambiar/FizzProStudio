@@ -1349,6 +1349,7 @@ function FizzRuntimeModule(Fizz) {
       if (this.player && !this.player.destroyed) this.player.node.getWorldPosition(focus);
       else { cam.getWorldDirection(focus); focus.multiplyScalar(12).add(cam.position); }
       Fizz.Build.frameUpdate(this.scene, cam, focus);
+      Fizz.Build.lightBudget(this.scene, cam);
       if (!(this.renderOverride && this.renderOverride(cam)) && !(Fizz.Pro && Fizz.Pro.render(this, cam))) Fizz.Build.renderCulled(this.renderer, this.scene, cam);
       if (Fizz.Kit && this.kit) Fizz.Kit.render(this);
     }

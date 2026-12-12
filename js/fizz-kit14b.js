@@ -532,7 +532,7 @@ function FizzKit14bModule(Fizz) {
     update(rt, o, c, st, dt) {
       const THREE = T();
       if (!st.done && rt.time > 0.3) { st.done = true; if (c.instancing !== false) st.inst = instanceCopies(rt, +c.minCopies || 8); }
-      if (+c.maxLights > 0 && rt.camera) lightBudget(rt, st, Math.round(+c.maxLights), rt.camera.getWorldPosition(new THREE.Vector3()));
+      if (+c.maxLights > 0) rt.scene.userData.maxLights = Math.round(+c.maxLights);
       st.t -= dt; if (st.t > 0 || !rt.camera) return; st.t = 0.3;
       const cp = rt.camera.getWorldPosition(new THREE.Vector3()), dd = +c.drawDistance || 0, sd = +c.shadowDistance || 0;
       for (const x of rt.objects) {

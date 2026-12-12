@@ -570,6 +570,7 @@ function frame(now) {
       const b = new THREE.Box3().setFromObject(node, true);
       V.selBox.visible = !b.isEmpty(); if (!b.isEmpty()) { V.selBox.box.copy(b.expandByScalar(0.03)); }
     } else if (V.selBox) V.selBox.visible = false;
+    Fizz.Build.lightBudget(V.scene, V.camera);
     Fizz.Build.renderCulled(V.renderer, V.scene, V.camera);
     if (V.viewHelper) { V.renderer.autoClear = false; V.viewHelper.render(V.renderer); V.renderer.autoClear = true; }
   }
