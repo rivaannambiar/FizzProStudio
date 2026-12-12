@@ -186,7 +186,9 @@ function FizzKit14aModule(Fizz) {
    * setComponent: change any setting of any part from code (live)
    * ===================================================================== */
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  K14.findEntry = (o, part) => (o && o.kitEntries || []).find(e => norm(e.c.type) === norm(part) || norm(e.spec && e.spec.label) === norm(part)) || null;
+  K14.findEntry = (o, part) => (o && o.kitEntries || []).find(e => norm(e.c.type) === norm(part) || norm(e.spec && e.spec.label) === norm(part))
+    // built-in parts too (like PlayerController: "flashlight", "walkSpeed"…), for settings that are read while playing
+    || ((o && o.data && o.data.components) || []).filter(c => c && c.type !== 'Script' && norm(c.type) === norm(part)).map(c => ({ c, spec: null }))[0] || null;
   K14.findField = (e, field) => { const keys = Object.keys(e.c).concat(Object.keys((e.spec && e.spec.defaults) || {})); const f = (e.spec && e.spec.fields || []).find(f => norm(f.label) === norm(field)); return keys.find(k => norm(k) === norm(field)) || (f && f.k) || null; };
   const toJS = v => v instanceof L.Vec ? [v.x, v.y, v.z] : (L.isObj && L.isObj(v)) ? v.name : v;
   const toFz = v => Array.isArray(v) && v.length === 3 && v.every(n => typeof n === 'number') ? new L.Vec(v[0], v[1], v[2]) : v === undefined ? null : v;
