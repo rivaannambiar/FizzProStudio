@@ -393,7 +393,7 @@ function FizzKit4Module(Fizz) {
     const soft = !!(Fizz.softwareGL && Fizz.softwareGL());
     if (!k.perf.started) {
       k.perf.started = true; k.perf.max = soft ? Math.min(dpr, 1) : dpr; k.perf.pr = soft ? Math.min(dpr, 0.7) : weak ? Math.min(dpr, 1) : r.getPixelRatio(); if (weak || soft) setPR(rt, k.perf.pr);
-      if (soft && (rt.project.game || {}).autoQuality !== false) {
+      if (soft && (rt.project.game || {}).autoQuality !== false && !(Fizz.keepQuality && Fizz.keepQuality())) {
         // no graphics card: shadows are the most expensive thing, start without them
         k.perf.shadowsOff = true; rt.scene.traverse(n => { if (n.isLight && n.castShadow) n.castShadow = false; });
         if (!Fizz._softTip) { Fizz._softTip = true; setTimeout(() => { try { K.toast(rt, '🐢 Your browser is drawing WITHOUT your graphics card, so 3D games are slow. Fix: browser Settings → System → turn ON "Use graphics acceleration when available", then restart the browser.', 9); } catch (e) { /* */ } }, 2500); }
@@ -404,7 +404,7 @@ function FizzKit4Module(Fizz) {
   });
   function setPR(rt, v) { const k = rt.k4; k.perf.pr = v; k.perf.set = v; rt.renderer.setPixelRatio(v); try { if (rt.resize) rt.resize(); } catch (e) { /* */ } }
   K.hook('post', (rt, dt) => {
-    const k = rt.k4; if (!k || !rt.renderer || (rt.project.game || {}).autoQuality === false) return;
+    const k = rt.k4; if (!k || !rt.renderer || (rt.project.game || {}).autoQuality === false || (Fizz.keepQuality && Fizz.keepQuality())) return;
     const pf = k.perf; if (pf.manual) return;
     if (pf.set !== undefined && Math.abs(rt.renderer.getPixelRatio() - pf.set) > 0.01) { pf.manual = true; return; } // the player picked a quality themselves
     const now = performance.now(); if (pf.last) { pf.frames.push(now - pf.last); if (pf.frames.length > 90) pf.frames.shift(); } pf.last = now;

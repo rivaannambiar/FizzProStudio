@@ -85,6 +85,8 @@ function FizzRuntimeModule(Fizz) {
     } catch (e) { swGL = false; }
     return swGL;
   };
+  /** "Never lower my graphics" (Hub › Settings): no automatic quality step-downs. */
+  Fizz.keepQuality = function () { try { return localStorage.getItem('fizz.keepQuality') === '1'; } catch (e) { return false; } };
   Fizz.configureRenderer = function (renderer) {
     const THREE = Fizz.libs.THREE;
     renderer.shadowMap.enabled = true;

@@ -29,6 +29,7 @@
       if (!P) return false;
       upgrade(rt.scene, rt);
       watch(rt);
+      shadowPace(rt, P);
       P.comp.render();
       return true;
     },
@@ -74,23 +75,34 @@
           ao = new A.GTAOPass(rt.scene, cam, sz.x, sz.y);
           ao.blendIntensity = 0.9;
           try { ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.2, scale: 1, samples: 12 }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 }); } catch (e) { /* older add-on */ }
+          // ambient occlusion is soft shading: working it out at half size and blending it onto the sharp picture looks the same, for a quarter of the work
+          const aoSize = ao.setSize.bind(ao); ao.setSize = (w, h) => aoSize(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)));
           comp.addPass(ao);
         }
-        if (Q.bloom) { bloom = new A.UnrealBloomPass(new THREE.Vector2(sz.x, sz.y), 0.32, 0.45, 0.88); comp.addPass(bloom); }
+        if (Q.bloom) { bloom = new A.UnrealBloomPass(new THREE.Vector2(sz.x, sz.y), 0.32, 0.45, 0.88); const bs = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bs(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2))); comp.addPass(bloom); } // glow is blurry anyway: half size
         comp.addPass(new A.OutputPass());
         P = rt._pro = { comp, render, ao, bloom, scene: rt.scene, size: '' };
       } catch (e) { console.warn('Pro graphics are off for this game:', e); Q.ao = Q.bloom = false; Q.msaa = 0; return null; }
     }
-    if (P.size !== key) { P.comp.setPixelRatio(pr); P.comp.setSize(sz.x, sz.y); P.size = key; }
+    // effects on extra-sharp screens: past 1.5x the extra pixels can't be seen but cost a lot (AO, bloom and 4x smoothing on each)
+    if (P.size !== key) { P.comp.setPixelRatio(Math.min(pr, 1.5)); P.comp.setSize(sz.x, sz.y); P.size = key; }
     if (P.render.camera !== cam) { P.render.camera = cam; if (P.ao) P.ao.camera = cam; }
     return P;
+  }
+  /** When the game is struggling, the big sun shadow map is redrawn every other frame instead of every frame:
+   *  still things look identical, and a moving shadow trailing by one frame can't be seen. Full speed again when fast. */
+  function shadowPace(rt, P) {
+    const sm = rt.renderer.shadowMap, now = performance.now(), dt = P.pl ? now - P.pl : 16; P.pl = now;
+    P.ft = P.ft ? P.ft * 0.9 + dt * 0.1 : dt;
+    if (P.ft < 20 || dt > 250) { sm.autoUpdate = true; return; }
+    sm.autoUpdate = false; P.sf = ((P.sf || 0) + 1) % 2; if (P.sf === 0) sm.needsUpdate = true;
   }
   function dispose(P) { try { P.comp.passes.forEach(p => p.dispose && p.dispose()); P.comp.renderTarget1.dispose(); P.comp.renderTarget2.dispose(); } catch (e) { /* */ } }
 
   /* ---------- if the computer struggles, step down quietly instead of stuttering ---------- */
   function watch(rt) {
     const P = rt._pro, now = performance.now();
-    if (Pro.noAuto) return;
+    if (Pro.noAuto || (Fizz.keepQuality && Fizz.keepQuality())) return;
     if (!P.last) { P.last = now; P.slow = 0; return; }
     const dt = now - P.last; P.last = now;
     if (dt > 250) return; // a hitch (loading, tab switch), not slowness
