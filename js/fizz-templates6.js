@@ -189,5 +189,7 @@ const STARTERS = [
   ['st_deliver', 'Starter: Deliveries', '📦', { jobs: true }, 'A parcel depot and houses to deliver to, with a timer, condition and medals.'],
   ['st_skydrop', 'Starter: Sky drop', '🪂', { drop: true }, 'Start by jumping out of the sky. Press Space to open your umbrella (or go splat)!']
 ];
-for (const [id, name, icon, o, blurb] of STARTERS) TP.list.push({ id, name: icon + ' ' + name, tag: 'Starter', blurb, build: () => starter(Object.assign({ name, notes: NOTE(icon + ' ' + name) }, o)) });
+// Starter packs are not templates any more: the editor's "+ Add → Starter packs" drops one INTO the game you're making.
+TP.packs = TP.packs || [];
+for (const [id, name, icon, o, blurb] of STARTERS) TP.packs.push({ id, name: name.replace(/^Starter: /, ''), icon, blurb, build: () => starter(Object.assign({ name, notes: NOTE(icon + ' ' + name) }, o)) });
 })();

@@ -28,7 +28,7 @@ if (process.env.FIZZ_USER_DATA) app.setPath('userData', process.env.FIZZ_USER_DA
 const DATA = () => app.getPath('userData');
 const DEFAULTS = { quality: 'ultra', physicsHz: 120, uncapped: false, projectsDir: '', accent: '#2f8cff', reduceMotion: false, separateWindows: false, closeHubOnOpen: false };
 // what this version of the app can do (the website checks this before showing new buttons)
-const FEATURES = ['windows', 'play-window', 'export-apps'];
+const FEATURES = ['windows', 'play-window', 'export-apps', 'serial', 'esp-wifi', 'big-memory'];
 function readJSON(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; } }
 function writeJSON(file, v) { try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(v, null, 2)); } catch (e) { console.error(e); } }
 let settings = null;
@@ -317,6 +317,23 @@ function handlers() {
   ipcMain.handle('pick:folder', async () => { const r = await dialog.showOpenDialog(hubWin || undefined, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
   ipcMain.handle('open:external', (e, url) => { if (/^https:\/\//.test(String(url))) shell.openExternal(url); });
   ipcMain.handle('open:page', (e, rel) => { const w = new BrowserWindow({ width: 1100, height: 780, backgroundColor: '#1b1c1f', autoHideMenuBar: true, icon: fs.existsSync(ICON) ? ICON : undefined, webPreferences: { contextIsolation: true, sandbox: true } }); guardNavigation(w); w.loadURL('fizz://app/' + String(rel).replace(/^\/+/, '')); });
+  // ESP32 over Wi-Fi: a plain TCP line connection (the board runs the sketch from Tools › Arduino / ESP32)
+  let esp = null;
+  ipcMain.handle('esp:connect', (e, host, port) => new Promise(resolve => {
+    try { if (esp) esp.destroy(); } catch (er) { /* */ }
+    host = String(host || '').trim(); port = +port || 5555;
+    if (!/^[\w.-]+$/.test(host)) { resolve({ ok: false, error: 'That address does not look right.' }); return; }
+    const sock = require('net').createConnection({ host, port, timeout: 6000 });
+    let buf = '', done = false; const send = d => { if (!e.sender.isDestroyed()) e.sender.send('esp-line', d); };
+    sock.setEncoding('utf8');
+    sock.on('connect', () => { done = true; sock.setTimeout(0); esp = sock; resolve({ ok: true }); });
+    sock.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { send({ line: buf.slice(0, i).trim() }); buf = buf.slice(i + 1); } if (buf.length > 4000) buf = ''; });
+    sock.on('timeout', () => { if (!done) { done = true; sock.destroy(); resolve({ ok: false, error: 'The ESP32 did not answer. Check the address and that it is on the same Wi-Fi.' }); } });
+    sock.on('error', er => { if (!done) { done = true; resolve({ ok: false, error: 'Could not reach the ESP32 (' + er.code + ').' }); } });
+    sock.on('close', () => { if (esp === sock) { esp = null; send({ closed: true }); } });
+  }));
+  ipcMain.handle('esp:send', (e, line) => { if (esp) esp.write(String(line).slice(0, 200) + '\n'); return !!esp; });
+  ipcMain.handle('esp:close', () => { try { if (esp) esp.destroy(); } catch (er) { /* */ } esp = null; });
   ipcMain.handle('game:play', (e, html, name) => { if (typeof html !== 'string' || html.length > 400e6) return false; openGame(html, name); return true; });
   // Download as app
   const exported = new Set();
@@ -350,6 +367,8 @@ app.commandLine.appendSwitch('enable-zero-copy');
 app.commandLine.appendSwitch('force_high_performance_gpu');
 app.commandLine.appendSwitch('enable-features', 'Vulkan,CanvasOopRasterization');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// big projects (lots of models, textures and sounds): let a game use much more memory than a browser tab would
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=8192');
 try {
   const early = readJSON(path.join(app.getPath('userData'), 'settings.json'), {});
   if (early.uncapped) { app.commandLine.appendSwitch('disable-frame-rate-limit'); app.commandLine.appendSwitch('disable-gpu-vsync'); }
@@ -373,7 +392,16 @@ else {
       { role: 'windowMenu' },
       { role: 'help', submenu: [{ label: 'Fizz Studio website', click: () => shell.openExternal(SITE_URL) }, { label: 'Check for a newer version', click: () => shell.openExternal(RELEASES_URL) }] }
     ]));
-    session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'clipboard-read', 'notifications', 'midi'].includes(perm)));
+    session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'clipboard-read', 'notifications', 'midi', 'serial'].includes(perm)));
+    // Arduino / ESP32 over USB: allow Web Serial, and pick the board (the one that looks like an Arduino or ESP32, else the first port)
+    session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'serial' ? true : ['media', 'fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'clipboard-read', 'notifications', 'midi'].includes(perm));
+    session.defaultSession.setDevicePermissionHandler(d => d.deviceType === 'serial');
+    session.defaultSession.on('select-serial-port', (event, ports, wc, callback) => {
+      event.preventDefault();
+      const looks = p => /arduino|ch34|cp210|silicon|wch|ftdi|usb.?serial|esp|uart|jtag/i.test([p.displayName, p.portName, p.vendorId].join(' ')) || ['2341', '1a86', '10c4', '0403', '303a', '2a03'].includes(String(p.vendorId || '').toLowerCase());
+      const pick = ports.find(looks) || ports[0];
+      callback(pick ? pick.portId : '');
+    });
     const f = process.argv.find(a => a.endsWith('.fizz'));
     if (f && fs.existsSync(f)) { remember(f); openEditor(f); } else openHub();
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) openHub(); });

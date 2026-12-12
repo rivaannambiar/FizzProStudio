@@ -944,6 +944,7 @@ function addMenuItems(parent) {
     { head: 'Ready-made' },
     { label: 'Asset Library…', icon: 'sparkle', desc: 'Doors, keys, TVs, cars, lockers, fire, elevators, chess…', action: () => openLibrary(parent) },
     { label: 'Characters', icon: 'player', desc: 'People, monsters and animals that can walk, run, dance and talk', submenu: characterMenu(parent) },
+    { label: 'Starter packs', icon: '🧩', desc: 'Add explosions, ragdolls, cars, a helicopter, a main menu… into THIS game', submenu: starterPackMenu() },
     { label: 'From your Backpack…', icon: 'folder', desc: 'Things you saved to use in any project', action: () => { S.btab = 'backpack'; renderBottom(); } },
     { head: 'Pictures and video' },
     { label: '2D object (faces you)…', icon: 'image', desc: 'Upload a picture. The background can be removed', action: () => pictureObject('sprite', parent) },
@@ -953,6 +954,34 @@ function addMenuItems(parent) {
     { head: 'Movement' },
     A('Path', 'path', 'ramp', 'A line of points for movers and patrols')
   ];
+}
+function starterPackMenu() {
+  const packs = (Fizz.Templates && Fizz.Templates.packs) || [];
+  return packs.map(pk => ({ label: pk.icon + '  ' + pk.name, desc: pk.blurb, action: () => addStarterPack(pk) }));
+}
+/** Put a starter pack's objects and scripts into the open game. Skips things you already have (camera, sun, ground, Starter World);
+ *  if you already have a Player, it gets the pack's player parts (like ragdolls) instead of a second player. */
+function addStarterPack(pk) {
+  if (S.playing) { toast('Stop the game first to add things.'); return; }
+  const p = pk.build(), sc = p.scenes.find(x => x.id === p.startScene) || p.scenes[0], have = objs();
+  const C = (o, t) => U.comp(o, t), myPlayer = have.find(x => C(x, 'PlayerController'));
+  const has = { cam: have.some(x => C(x, 'Camera')), sun: have.some(x => (C(x, 'Light') || {}).kind === 'sun'), world: have.some(x => C(x, 'StarterWorld')) };
+  const skip = new Set();
+  for (const o of sc.objects) {
+    if (o.parent) continue;
+    if ((has.cam && C(o, 'Camera')) || (has.sun && (C(o, 'Light') || {}).kind === 'sun') || (has.world && C(o, 'StarterWorld')) || (have.length > 2 && /^(Ground|Floor|Grass)$/i.test(o.name))) skip.add(o.id);
+    if (myPlayer && C(o, 'PlayerController')) {
+      skip.add(o.id);
+      const keep = new Set(['PlayerController', 'MeshRenderer', 'Collider', 'Rigidbody', 'Script', 'Animator']);
+      for (const c of o.components) if (!keep.has(c.type) && !C(myPlayer, c.type)) myPlayer.components.push(JSON.parse(JSON.stringify(c)));
+      refreshNode(myPlayer);
+    }
+  }
+  let grew = true; while (grew) { grew = false; for (const o of sc.objects) if (o.parent && skip.has(o.parent) && !skip.has(o.id)) { skip.add(o.id); grew = true; } }
+  const list = sc.objects.filter(o => !skip.has(o.id));
+  for (const s of p.scripts) { s.name = pk.name + ' · ' + s.name; S.project.scripts.push(s); }
+  if (list.length) insertList(list, null); else { renderAll(); commit(); }
+  toast('🧩 Added the ' + pk.name + ' pack! Its objects are in front of the camera' + (myPlayer ? ', and your Player got its parts.' : '.'));
 }
 function characterMenu(parent) {
   if (!Fizz.Library) return [];
@@ -1242,6 +1271,7 @@ function componentCard(o, c, idx) {
   const menu = [{ label: 'Remove component', icon: 'trash', action: () => { o.components.splice(idx, 1); refreshNode(o); renderInspector(); renderTree(); commit(); } },
     { label: 'Reset to defaults', icon: 'undo', action: () => { const keep = c.type === 'Script' ? { script: c.script } : {}; o.components[idx] = Object.assign(Fizz.makeComponent(c.type), keep); refreshNode(o); renderInspector(); commit(); } },
     { label: 'Move up', icon: 'chevr', disabled: idx === 0, action: () => { o.components.splice(idx - 1, 0, o.components.splice(idx, 1)[0]); renderInspector(); commit(); } }];
+  if (kspec && Fizz.Kit14 && Fizz.Kit14.partSource) menu.unshift({ label: '</> See the code (and make it yours)', icon: '📜', action: () => openPartCode(o, c, idx) });
   if (c.type === 'Script') return scriptCard(o, c, idx, menu);
   const body = [];
   for (const f of FIELDS[c.type] || (kspec && kspec.fields) || []) {
@@ -2417,7 +2447,41 @@ function modelThumb(tpl) {
  * Projects: new, open, download, export
  * ===================================================================== */
 function validProject(p) { return p && Array.isArray(p.scenes) && p.scenes.length && p.scenes.every(s => Array.isArray(s.objects)); }
+/** see how a part works, and make your own version of it (saved in the project, works in exported games) */
+function openPartCode(o, c, idx) {
+  const K14 = Fizz.Kit14, mine = (S.project.customParts || []).find(e => e.type === c.type);
+  if (mine) { editPartCode(mine); return; }
+  const src = K14.partSource(c.type);
+  const pre = h('textarea', { class: 'part-code', readonly: 'readonly', spellcheck: 'false' }); pre.value = src;
+  const extra = h('div', {}, h('p', { class: 'muted', text: 'This is the real code behind this part. Change its settings from your scripts with setComponent, or make your own version you can edit.' }), pre);
+  modal('</> ' + ((Fizz.Kit.specs[c.type] || {}).label || c.type), '', [{ label: 'Close', value: null }, { label: '📋 Copy', value: 'copy' }, { label: '⭐ Make my own version', value: 'mine', primary: true }], extra).then(v => {
+    if (v === 'copy') { try { navigator.clipboard.writeText(src); toast('Copied'); } catch (e) { /* */ } }
+    if (v !== 'mine') return;
+    let nt = 'My' + c.type, i = 2; while (Fizz.Kit.specs[nt]) nt = 'My' + c.type + (i++);
+    const entry = { type: nt, base: c.type, code: K14.customTemplate(c.type, nt) };
+    (S.project.customParts = S.project.customParts || []).push(entry);
+    const err = K14.defineCustom(entry); if (err) { toast('Could not make it: ' + err, true); return; }
+    const copy = Object.assign({}, c, { type: nt }); o.components[idx] = copy;
+    refreshNode(o); renderInspector(); commit(); toast('⭐ Made "' + nt + '". It works like the original; open it to change the code.');
+    editPartCode(entry);
+  });
+}
+function editPartCode(entry, draft) {
+  const ta = h('textarea', { class: 'part-code', spellcheck: 'false' }); ta.value = draft === undefined ? entry.code : draft;
+  ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); const a = ta.selectionStart; ta.setRangeText('  ', a, ta.selectionEnd, 'end'); } e.stopPropagation(); });
+  const err = h('div', { class: 'part-err' });
+  const extra = h('div', {}, h('p', { class: 'muted', text: 'Your own part, saved in this project. It is JavaScript: K.def(name, {...}). Press Save to try it (Play to see it run).' }), ta, err);
+  modal('⭐ ' + entry.type, '', [{ label: 'Close', value: null }, { label: '📜 Original code', value: 'orig' }, { label: '💾 Save', value: 'save', primary: true }], extra).then(v => {
+    if (v === 'orig') { const pre = h('textarea', { class: 'part-code', readonly: 'readonly' }); pre.value = Fizz.Kit14.partSource(entry.base); const d = ta.value; modal('📜 ' + entry.base + ' (original)', '', [{ label: 'Back', value: 1, primary: true }], pre).then(() => editPartCode(entry, d)); return; }
+    if (v !== 'save') return;
+    const old = entry.code; entry.code = ta.value;
+    const e2 = Fizz.Kit14.defineCustom(entry);
+    if (e2) { entry.code = old; Fizz.Kit14.defineCustom(entry); toast('There is a mistake in the code: ' + e2, true); const d = ta.value; setTimeout(() => editPartCode(entry, d), 50); return; }
+    commit(); renderInspector(); toast('💾 Saved ' + entry.type);
+  });
+}
 function loadProject(p) {
+  try { if (Fizz.Kit14 && Fizz.Kit14.loadCustomParts) Fizz.Kit14.loadCustomParts(p); } catch (e) { /* */ }
   if (S.playing) stopPlay();
   p.scripts = p.scripts || []; p.assets = p.assets || []; p.prefabs = p.prefabs || [];
   p.cutscenes = p.cutscenes || []; p.dialogues = p.dialogues || []; p.multiplayer = p.multiplayer || {}; p.api = p.api || {};

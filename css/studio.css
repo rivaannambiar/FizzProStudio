@@ -454,3 +454,8 @@ input[type=range] { accent-color: var(--cherry); width: 100%; }
 .sl-fx .pgroup > b { width: 100%; }
 .btn.rec { background: #d0343c; animation: recpulse 1s infinite alternate; }
 @keyframes recpulse { to { box-shadow: 0 0 0 6px rgba(255, 79, 90, .25); } }
+
+/* See the code / my own parts */
+.part-code{width:min(860px,86vw);height:min(60vh,560px);background:#15161a;color:#e8e9ee;border:1px solid var(--line,#333);border-radius:10px;padding:10px;font:12.5px/1.45 'JetBrains Mono',ui-monospace,monospace;white-space:pre;tab-size:2;resize:vertical}
+.part-err{color:#ff8a95;min-height:16px}
+.modal:has(.part-code){max-width:min(920px,94vw)}

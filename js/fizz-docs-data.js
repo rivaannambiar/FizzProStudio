@@ -341,7 +341,14 @@ function FizzDocsModule(Fizz) {
       for (const cat of categories) for (const it of cat.items) if (!it.method && (it.kind === 'command' || it.kind === 'function')) out.push(it.name);
       return out.concat(['teleport', 'scaleTo', 'gameOver', 'stop']);
     },
-    valueNames() { return ['me', 'other', 'delta', 'time', 'player', 'camera', 'key', 'pi', 'mouseX', 'mouseY', 'data', 'fps']; }
+    valueNames() { return ['me', 'other', 'delta', 'time', 'player', 'camera', 'key', 'pi', 'mouseX', 'mouseY', 'data', 'fps']; },
+    /** add a whole group of commands (used by newer kits, so their commands show in help and autocomplete) */
+    addCategory(cat) {
+      if (!cat || !cat.items) return;
+      const old = categories.findIndex(c => c.id && c.id === cat.id); if (old >= 0) categories.splice(old, 1);
+      categories.push(cat);
+      for (const it of cat.items) { it.category = cat.title; index.set(it.name.toLowerCase(), it); }
+    }
   };
   return Fizz.Docs;
 }
