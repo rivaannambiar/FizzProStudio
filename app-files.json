@@ -1,7 +1,7 @@
 {
  "api": 1,
- "version": "837af573969a4de0",
- "built": 1797146873898,
+ "version": "e1926efa81d272d3",
+ "built": 1797147765645,
  "files": {
   "index.html": "f5701db7d02b5e603e7f07d8b8b5d1851d808e6e",
   "play.html": "aa79ff7824348766a22db10cbd35313c7e39f6a5",
@@ -14,7 +14,7 @@
   "js/fizz-auth.js": "d3312038c58bffa1b83e57053f0a9167a432e0ae",
   "js/fizz-desktop.js": "d21e723be627e10c36758fda9f8eb570eb406100",
   "js/fizz-docs-data.js": "f37b873cd4be6e50211d42f1d32be3f4ad6703b4",
-  "js/fizz-editor.js": "e3e7a06e6de35088665aa7eac854096f16d22ec6",
+  "js/fizz-editor.js": "465a401f8350efb7b4d9a00de56096e831e56c60",
   "js/fizz-engine.js": "6f7962b8bdee3ec106b8a548af51ab43fb220b33",
   "js/fizz-kit.js": "04423804f8245b0d1afeb6c3befd805d863f880a",
   "js/fizz-kit10.js": "a9e78a28c9f3d64c3769fab291fad2af0fdb36ac",
@@ -25,7 +25,7 @@
   "js/fizz-kit14b.js": "22371ba7579ee5ea80ab2b3ded37b351247a6ead",
   "js/fizz-kit2.js": "9a0ec4f58e6eba006fc9738dea48b9f4d21d3ee2",
   "js/fizz-kit3.js": "837fad73c325e283c560c84d956c9a4ccf36df59",
-  "js/fizz-kit4.js": "25b76bf53c4f8381f980186a648b0ebffc1575e5",
+  "js/fizz-kit4.js": "6a837a0444781fdbb1850f5ca4fd5cff9b979506",
   "js/fizz-kit5.js": "02c5a628691c6588fe1570b6fb23080c17d73b60",
   "js/fizz-kit6.js": "3be3b3f875e6c56c34bec5258b3729d7d88daa39",
   "js/fizz-kit7.js": "363461420bbb28d0161fff53bb76a475704478ad",
@@ -36,7 +36,7 @@
   "js/fizz-maker.js": "5a4d19d49128796a020a5841b8f96d2af774b36b",
   "js/fizz-paidmode.js": "aa5480d4ebc945ab91a79748ba5cd7abe4a6f2aa",
   "js/fizz-pro.js": "4cbbc62d6f3d11a649d62e40d35f7bbf7e9e2468",
-  "js/fizz-runtime.js": "60b7d48a9ac6cd228542ab0b45f5fa2731837f3f",
+  "js/fizz-runtime.js": "13bf2643d34994f0efb3c7b9476caa90062533b7",
   "js/fizz-speedcheck.js": "ff90b87d4a498ff22a38370871ad873ce45f0116",
   "js/fizz-templates.js": "b22a91743b2e35c877a62ba8bd76cd516155b571",
   "js/fizz-templates2.js": "95f3a6f87987b162a2f24e4285dc04f56210dfb6",
@@ -56,7 +56,7 @@
   "css/docs.css": "328d99dcf9e305c98a3034175eafc52289aaa661",
   "css/studio.css": "6dcb3ecc6858bde79c569404037a2c8192a5d59a",
   "desktop/hub/hub.css": "b18658629d5425c1941dbeb6aac170ef58885651",
-  "desktop/hub/hub.js": "b4de4a69b26bd3ca637d7268744dde1228da13ce",
+  "desktop/hub/hub.js": "6bf2dd4458828bfc80504b2401ec765c08e258b1",
   "desktop/hub/index.html": "94c6a643a97310df001c98b9a3312270153e2a7d"
  }
 }

@@ -86,6 +86,8 @@ function FizzRuntimeModule(Fizz) {
     return swGL;
   };
   /** "Never lower my graphics" (Hub › Settings): no automatic quality step-downs. */
+  /** the sharpest the 3D view may be (Hub › Settings › Sharpness): 1 = normal pixels, 2 = every pixel of a sharp screen */
+  Fizz.sharpCap = function () { try { const v = +localStorage.getItem('fizz.sharpness'); return v > 0 ? v : 2; } catch (e) { return 2; } };
   Fizz.keepQuality = function () { try { return localStorage.getItem('fizz.keepQuality') === '1'; } catch (e) { return false; } };
   Fizz.configureRenderer = function (renderer) {
     const THREE = Fizz.libs.THREE;
@@ -2213,7 +2215,7 @@ function FizzRuntimeModule(Fizz) {
       const THREE = Fizz.libs.THREE;
       container.style.position = 'fixed'; container.style.inset = '0';
       const renderer = Fizz.configureRenderer(new THREE.WebGLRenderer({ antialias: !Fizz.softwareGL() }));
-      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      renderer.setPixelRatio(Math.min(Fizz.sharpCap ? Fizz.sharpCap() : 2, window.devicePixelRatio || 1));
       container.appendChild(renderer.domElement);
       renderer.domElement.style.display = 'block';
       const size = () => { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%'; if (rt) rt.resize(w, h); };

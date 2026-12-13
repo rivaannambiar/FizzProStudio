@@ -388,7 +388,7 @@ function FizzKit4Module(Fizz) {
   K.hook('start', rt => {
     const k = ensure(rt); css();
     const r = rt.renderer; if (!r) return;
-    const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+    const dpr = Math.min(Fizz.sharpCap ? Fizz.sharpCap() : 2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
     const weak = typeof navigator !== 'undefined' && ((navigator.hardwareConcurrency || 8) <= 4 || /Android|iPhone|iPad|CrOS/i.test(navigator.userAgent || ''));
     const soft = !!(Fizz.softwareGL && Fizz.softwareGL());
     if (!k.perf.started) {

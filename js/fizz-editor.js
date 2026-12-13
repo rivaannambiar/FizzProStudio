@@ -253,7 +253,7 @@ function initView() {
   THREE = Fizz.libs.THREE;
   const vp = $('#viewport');
   V.renderer = Fizz.configureRenderer(new THREE.WebGLRenderer({ antialias: !(Fizz.softwareGL && Fizz.softwareGL()), preserveDrawingBuffer: false }));
-  V.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  V.renderer.setPixelRatio(Math.min(Fizz.sharpCap ? Fizz.sharpCap() : 2, window.devicePixelRatio || 1));
   vp.prepend(V.renderer.domElement);
   V.renderer.domElement.tabIndex = 0;
   V.camera = new THREE.PerspectiveCamera(55, 1, 0.05, 2000);
