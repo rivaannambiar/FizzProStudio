@@ -151,6 +151,7 @@ function FizzKitModule(Fizz) {
   K.liveFields = function (rt, o, c) {
     if (!Object.keys(c).some(k => typeof c[k] === 'string' && LIVE.test(c[k]))) return c;
     return new Proxy(c, { get(t, k) {
+      if (k === '__live') return true;
       const v = t[k]; if (typeof v !== 'string' || !LIVE.test(v)) return v;
       const whole = v.match(/^\s*\{\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)\s*\}\s*$/);
       if (whole) { const x = K.varValue(rt, o, whole[1]); return x === K.varValue.NO ? v : (typeof x === 'number' || typeof x === 'boolean' ? x : Fizz.Lang.toText(x)); }

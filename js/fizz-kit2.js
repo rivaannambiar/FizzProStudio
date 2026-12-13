@@ -975,8 +975,11 @@ function FizzKit2Module(Fizz) {
       st.plane = plane;
       K.boardClear(st, c);
       if (c.text) K.boardWrite(st, c, c.text);
+      st.wrote = c.text;
     },
     update(rt, o, c, st) {
+      // text with {variables}: rewrite the board when a variable changes
+      if (c.__live && (st.chk = (st.chk || 0) + 1) % 15 === 0 && c.text !== st.wrote) { st.wrote = c.text; K.boardClear(st, c); if (c.text) K.boardWrite(st, c, c.text); }
       const drawing = rt.keys.has('mouse') || rt.keys.has('rightmouse');
       if (!drawing || rt.kit.modal || rt.kit.cine) { st.last = null; return; }
       if (rt.player && K.distToPlayer(rt, o) > (+c.range || 3.5) + 1.5) { st.last = null; return; }
