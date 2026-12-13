@@ -1332,7 +1332,10 @@ function FizzKit2Module(Fizz) {
         else { const r = s.rotation || [0, 0, 0]; to = new THREE.Quaternion().setFromEuler(new THREE.Euler((+r[0] || 0) * D2R, (+r[1] || 0) * D2R, (+r[2] || 0) * D2R, 'YXZ')); }
         return timed(k => { o.node.quaternion.copy(from).slerp(to, k); rt.syncBodyRotation(o); });
       }
-      case 'animate': { const o = targetObj(rt, s.object); if (o && !K.setAnim(rt, o, s.animation)) { try { rt.playAnimation(o, s.animation, true); } catch (e) { /* */ } } return secs ? timed(() => {}) : null; }
+      case 'animate': { const o = targetObj(rt, s.object); const an = String(s.animation || '');
+        // an animation you made in Tools › Animation editor
+        if (an.startsWith('clip:')) { if (o && Fizz.Kit5 && Fizz.Kit5.playClip) Fizz.Kit5.playClip(rt, o, an.slice(5)); return secs ? timed(() => {}) : null; }
+        if (o && !K.setAnim(rt, o, s.animation)) { try { rt.playAnimation(o, s.animation, true); } catch (e) { /* */ } } return secs ? timed(() => {}) : null; }
       case 'show': case 'hide': { const o = targetObj(rt, s.object); if (o) rt.setVisible(o, s.type === 'show'); return null; }
       case 'sound': if (s.name) Fizz.Audio.play(s.name); return secs ? timed(() => {}) : null;
       case 'music': if (s.name) Fizz.Audio.playMusic(s.name); else Fizz.Audio.stopMusic(); return null;
