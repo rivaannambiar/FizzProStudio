@@ -703,7 +703,7 @@ function FizzKitModule(Fizz) {
         st.sees = pl ? canSee(rt, o, c, pl) : false;
         if (st.sees) { st.lastSeen = rt.time; st.lastPos = rt.posOf(pl); }
         st.hears = false;
-        if (pl && !(rt.kit.hiding) && pl.ctrl && !pl.ctrl.crawling) {
+        if (pl && !(rt.kit.hiding || rt.kit.invisible) && pl.ctrl && !pl.ctrl.crawling) {
           const d = rt.posOf(pl).sub(rt.posOf(o)).length;
           const v = pl.body ? Math.hypot(pl.body.velocity.x, pl.body.velocity.z) : 0;
           if (d < (+c.hearing || 0) && (v > pl.ctrl.walkSpeed * 1.15 || !pl.ctrl.grounded)) { st.hears = true; st.lastPos = rt.posOf(pl); }
@@ -711,7 +711,7 @@ function FizzKitModule(Fizz) {
         // noises from the world: thrown things landing, glass breaking, alarms…
         for (const nz of rt.kit.noises || []) { if (rt.time - nz.t > 0.6 || nz.heardBy && nz.heardBy.has(o)) continue; const me = rt.posOf(o); if (Math.hypot(nz.x - me.x, nz.y - me.y, nz.z - me.z) < (+c.hearing || 8) * nz.loud) { st.hears = true; st.lastPos = new L.Vec(nz.x, nz.y, nz.z); (nz.heardBy = nz.heardBy || new Set()).add(o); } }
       }
-      st.touch = pl && !rt.kit.hiding ? (o.touching.has(pl) || K.distToPlayer(rt, o) < (o.shapeInfo ? Math.max(o.shapeInfo.half.x, o.shapeInfo.half.z, o.shapeInfo.radius || 0) : 0.5) + 0.75) : false;
+      st.touch = pl && !rt.kit.hiding && !rt.kit.invisible ? (o.touching.has(pl) || K.distToPlayer(rt, o) < (o.shapeInfo ? Math.max(o.shapeInfo.half.x, o.shapeInfo.half.z, o.shapeInfo.radius || 0) : 0.5) + 0.75) : false;
       if (!o.listens && !o.wantsTouching) o.wantsTouching = true;
       // rules
       for (const r of S.rules || []) {
@@ -723,7 +723,7 @@ function FizzKitModule(Fizz) {
       const sp = (+S.speed || 0) * (st.speedMul || 1);
       const opts = { smart: c.smart !== false && c.smart !== 'false', turn: +c.turnSpeed || 9 };
       switch (S.action) {
-        case 'chase': { const t = (S.target && rt.findByName(S.target)) || pl; if (t && !rt.kit.hiding) st.arrived = K.moveAgent(rt, o, st, t, sp, Object.assign(opts, { stopAt: 0.2 })); else K.agentVel(rt, o, 0, 0, dt); break; }
+        case 'chase': { const t = (S.target && rt.findByName(S.target)) || pl; if (t && !rt.kit.hiding && !(rt.kit.invisible && t === pl)) st.arrived = K.moveAgent(rt, o, st, t, sp, Object.assign(opts, { stopAt: 0.2 })); else K.agentVel(rt, o, 0, 0, dt); break; }
         case 'goto': { const t = S.target && rt.findByName(S.target); if (t) st.arrived = K.moveAgent(rt, o, st, t, sp, opts); break; }
         case 'investigate': { if (st.lastPos) { st.arrived = K.moveAgent(rt, o, st, st.lastPos, sp, opts); if (st.arrived) lookAround(rt, o, st, dt); } else lookAround(rt, o, st, dt); break; }
         case 'flee': { if (pl) { const p = rt.posOf(o), q = rt.posOf(pl); const away = new L.Vec(p.x * 2 - q.x, p.y, p.z * 2 - q.z); K.moveAgent(rt, o, st, away, sp, opts); } break; }
@@ -758,7 +758,7 @@ function FizzKitModule(Fizz) {
     if (S.action === 'wander') { st.home = st.home || rt.posOf(o); st.wt = 0; }
   }
   function canSee(rt, o, c, pl) {
-    if (rt.kit.hiding) return false;
+    if (rt.kit.hiding || rt.kit.invisible) return false;
     const p = rt.posOf(o), q = rt.posOf(pl);
     const d = q.sub(p).length;
     if (d > (+c.sight || 0)) return false;
@@ -785,7 +785,7 @@ function FizzKitModule(Fizz) {
       case 'timer': return st.t >= (v || 3);
       case 'arrived': return !!st.arrived;
       case 'message': return st.inbox.some(m => L.sameText(m, r.value));
-      case 'hidden': return !!rt.kit.hiding;
+      case 'hidden': return !!(rt.kit.hiding || rt.kit.invisible);
       case 'chance': return Math.random() < (v / 100) * rt.dt;
       case 'always': return true;
       default: return false;

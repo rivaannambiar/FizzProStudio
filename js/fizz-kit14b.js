@@ -481,7 +481,7 @@ function FizzKit14bModule(Fizz) {
         st.tick = 0.12; const q = wpos(pl), d = p.distanceTo(q), eye = p.clone(); eye.y += 1.4;
         const f = new THREE.Vector3(Math.sin(o.node.rotation.y), 0, Math.cos(o.node.rotation.y)), to = q.clone().sub(p).setY(0).normalize();
         let vis = 0;
-        if (d < (+c.sight || 18) && f.dot(to) > Math.cos((+c.fov || 110) * Math.PI / 360) && !(rt.kit && rt.kit.hiding)) {
+        if (d < (+c.sight || 18) && f.dot(to) > Math.cos((+c.fov || 110) * Math.PI / 360) && !(rt.kit && (rt.kit.hiding || rt.kit.invisible))) {
           const rc = new THREE.Raycaster(eye, q.clone().setY(q.y + 0.6).sub(eye).normalize(), 0.1, d), blockers = rt.objects.filter(x => x !== pl && x !== o && !x.destroyed && x.visible !== false).map(x => x.node);
           const block = rc.intersectObjects(blockers, true).find(h => h.object.isMesh && h.distance < d - 0.6);
           if (!block) vis = (1 - K14.camouflage(rt, eye, pl)) * (1.25 - d / (+c.sight || 18));
@@ -616,6 +616,9 @@ function FizzKit14bModule(Fizz) {
     def('botDamage', (ctx, t, a, n) => { const o = a[0] !== undefined ? obj(a[0], 'botDamage', n) : t; const e = K.entry(o, 'BumperBot'); return e ? Math.round(e.st.dmg || 0) : 0; }, { global: true, member: true });
     def('botColor,paintBot', (ctx, t, a, n) => { const o = obj(a[0], 'botColor', n), e = K.entry(o, 'BumperBot'); if (!e) throw E('That is not a Bumper bot.', n); const col = txt(a, 1, 'botColor', 'a colour', n); e.st.parts.body.material.color.set(col); e.c.color = col; }, { global: true });
     def('camouflage', () => Math.round(K14.camouflage(rt) * 100), { global: true });
+    // opt-in: enemies (AI Brain, seekers, cameras) can't see, hear or catch you while this is on
+    def('invisible,setInvisible', (ctx, t, a) => { const on = a[0] === undefined ? true : L.truthy(a[0]); rt.kit.invisible = on; let b = rt.kit.invisEl; if (on && !b) { b = rt.kit.invisEl = document.createElement('div'); b.textContent = '👻 Invisible'; b.style.cssText = 'position:absolute;left:50%;bottom:86px;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:rgba(20,10,40,.7);color:#d9c9ff;font:800 15px Nunito,sans-serif;pointer-events:none;box-shadow:0 0 18px #8a6cff'; rt.kit.ui.appendChild(b); } if (b) b.style.display = on ? '' : 'none'; }, { global: true });
+    def('isInvisible', () => !!rt.kit.invisible, { global: true });
     def('noiseAt', (ctx, t, a) => { const v = K14.vecArgs(a, 0); const p = v || rt.posOf(t || rt.player); const loud = v ? (a[v.used] === undefined ? 2 : +a[v.used]) : (a[0] === undefined ? 2 : +a[0]); if (Fizz.Kit7 && Fizz.Kit7.noise) Fizz.Kit7.noise(rt, p, loud); }, { global: true, member: true });
   });
   K14.docs({ id: 'k14combat', title: 'Combat, abilities & clones', blurb: 'Action-adventure moves: slash, dash, unlock abilities, rest at benches, and record clones of yourself.', items: [
@@ -630,7 +633,9 @@ function FizzKit14bModule(Fizz) {
     Cm('spawnClone', 'spawnClone', 'A see-through clone repeats the recording, then waits (it can hold pressure plates).', 'when key pressed "h"\n    spawnClone\nend'),
     Cm('clearClones', 'clearClones', 'Removes all clones.', 'clearClones'),
     Fn('cloneCount', 'cloneCount()', 'How many clones there are.', 'say cloneCount()', 'number'),
-    Cm('hitObject', 'hitObject Enemy, damage, knockback', 'Hits something like a melee attack does.', 'hitObject Crate, 50, 10')
+    Cm('hitObject', 'hitObject Enemy, damage, knockback', 'Hits something like a melee attack does.', 'hitObject Crate, 50, 10'),
+    Cm('invisible', 'invisible yes', 'Enemies (AI Brain, seekers, security cameras) can\'t see, hear or catch the player until you say invisible no. Shows a little 👻 badge.', 'when message "started crawling"\n    invisible yes\nend\nwhen message "stopped crawling"\n    invisible no\nend'),
+    Fn('isInvisible', 'isInvisible()', 'Is the player invisible right now?', 'if isInvisible()\n    say "Where did you go?"\nend', 'yes/no')
   ] });
   K14.docs({ id: 'k14survive', title: 'Survival & crafting', blurb: 'Chop trees, mine rocks, craft tools. Put an Inventory on the player.', items: [
     Cm('addRecipe', 'addRecipe "Axe", "Wood 3, Stone 2"', 'A new crafting recipe.', 'when start\n    addRecipe "Boat", "Wood 12, Rope 3"\nend'),

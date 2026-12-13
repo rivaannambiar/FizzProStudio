@@ -198,7 +198,7 @@ function FizzKit7Module(Fizz) {
     update(rt, o, c, st, dt) {
       st.t += dt; o.node.rotation.y = st.y0 + Math.sin(st.t * (+c.speed || 0.6)) * (+c.sweep || 0) * Math.PI / 180;
       const pl = rt.player; let sees = false;
-      if (pl && !rt.kit.hiding && !rt.ended) {
+      if (pl && !rt.kit.hiding && !rt.kit.invisible && !rt.ended) {
         const THREE = T(), cp = o.node.getWorldPosition(new THREE.Vector3()), pp = rt.posOf(pl), to = new THREE.Vector3(pp.x - cp.x, pp.y + 0.6 - cp.y, pp.z - cp.z);
         const d = to.length(), fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(o.node.getWorldQuaternion(new THREE.Quaternion()));
         if (d < (+c.range || 12) && fwd.angleTo(to) < (+c.angle || 45) * Math.PI / 360) sees = clearLine(rt, cp, new THREE.Vector3(pp.x, pp.y + 0.6, pp.z), pl);
