@@ -188,6 +188,7 @@ const scriptById = id => S.project.scripts.find(s => s.id === id) || null;
 function snapshot() { const p = S.project; return JSON.stringify({ name: p.name, scenes: p.scenes, scripts: p.scripts, prefabs: p.prefabs, startScene: p.startScene, cutscenes: p.cutscenes || [], dialogues: p.dialogues || [], multiplayer: p.multiplayer || {}, api: p.api || {} }); }
 let lastSnap = null;
 function commit(label) {
+  if (V.wake) V.wake();
   const snap = snapshot();
   if (snap === lastSnap) return;
   if (lastSnap) { S.history.push(lastSnap); if (S.history.length > 120) S.history.shift(); }
@@ -262,6 +263,10 @@ function initView() {
   ro.observe(vp);
   setupNav();
   setupGizmo();
+  // the editor view only redraws while something can be changing (mouse, keys, edits); when you just look at it, the graphics chip can rest
+  const wake = () => { V.wakeAt = performance.now(); };
+  for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'wheel', 'keydown', 'keyup', 'input', 'change', 'resize', 'focus']) window.addEventListener(ev, wake, { capture: true, passive: true });
+  V.wake = wake; wake();
   requestAnimationFrame(frame);
 }
 function resizeView() {
@@ -325,6 +330,7 @@ function makeGrid() {
   return g;
 }
 function buildNode(o) {
+  if (V.wake) V.wake();
   const node = Fizz.Build.createNode(o, { onModelLoaded: id => { const ob = byId(id); if (ob) refreshNode(ob); } });
   V.nodes.set(o.id, node);
   node.visible = o.active !== false;
@@ -562,7 +568,8 @@ function frame(now) {
       else { Fizz.Sky.follow(S.rt.sky, V.camera, S.rt.scene); Fizz.Build.frameUpdate(S.rt.scene, V.camera, V.pivot); S.rt.renderer.render(S.rt.scene, V.camera); }
     }
     if ((now | 0) % 6 === 0) liveInspector();
-  } else if (V.scene && !codeOpen) {
+  } else if (V.scene && !codeOpen && (now - (V.wakeAt || 0) < 1500 || now - (V.drawnAt || 0) > 400 || (V.flyHeld && V.flyHeld()) || (V.viewHelper && V.viewHelper.animating))) {
+    V.drawnAt = now;
     Fizz.Sky.follow(V.sky, V.camera, V.scene);
     Fizz.Build.frameUpdate(V.scene, V.camera, V.pivot);
     const node = S.sel && V.nodes.get(S.sel);
@@ -2824,6 +2831,8 @@ async function renderTemplateShots(shots) {
   for (const t of Fizz.Templates.list) {
     const el = shots.get(t.id);
     if (!el || !el.isConnected) return;
+    // only while the Home screen is showing: making pictures of big templates must never slow down your game
+    while ($('#hub').hidden || document.hidden) { await new Promise(r => setTimeout(r, 700)); if (!el.isConnected) return; }
     if (!shotCache.has(t.id)) { try { shotCache.set(t.id, snapTemplate(t.build())); } catch (e) { console.warn(e); shotCache.set(t.id, null); } await new Promise(r => setTimeout(r, 30)); }
     const url = shotCache.get(t.id);
     if (url) { el.style.backgroundImage = `url(${url})`; const ld = el.querySelector('.loading'); if (ld) ld.remove(); }
