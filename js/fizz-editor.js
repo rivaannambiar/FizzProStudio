@@ -334,6 +334,7 @@ function buildNode(o) {
   const node = Fizz.Build.createNode(o, { onModelLoaded: id => { const ob = byId(id); if (ob) refreshNode(ob); } });
   V.nodes.set(o.id, node);
   node.visible = o.active !== false;
+  { const mrc = U.comp(o, 'MeshRenderer'); if (mrc && mrc.enabled === false && node.userData.mesh) node.userData.mesh.visible = false; }
   const lc = U.comp(o, 'Light'), cam = U.comp(o, 'Camera'), mr = U.comp(o, 'MeshRenderer');
   const isUI = isUIObj(o);
   let kind = null;
@@ -1274,9 +1275,15 @@ function renderInspector() {
   addBtn.addEventListener('click', () => showMenu(addBtn, addComponentItems(o), { search: 'Search components' }));
   box.appendChild(h('div', { class: 'add-comp' }, addBtn));
 }
-function card(key, title, iconName, color, body, menu, desc) {
-  const c = h('div', { class: 'card' + (closedCards.has(key) ? ' closed' : '') });
+function card(key, title, iconName, color, body, menu, desc, comp, obj) {
+  const c = h('div', { class: 'card' + (closedCards.has(key) ? ' closed' : '') + (comp && comp.enabled === false ? ' part-off' : '') });
   const head = h('div', { class: 'card-h' }, icon('chev', 'chev'), h('span', { class: 'ttl' }, (() => { const i = icon(iconName); i.style.color = color; return i; })(), title), menu ? h('button', { class: 'round-btn', title: 'Component menu', onclick: e => { e.stopPropagation(); showMenu(e.currentTarget, menu); } }, icon('more')) : null);
+  if (comp) {
+    // the on/off switch for this part: off = the game ignores it (a script can switch it on with  enable "Name")
+    const on = comp.enabled !== false;
+    const sw = h('button', { class: 'part-sw' + (on ? ' on' : ''), title: on ? 'This part is ON. Click to switch it off.' : 'This part is OFF (the game ignores it). Click to switch it on.', onclick: e => { e.stopPropagation(); if (comp.enabled === false) delete comp.enabled; else comp.enabled = false; if (obj) refreshNode(obj); renderInspector(); commit(); } }, h('i'));
+    head.insertBefore(sw, head.children[1]);
+  }
   head.addEventListener('click', () => { c.classList.toggle('closed'); closedCards.has(key) ? closedCards.delete(key) : closedCards.add(key); Store.pref('closed-cards', [...closedCards]); });
   c.append(head, h('div', { class: 'card-b' }, desc ? h('div', { class: 'card-desc', text: desc }) : null, body));
   return c;
@@ -1325,7 +1332,7 @@ function componentCard(o, c, idx) {
   let desc = def.desc;
   if (c.type === 'Collider' && c.isTrigger) desc = 'Things pass through it, but `when touch` still fires. Great for coins, zones and finish lines.';
   if (c.type === 'Rigidbody' && !U.comp(o, 'Collider')) desc = 'Tip: add a Collider too, so it has a solid shape.';
-  return card(c.type + idx, def.label, ic, color, body, menu, desc);
+  return card(c.type + idx, def.label, ic, color, body, menu, desc, c, o);
 }
 function fieldRow(o, c, f, root) {
   root = root || c;
@@ -1593,7 +1600,7 @@ function scriptCard(o, c, idx, menu) {
       for (const p of info.props) { const ln = srcLines[(p.line || 1) - 1] || ''; const rg = ln.match(/#\s*(-?[\d.]+)\s*(?:to|-|\.\.)\s*(-?[\d.]+)/); if (rg) p.range = [+rg[1], +rg[2]]; const cm = ln.match(/#\s*(.+)$/); if (cm) p.tip = cm[1].trim(); body.push(varRow(o, c, p)); }
     }
   } else body.push(h('div', { class: 'card-desc', text: 'Pick a script, or make a new one from the Project panel.' }));
-  return card('Script' + idx, s ? s.name : 'Script', 'script', 'var(--grape)', body, menu);
+  return card('Script' + idx, s ? s.name : 'Script', 'script', 'var(--grape)', body, menu, null, c, o);
 }
 function varRow(o, c, p) {
   c.vars = c.vars || {};

@@ -82,6 +82,32 @@ function FizzKit14bModule(Fizz) {
     if (!quiet) rt.vm.broadcast('unlocked', a);
   };
   K14.has = (rt, ab) => S(rt).abilities.has(norm(ab));
+  /** Variables: your own values on any object. Scripts read and change them with Name.value (or me.value). */
+  K14.parseVars = function (text) {
+    const out = new Map();
+    for (const raw of String(text || '').split('\n')) {
+      const line = raw.replace(/#.*$/, '').trim(); if (!line) continue;
+      const m = line.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|:)?\s*(.*)$/); if (!m) continue;
+      let v = m[2].trim();
+      if (v === '') v = 0;
+      else if (/^-?\d+(\.\d+)?$/.test(v)) v = +v;
+      else if (/^(yes|true|on)$/i.test(v)) v = true;
+      else if (/^(no|false|off)$/i.test(v)) v = false;
+      else if (/^\(\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\)$/.test(v)) { const n = v.slice(1, -1).split(',').map(Number); v = new L.Vec(n[0], n[1], n[2]); }
+      else if (/^".*"$|^'.*'$/.test(v)) v = v.slice(1, -1);
+      out.set(m[1].toLowerCase(), { name: m[1], v });
+    }
+    return out;
+  };
+  K.def('Variables', {
+    label: 'Variables', cat: 'Logic', icon: '🔢', color: '#5cc8ff',
+    desc: 'Your own values on this object, one per line, like  health = 100  or  name = "Bob"  or  open = no. Any script can read and change them: Door.open = yes, or me.health from this object\'s own scripts.',
+    defaults: { list: 'health = 100\nspeed = 3\nnickname = "Bob"\nfriendly = yes' },
+    fields: [{ k: 'list', label: 'Variables (one per line)', type: 'textarea' }],
+    always: true,
+    init(rt, o, c) { const m = K14.parseVars(c.list); if (!o.objVars) o.objVars = new Map(); for (const [k, v] of m) o.objVars.set(k, v); }
+  });
+
   K.def('AbilityPickup', {
     label: 'Ability pick-up', cat: 'Combat', icon: '✨', color: '#ffd23f',
     desc: 'Touch it to learn a new move: dash, double jump, wall jump, wall run, ledge grab, slide, super jump, pogo or clone. Shows a title, then disappears. Sends the message "unlocked".',
@@ -617,6 +643,11 @@ function FizzKit14bModule(Fizz) {
     def('botColor,paintBot', (ctx, t, a, n) => { const o = obj(a[0], 'botColor', n), e = K.entry(o, 'BumperBot'); if (!e) throw E('That is not a Bumper bot.', n); const col = txt(a, 1, 'botColor', 'a colour', n); e.st.parts.body.material.color.set(col); e.c.color = col; }, { global: true });
     def('camouflage', () => Math.round(K14.camouflage(rt) * 100), { global: true });
     // opt-in: enemies (AI Brain, seekers, cameras) can't see, hear or catch you while this is on
+    // switch parts (components) on and off: Lamp.disable "Light", enable "Spinner", isEnabled("Script name")
+    const part = (ctx, t, a, n, on) => { const o = t || (ctx.inst && ctx.inst.obj); if (!o || !o.data) return; const what = a[0] === undefined ? '' : L.toText(a[0]); const c = rt.findPart(o, what, a[1] !== undefined ? +a[1] : 1); if (!c) { rt.log(`"${o.name}" has no part called "${what}". Use the name shown in the Inspector, like "Light" or "Point Light", or a script's name.`, 'warn'); return; } rt.setPartOn(o, c, on); };
+    def('enable,enablePart,enableComponent,turnOnPart', (ctx, t, a, n) => part(ctx, t, a, n, true), { global: true, member: true });
+    def('disable,disablePart,disableComponent,turnOffPart', (ctx, t, a, n) => part(ctx, t, a, n, false), { global: true, member: true });
+    def('isEnabled,partOn', (ctx, t, a) => { const o = t || (ctx.inst && ctx.inst.obj); if (!o || !o.data) return false; const c = rt.findPart(o, a[0] === undefined ? '' : L.toText(a[0]), a[1] !== undefined ? +a[1] : 1); return !!(c && c.enabled !== false); }, { global: true, member: true });
     def('invisible,setInvisible', (ctx, t, a) => { const on = a[0] === undefined ? true : L.truthy(a[0]); rt.kit.invisible = on; let b = rt.kit.invisEl; if (on && !b) { b = rt.kit.invisEl = document.createElement('div'); b.textContent = '👻 Invisible'; b.style.cssText = 'position:absolute;left:50%;bottom:86px;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:rgba(20,10,40,.7);color:#d9c9ff;font:800 15px Nunito,sans-serif;pointer-events:none;box-shadow:0 0 18px #8a6cff'; rt.kit.ui.appendChild(b); } if (b) b.style.display = on ? '' : 'none'; }, { global: true });
     def('isInvisible', () => !!rt.kit.invisible, { global: true });
     def('noiseAt', (ctx, t, a) => { const v = K14.vecArgs(a, 0); const p = v || rt.posOf(t || rt.player); const loud = v ? (a[v.used] === undefined ? 2 : +a[v.used]) : (a[0] === undefined ? 2 : +a[0]); if (Fizz.Kit7 && Fizz.Kit7.noise) Fizz.Kit7.noise(rt, p, loud); }, { global: true, member: true });
@@ -634,6 +665,9 @@ function FizzKit14bModule(Fizz) {
     Cm('clearClones', 'clearClones', 'Removes all clones.', 'clearClones'),
     Fn('cloneCount', 'cloneCount()', 'How many clones there are.', 'say cloneCount()', 'number'),
     Cm('hitObject', 'hitObject Enemy, damage, knockback', 'Hits something like a melee attack does.', 'hitObject Crate, 50, 10'),
+    Cm('disable', 'disable "Light"', 'Switches a part (component) of this object off, like the switch on the part in the Inspector. Use the part\'s name or a script\'s name. On another object: Lamp.disable "Light".', 'when interact\n    Lamp.disable "Light"\nend'),
+    Cm('enable', 'enable "Light"', 'Switches a part (component) back on. Parts switched off in the Inspector start when you enable them.', 'when message "power on"\n    enable "Spinner"\nend'),
+    Fn('isEnabled', 'isEnabled("Light")', 'Is that part switched on?', 'if Lamp.isEnabled("Light")\n    say "The lamp is on"\nend', 'yes/no'),
     Cm('invisible', 'invisible yes', 'Enemies (AI Brain, seekers, security cameras) can\'t see, hear or catch the player until you say invisible no. Shows a little 👻 badge.', 'when message "started crawling"\n    invisible yes\nend\nwhen message "stopped crawling"\n    invisible no\nend'),
     Fn('isInvisible', 'isInvisible()', 'Is the player invisible right now?', 'if isInvisible()\n    say "Where did you go?"\nend', 'yes/no')
   ] });

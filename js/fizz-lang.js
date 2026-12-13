@@ -1016,7 +1016,7 @@ function FizzLangModule(Fizz) {
 
     /** Run `when start` for an instance (call after every instance exists). */
     startInstance(inst) {
-      if (inst.started || !inst.alive) return;
+      if (inst.started || !inst.alive || inst.off) return;
       inst.started = true;
       const ctx = { inst, scope: new Scope(null), th: { ops: 0, depth: 0 } };
       for (const ev of inst.everys) {
@@ -1034,7 +1034,7 @@ function FizzLangModule(Fizz) {
 
     /** Fire an event on one instance. `info` can hold `other`, `key`, `message`. */
     fire(inst, name, info) {
-      if (!inst.alive || this.stopped) return false;
+      if (!inst.alive || inst.off || this.stopped) return false;
       const list = inst.program.byName[name];
       if (!list) return false;
       let any = false;
@@ -1112,10 +1112,10 @@ function FizzLangModule(Fizz) {
       const list = this.threads;
       for (let i = 0; i < list.length; i++) {
         const th = list[i];
-        if (!th.done && th.wait && this.ready(th)) this.resume(th);
+        if (!th.done && th.wait && !(th.inst && th.inst.off) && this.ready(th)) this.resume(th);
       }
       for (const inst of this.instances) {
-        if (!inst.alive || !inst.started || this.stopped) continue;
+        if (!inst.alive || !inst.started || inst.off || this.stopped) continue;
         const ups = inst.program.byName.update;
         if (ups) for (const h of ups) {
           const prev = inst.running.get(h);

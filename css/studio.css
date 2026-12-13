@@ -459,3 +459,9 @@ input[type=range] { accent-color: var(--cherry); width: 100%; }
 .part-code{width:100%;box-sizing:border-box;height:min(60vh,560px);background:#15161a;color:#e8e9ee;border:1px solid var(--line,#333);border-radius:10px;padding:10px;font:12.5px/1.45 'JetBrains Mono',ui-monospace,monospace;white-space:pre;tab-size:2;resize:vertical}
 .part-err{color:#ff8a95;min-height:16px}
 .modal:has(.part-code){max-width:min(920px,94vw);width:min(920px,94vw)}
+
+/* on/off switch on each part in the Inspector */
+.card-h .part-sw{flex:0 0 auto;width:30px;height:17px;border-radius:99px;border:0;background:#555a6b;position:relative;cursor:pointer;margin:0 6px 0 2px;padding:0}
+.card-h .part-sw i{position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:left .15s}
+.card-h .part-sw.on{background:#3ddc84}.card-h .part-sw.on i{left:15px}
+.card.part-off .card-h .ttl{opacity:.5;text-decoration:line-through}.card.part-off .card-b{opacity:.55}

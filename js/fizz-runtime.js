@@ -122,6 +122,7 @@ function FizzRuntimeModule(Fizz) {
   const angleLerp = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
 
   /* ---------------- objects in a running game ---------------- */
+  const OFF_AT_START = new Set(['Rigidbody', 'PlayerController', 'Camera']);
   class RTObject {
     constructor(rt, data) {
       this.__fizzObj = true;
@@ -372,6 +373,8 @@ function FizzRuntimeModule(Fizz) {
     instantiate(datas, rootPos, initial) {
       const created = [];
       for (const d of datas) {
+        // Rigidbody, Player Controller and Camera switched off in the Inspector are left out (they can't be switched on later)
+        if (d.components && d.components.some(c => c.enabled === false)) d.components = d.components.filter(c => !(c.enabled === false && OFF_AT_START.has(c.type)));
         const o = new RTObject(this, d);
         o.node = Fizz.Build.createNode(d, {});
         o.node.userData.rto = o;
@@ -394,8 +397,37 @@ function FizzRuntimeModule(Fizz) {
       for (const o of created) this.applyVisibility(o);
       for (const o of created) this.attachScripts(o);
       if (Fizz.Kit) Fizz.Kit.attach(this, created);
+      for (const o of created) for (const c of o.data.components) if (c.enabled === false && !(Fizz.Kit && Fizz.Kit.specs[c.type]) && c.type !== 'Script') this.setPartOn(o, c, false);
       if (!initial) for (const o of created) if (o.visible) this.startObject(o);
       return created;
+    }
+
+    /** Switch one part (component) of an object on or off while the game runs. */
+    setPartOn(o, c, on) {
+      c.enabled = !!on;
+      if (c.type === 'Script') { const inst = o.scripts.find(i => i.comp === c); if (inst) { inst.off = !on; if (on && !inst.started && o.visible) this.vm.startInstance(inst); } return true; }
+      const ent = (o.kitEntries || []).find(e => e.c === c);
+      if (ent) { ent.off = !on; if (on && ent.pendingInit) { ent.pendingInit = false; try { if (ent.spec.init) ent.spec.init(this, o, c, ent.st); } catch (e) { this.log('Could not set up ' + ent.spec.label + ' on ' + o.name + ': ' + e.message, 'warn'); } } return true; }
+      switch (c.type) {
+        case 'MeshRenderer': { const m = o.node && o.node.userData.mesh; if (m) m.visible = !!on; return true; }
+        case 'Collider': if (o.body) { o.body.collisionResponse = !!on; o.partNoCollide = !on; } return true;
+        case 'Light': if (o.node) o.node.traverse(n => { if (n.isLight) { if (n.userData.fzI === undefined) n.userData.fzI = n.intensity; n.intensity = on ? n.userData.fzI : 0; } }); return true;
+        case 'UIText': case 'UIButton': case 'UIImage': case 'UIBar': case 'UIPanel': if (o.uiEl) o.uiEl.style.display = on ? '' : 'none'; return true;
+        default: if (OFF_AT_START.has(c.type)) { if (on) this.log(`A ${c.type} that starts switched off can't be switched on during the game. Leave it on in the Inspector instead.`, 'warn'); return false; }
+      }
+      return false;
+    }
+    /** Finds a part by its type ("Light"), its name in the Inspector ("Point Light"), or a script's name. */
+    findPart(o, what, nth) {
+      const w = String(what || '').trim().toLowerCase().replace(/\s+/g, '');
+      const scripts = this.project.scripts || [];
+      const all = (o.data.components || []).filter(c => {
+        if (c.type.toLowerCase() === w) return true;
+        const spec = Fizz.Kit && Fizz.Kit.specs[c.type]; if (spec && spec.label && spec.label.toLowerCase().replace(/\s+/g, '') === w) return true;
+        if (c.type === 'Script') { const s = scripts.find(x => x.id === c.script); if (s && s.name.toLowerCase().replace(/\s+/g, '') === w) return true; }
+        return false;
+      });
+      return all[Math.max(0, (nth || 1) - 1)] || null;
     }
 
     attachScripts(o) {
@@ -408,7 +440,7 @@ function FizzRuntimeModule(Fizz) {
         try { prog = L.parse(s.code); }
         catch (e) { this.reportError(e, { name: s.name, obj: o, scriptId: s.id }); continue; }
         const inst = this.vm.addInstance(prog, o, s.name, c.vars);
-        inst.scriptId = s.id;
+        inst.scriptId = s.id; inst.comp = c; if (c.enabled === false) inst.off = true;
         o.scripts.push(inst);
         if (prog.byName.touch || prog.byName.leave) {
           o.listens = true;
@@ -1901,7 +1933,7 @@ function FizzRuntimeModule(Fizz) {
         case 'canmove': return o.ctrl ? o.ctrl.canMove : NF;
         case 'speed': return o.beh.chase ? o.beh.chase.speed : (o.ctrl ? o.ctrl.walkSpeed : NF);
         case 'mass': return o.body ? o.body.mass : 0;
-        default: return NF;
+        default: if (o.objVars && o.objVars.has(n)) return o.objVars.get(n).v; return NF;
       }
     }
     isGrounded(o) {
@@ -1959,7 +1991,7 @@ function FizzRuntimeModule(Fizz) {
         case 'canmove': if (!o.ctrl) return false; o.ctrl.canMove = L.truthy(v); return true;
         case 'speed': if (o.beh.chase) { o.beh.chase.speed = num('a number'); return true; } if (o.ctrl) { o.ctrl.walkSpeed = num('a number'); return true; } return false;
         case 'crawling': if (!o.ctrl) return false; this.setCrawl(o, L.truthy(v)); return true;
-        default: return false;
+        default: if (o.objVars && o.objVars.has(n)) { o.objVars.get(n).v = v; return true; } return false;
       }
     }
 

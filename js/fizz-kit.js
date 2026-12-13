@@ -130,7 +130,7 @@ function FizzKitModule(Fizz) {
     return { num, txt, E, obj, until };
   }
   /** Finds the kit entry of a component type on an object. */
-  K.entry = (o, type) => (o && o.kitEntries ? o.kitEntries.find(e => e.c.type === type) : null) || null;
+  K.entry = (o, type) => (o && o.kitEntries ? o.kitEntries.find(e => e.c.type === type && !e.off) : null) || null;
   K.attach = function (rt, created) {
     if (!rt.kit) return;
     const fresh = [];
@@ -141,6 +141,8 @@ function FizzKitModule(Fizz) {
         const ent = { o, c, spec, st: {} };
         (o.kitEntries = o.kitEntries || []).push(ent);
         rt.kit.entries.push(ent);
+        // a part switched off in the Inspector waits until a script turns it on
+        if (c.enabled === false) { ent.off = true; ent.pendingInit = true; continue; }
         fresh.push(ent);
       }
     }
@@ -151,7 +153,7 @@ function FizzKitModule(Fizz) {
     const k = rt.kit; if (!k) return;
     for (const fn of K.hooks.pre) fn(rt, dt);
     for (const ent of k.entries) {
-      if (ent.o.destroyed || !ent.spec.update) continue;
+      if (ent.o.destroyed || !ent.spec.update || ent.off) continue;
       if (!ent.o.visible && !ent.spec.always) continue;
       try { ent.spec.update(rt, ent.o, ent.c, ent.st, dt); } catch (e) { reportKit(rt, ent, e); }
     }
@@ -160,7 +162,7 @@ function FizzKitModule(Fizz) {
     const k = rt.kit; if (!k) return;
     for (const ent of k.entries) {
       if (ent.o.destroyed) { if (ent.st.barEl) ent.st.barEl.remove(); continue; }
-      if (!ent.spec.late) continue;
+      if (!ent.spec.late || ent.off) continue;
       try { ent.spec.late(rt, ent.o, ent.c, ent.st, dt); } catch (e) { reportKit(rt, ent, e); }
     }
     for (const fn of K.hooks.post) fn(rt, dt);
@@ -211,7 +213,7 @@ function FizzKitModule(Fizz) {
   };
 
   /* ---------------- interaction (press E) ---------------- */
-  function interactSpec(ent) { return ent.spec.interact && (!ent.spec.canInteract || ent.spec.canInteract(ent)); }
+  function interactSpec(ent) { return !ent.off && ent.spec.interact && (!ent.spec.canInteract || ent.spec.canInteract(ent)); }
   function updateInteract(rt) {
     const k = rt.kit, THREE = T();
     let best = null;
