@@ -156,7 +156,8 @@ function FizzKit7Module(Fizz) {
   };
   function freezeTick(rt) {
     const p = P(rt), s = S(rt), pl = rt.player;
-    const on = pl && rt.time < p.freezeUntil;
+    if (p.freezeUntil - rt.time > 601) p.freezeUntil = 0; // left over from before a restart
+    const on = pl && p.freezePos && rt.time < p.freezeUntil;
     if (on) { rt.setWorldPos(pl, p.freezePos); if (pl.body) pl.body.velocity.set(0, Math.min(0, pl.body.velocity.y), 0); }
     if (on && !s.stuckEl) { css(); s.stuckEl = mk('div', 'fz7-stuck'); rt.kit.ui.appendChild(s.stuckEl); }
     if (s.stuckEl) { if (!on) { s.stuckEl.remove(); s.stuckEl = null; } else s.stuckEl.textContent = `${p.freezeLabel} ${Math.ceil(p.freezeUntil - rt.time)}`; }
@@ -725,6 +726,8 @@ function FizzKit7Module(Fizz) {
     else if (m === '__fz7 paint' && rt.net) { const av = rt.net.avatars.get(data.from); if (!av) return; if (!meshesOf(rt, av.o).length) prepBody(rt, av.o, s.paintC || { start: '#f4f4f4', flat: true }); for (const st of data.s || []) applyStroke(rt, av.o, st); }
   });
   K.hook('dispose', rt => {
+    // a restart sets the game clock back to 0, so a trap/detention timer from before would keep you stuck at the old spot
+    if (rt.k7p) { rt.k7p.freezeUntil = 0; rt.k7p.freezePos = null; }
     const s = rt.k7; if (!s) return;
     if (s.carry) drop(rt);
     for (const x of s.shards) { try { rt.scene.remove(x.mesh); rt.world.removeBody(x.body); } catch (e) { /* */ } }
