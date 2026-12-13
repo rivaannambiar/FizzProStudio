@@ -131,6 +131,32 @@ function FizzKitModule(Fizz) {
   }
   /** Finds the kit entry of a component type on an object. */
   K.entry = (o, type) => (o && o.kitEntries ? o.kitEntries.find(e => e.c.type === type && !e.off) : null) || null;
+  /** Part settings can use variables: a field set to {pages} reads the variable pages while the game runs,
+   *  and text like "You have {pages} pages" fills it in. Also {Chest.gold} or {me.gold}. Unknown names are left as they are. */
+  const LIVE = /\{\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)\s*\}/;
+  K.varValue = function (rt, o, path) {
+    const NO = K.varValue.NO, parts = path.split('.');
+    if (parts.length === 1) {
+      if (rt.vm && rt.vm.globals.has(path)) return rt.vm.globals.get(path);
+      if (o && o.objVars && o.objVars.has(path.toLowerCase())) return o.objVars.get(path.toLowerCase()).v;
+      if (o) for (const si of o.scripts || []) if (si.vars.has(path)) return si.vars.get(path);
+      return NO;
+    }
+    const t = parts[0].toLowerCase() === 'me' ? o : (rt.findByName ? rt.findByName(parts[0]) : null);
+    if (!t) return NO;
+    for (const si of t.scripts || []) if (si.vars.has(parts[1])) return si.vars.get(parts[1]);
+    const v = rt.getMember(t, parts[1]); return v === Fizz.Lang.NOT_FOUND ? NO : v;
+  };
+  K.varValue.NO = {};
+  K.liveFields = function (rt, o, c) {
+    if (!Object.keys(c).some(k => typeof c[k] === 'string' && LIVE.test(c[k]))) return c;
+    return new Proxy(c, { get(t, k) {
+      const v = t[k]; if (typeof v !== 'string' || !LIVE.test(v)) return v;
+      const whole = v.match(/^\s*\{\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)\s*\}\s*$/);
+      if (whole) { const x = K.varValue(rt, o, whole[1]); return x === K.varValue.NO ? v : (typeof x === 'number' || typeof x === 'boolean' ? x : Fizz.Lang.toText(x)); }
+      return v.replace(new RegExp(LIVE.source, 'g'), (m, p) => { const x = K.varValue(rt, o, p); return x === K.varValue.NO ? m : Fizz.Lang.toText(x); });
+    } });
+  };
   K.attach = function (rt, created) {
     if (!rt.kit) return;
     const fresh = [];
@@ -138,7 +164,7 @@ function FizzKitModule(Fizz) {
       for (const c of o.data.components) {
         const spec = K.specs[c.type];
         if (!spec) continue;
-        const ent = { o, c, spec, st: {} };
+        const ent = { o, c: K.liveFields(rt, o, c), raw: c, spec, st: {} };
         (o.kitEntries = o.kitEntries || []).push(ent);
         rt.kit.entries.push(ent);
         // a part switched off in the Inspector waits until a script turns it on

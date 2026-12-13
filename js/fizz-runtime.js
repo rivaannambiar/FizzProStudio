@@ -406,7 +406,7 @@ function FizzRuntimeModule(Fizz) {
     setPartOn(o, c, on) {
       c.enabled = !!on;
       if (c.type === 'Script') { const inst = o.scripts.find(i => i.comp === c); if (inst) { inst.off = !on; if (on && !inst.started && o.visible) this.vm.startInstance(inst); } return true; }
-      const ent = (o.kitEntries || []).find(e => e.c === c);
+      const ent = (o.kitEntries || []).find(e => e.c === c || e.raw === c);
       if (ent) { ent.off = !on; if (on && ent.pendingInit) { ent.pendingInit = false; try { if (ent.spec.init) ent.spec.init(this, o, c, ent.st); } catch (e) { this.log('Could not set up ' + ent.spec.label + ' on ' + o.name + ': ' + e.message, 'warn'); } } return true; }
       switch (c.type) {
         case 'MeshRenderer': { const m = o.node && o.node.userData.mesh; if (m) m.visible = !!on; return true; }

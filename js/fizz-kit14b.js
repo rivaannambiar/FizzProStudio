@@ -101,7 +101,7 @@ function FizzKit14bModule(Fizz) {
   };
   K.def('Variables', {
     label: 'Variables', cat: 'Logic', icon: '🔢', color: '#5cc8ff',
-    desc: 'Your own values on this object, one per line, like  health = 100  or  name = "Bob"  or  open = no. Any script can read and change them: Door.open = yes, or me.health from this object\'s own scripts.',
+    desc: 'Your own values on this object, one per line, like  health = 100  or  name = "Bob"  or  open = no. Any script can read and change them: Door.open = yes, or me.health from this object\'s own scripts. Other parts can use them too: type {gold} or {Chest.gold} in a text box, like a Keypad code.',
     defaults: { list: 'health = 100\nspeed = 3\nnickname = "Bob"\nfriendly = yes' },
     fields: [{ k: 'list', label: 'Variables (one per line)', type: 'textarea' }],
     always: true,
