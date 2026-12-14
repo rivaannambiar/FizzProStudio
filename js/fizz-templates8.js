@@ -2249,4 +2249,6 @@ function chapter6(p) {
 }
 
 TP.nbChapters = function (p) { chapter3(p); chapter4(p); chapter5(p); chapter6(p); };
+// shared building helpers, used by later starter projects (Sleepover Sneak)
+TP._t8 = { kit };
 })();

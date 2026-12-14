@@ -1275,7 +1275,7 @@ function FizzRuntimeModule(Fizz) {
       const grid = cands.length > 150 ? this.touchGrid(cands) : null;
       for (const L1 of this.objects) {
         if (!(L1.listens || L1.wantsTouching) || L1.destroyed) continue;
-        const now = this.computeTouches(L1, grid ? this.nearTouch(grid, L1) : cands);
+        const now = this.computeTouches(L1, grid && L1.shapeInfo ? this.nearTouch(grid, L1) : cands);
         const before = L1.touching;
         L1.touching = now;
         if (!L1.listens) continue;

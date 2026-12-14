@@ -596,10 +596,10 @@ function FizzKitModule(Fizz) {
       }
       return false;
     }
-    find(from, to) {
+    find(from, to, raw) {
       let s = this.nearestFree(this.idx(from.x, from.z)), g = this.nearestFree(this.idx(to.x, to.z));
       if (s < 0 || g < 0) return null;
-      if (s === g || this.line(s, g)) return [to];
+      if (s === g || (!raw && this.line(s, g))) return [to];
       const w = this.w, N = w * this.h;
       const gs = this.gs && this.gs.length === N ? this.gs : (this.gs = new Float32Array(N));
       const came = this.came && this.came.length === N ? this.came : (this.came = new Int32Array(N));
@@ -636,7 +636,9 @@ function FizzKitModule(Fizz) {
       const cells = []; let c = g; while (c !== -1 && cells.length < 5000) { cells.push(c); c = came[c]; }
       cells.reverse();
       const out = []; let anchor = cells[0];
-      for (let i = 1; i < cells.length; i++) { if (!this.line(anchor, cells[i])) { anchor = cells[i - 1]; out.push(anchor); } }
+      // raw: every cell centre, no corner cutting (used by AI Brains with "get unstuck" on, after they snag on a corner)
+      if (raw) { for (let i = 1; i < cells.length; i++) out.push(cells[i]); }
+      else for (let i = 1; i < cells.length; i++) { if (!this.line(anchor, cells[i])) { anchor = cells[i - 1]; out.push(anchor); } }
       const pts = out.map(n => new L.Vec(this.ox + ((n % w) + 0.5) * this.cell, from.y, this.oz + (((n / w) | 0) + 0.5) * this.cell));
       pts.push(to);
       return pts;
@@ -660,6 +662,15 @@ function FizzKitModule(Fizz) {
     if (opts.smart !== false) {
       st.pathT = (st.pathT || 0) - dt;
       const moved = st.pathGoal ? Math.hypot(st.pathGoal.x - tp.x, st.pathGoal.z - tp.z) : 99;
+      // opt-in (AI Brain "Get unstuck"): hardly moved for half a second? walk the grid cell by cell for a bit
+      if (o.unstick) {
+        st.ustT = (st.ustT || 0) + dt;
+        if (st.ustT > 0.5) {
+          const q = st.ustP, far = q ? Math.hypot(q.x - p.x, q.z - p.z) : 9;
+          if (far < 0.12 && rt.time > (st.rawUntil || 0)) { try { st.path = K.nav(rt).find(p, tp, true); } catch (e) { st.path = null; } st.pathGoal = tp; st.rawUntil = rt.time + 2.5; st.pathT = 2.5; }
+          st.ustT = 0; st.ustP = { x: p.x, z: p.z };
+        }
+      }
       if (!st.path || st.pathT <= 0 || moved > 1.2) {
         // big worlds: at most a few route searches per frame, the rest wait their turn (keeping their old route)
         const k = rt.kit; if (k._navT !== rt.time) { k._navT = rt.time; k._navN = 0; }
@@ -713,9 +724,10 @@ function FizzKitModule(Fizz) {
       { k: 'fov', label: 'View angle', type: 'number', step: 5, min: 10 },
       { k: 'hearing', label: 'Hears (m)', type: 'number', step: 1, min: 0 },
       { k: 'turnSpeed', label: 'Turn speed', type: 'number', step: 1, min: 1 },
+      { k: 'unstick', label: 'Get unstuck on corners', type: 'bool' },
       { k: 'states', label: 'Steps', type: 'list', item: 'aiState', add: () => ({ name: 'New step', action: 'idle', target: '', speed: 2, anim: 'auto', text: '', rules: [] }) }
     ],
-    init(rt, o, c, st) { st.inbox = []; st.lastSeen = -99; st.state = null; st.t = 0; },
+    init(rt, o, c, st) { st.inbox = []; st.lastSeen = -99; st.state = null; st.t = 0; if (c.unstick) o.unstick = true; },
     update(rt, o, c, st, dt) {
       const states = c.states || [];
       if (!states.length) return;
