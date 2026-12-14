@@ -165,10 +165,16 @@ function FizzKit4Module(Fizz) {
     defaults: { kind: 'ice', push: [2, 0, 0] },
     fields: [{ k: 'kind', label: 'Surface', type: 'select', options: () => [['ice', 'Ice (slippery)'], ['rubber', 'Rubber (bouncy)'], ['mud', 'Mud (slow)'], ['sand', 'Sand (a bit slow)'], ['trampoline', 'Trampoline (big bounce)'], ['sticky', 'Sticky goo'], ['conveyor', 'Conveyor belt (moves you)'], ['normal', 'Normal']] },
       { k: 'push', label: 'Belt speed', type: 'vec3', when: c => c.kind === 'conveyor', hint: 'Which way and how fast it carries you' }],
-    init(rt, o, c) {
+    init(rt, o, c, st) {
       const sf = SURFACES[c.kind] || SURFACES.normal;
+      if (st && !st.saved) { st.saved = true; st.surf0 = o.surface || null; st.mat0 = o.body ? o.body.material : null; }
       o.surface = { grip: sf.grip, speed: sf.speed, bounce: sf.pbounce || 0 };
       if (o.body) o.body.material = rt.getMaterial(sf.friction, sf.bounce, false);
+    },
+    // switched off with disable "Surface": back to a plain floor; switched on: ice/mud/... again
+    onSwitch(rt, o, c, st, on) {
+      if (on) { this.init(rt, o, c, st); return; }
+      o.surface = st.surf0 || null; if (o.body && st.mat0) o.body.material = st.mat0;
     },
     update(rt, o, c) {
       if (c.kind !== 'conveyor' || !rt.player || !rt.player.ctrl) return;

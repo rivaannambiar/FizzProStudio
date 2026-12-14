@@ -407,7 +407,12 @@ function FizzRuntimeModule(Fizz) {
       c.enabled = !!on;
       if (c.type === 'Script') { const inst = o.scripts.find(i => i.comp === c); if (inst) { inst.off = !on; if (on && !inst.started && o.visible) this.vm.startInstance(inst); } return true; }
       const ent = (o.kitEntries || []).find(e => e.c === c || e.raw === c);
-      if (ent) { ent.off = !on; if (on && ent.pendingInit) { ent.pendingInit = false; try { if (ent.spec.init) ent.spec.init(this, o, c, ent.st); } catch (e) { this.log('Could not set up ' + ent.spec.label + ' on ' + o.name + ': ' + e.message, 'warn'); } } return true; }
+      if (ent) {
+        const was = !ent.off; ent.off = !on;
+        if (on && ent.pendingInit) { ent.pendingInit = false; try { if (ent.spec.init) ent.spec.init(this, o, c, ent.st); } catch (e) { this.log('Could not set up ' + ent.spec.label + ' on ' + o.name + ': ' + e.message, 'warn'); } }
+        else if (was !== on && ent.spec.onSwitch) { try { ent.spec.onSwitch(this, o, ent.c, ent.st, on); } catch (e) { this.log('Could not switch ' + ent.spec.label + ' on ' + o.name + ': ' + e.message, 'warn'); } }
+        return true;
+      }
       switch (c.type) {
         case 'MeshRenderer': { const m = o.node && o.node.userData.mesh; if (m) m.visible = !!on; return true; }
         case 'Collider': if (o.body) { o.body.collisionResponse = !!on; o.partNoCollide = !on; } return true;
