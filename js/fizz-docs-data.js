@@ -66,6 +66,9 @@ function FizzDocsModule(Fizz) {
     { id: 'objects', title: 'Objects', blurb: 'Create, find and remove things in your game.', items: [
       C('spawn', 'spawn name, position', 'Makes a copy of an object or prefab. The position is optional. Use brackets to keep the copy: `ball = spawn("Ball", position)`.', 'spawn "Coin", (0, 1, 5)', { returns: 'the new object' }),
       C('destroy', 'destroy thing', 'Removes something from the game. Leave the thing out to remove this object.', 'destroy other'),
+      C('destroyClones', 'destroyClones "name"', 'Removes every copy made with spawn of that thing, but keeps the original. Leave the name out to remove all spawned copies.', 'destroyClones "Cafe Student O"'),
+      F('countClones', 'countClones("name")', 'How many spawned copies of that thing are still in the game.', 'if countClones("Cafe Student O") > 5', 'a number'),
+      P('isClone', 'yes if this object was made with spawn.', 'if me.isClone'),
       F('find', 'find("name")', 'Finds the object with that name or tag.', 'door = find("Door")', 'an object, or nothing'),
       F('findAll', 'findAll("name")', 'Finds every object with that name or tag.', 'for each c in findAll("Coin")\n    c.setColor "gold"\nend', 'a list'),
       F('closest', 'closest("name")', 'Finds the nearest object with that name or tag.', 'target = closest("Enemy")', 'an object, or nothing'),

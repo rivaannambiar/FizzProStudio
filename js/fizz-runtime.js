@@ -1837,8 +1837,11 @@ function FizzRuntimeModule(Fizz) {
         if (tpl) pos = this.posOf(tpl);
       }
       const made = this.instantiate(copies, pos, false);
+      if (made[0]) made[0].cloneOf = src.name;
       return made[0];
     }
+    /** spawned copies that are still around (of one thing, or of everything) */
+    clonesOf(name) { return this.objects.filter(o => !o.destroyed && o.cloneOf && (name === undefined || name === null || L.sameText(o.cloneOf, name) || L.sameText(baseName(o.cloneOf), name))); }
     findByName(name, identOnly) {
       const n = String(name);
       let hit = null;
@@ -1948,6 +1951,7 @@ function FizzRuntimeModule(Fizz) {
         case 'runspeed': return o.ctrl ? o.ctrl.runSpeed : NF;
         case 'jumpheight': return o.ctrl ? o.ctrl.jumpHeight : NF;
         case 'canmove': return o.ctrl ? o.ctrl.canMove : NF;
+        case 'isclone': return !!o.cloneOf;
         case 'climbslopes': case 'climbs': return !!o.climb;
         case 'climbsteep': return !!o.climbSteep;
         case 'speed': return o.beh.chase ? o.beh.chase.speed : (o.ctrl ? o.ctrl.walkSpeed : NF);
@@ -2203,6 +2207,8 @@ function FizzRuntimeModule(Fizz) {
       if (!L.isObj(target)) throw E('`destroy` needs an object.', n, 'Example: destroy other');
       rt.destroyObj(target);
     });
+    def('destroyClones,removeClones,deleteClones', (ctx, t, a) => { const w = a.length ? (L.isObj(a[0]) ? (a[0].cloneOf || a[0].name) : L.toText(a[0])) : null; const list = rt.clonesOf(w); for (const o of list) rt.destroyObj(o); return list.length; }, { global: true });
+    def('countClones,clonesOf', (ctx, t, a) => rt.clonesOf(a.length ? (L.isObj(a[0]) ? (a[0].cloneOf || a[0].name) : L.toText(a[0])) : null).length, { global: true });
     def('find', (ctx, t, a, n) => rt.findByName(L.argText(a, 0, 'find', 'a name in quotes', n)), { global: true });
     def('findAll', (ctx, t, a, n) => rt.findAll(L.argText(a, 0, 'findAll', 'a name or tag in quotes', n)), { global: true });
     def('count', (ctx, t, a, n) => rt.findAll(L.argText(a, 0, 'count', 'a name or tag in quotes', n)).length, { global: true });
