@@ -1,7 +1,7 @@
 {
  "api": 1,
- "version": "fc018e6b4df1fa83",
- "built": 1797262269138,
+ "version": "833a65f200153230",
+ "built": 1797262375565,
  "files": {
   "index.html": "ed93f7f4e0de71e313a51e648c6c7e6f86167443",
   "play.html": "aa79ff7824348766a22db10cbd35313c7e39f6a5",
@@ -33,7 +33,7 @@
   "js/fizz-kit9.js": "f2b6285fe867ceadb283e33b2a5d61309c440c1a",
   "js/fizz-lang.js": "0db5edf4e6c79f6ac6d725f880393397141a5012",
   "js/fizz-library.js": "a1efa640c5564028055d2de1748384c7ca91a4e2",
-  "js/fizz-maker.js": "5a4d19d49128796a020a5841b8f96d2af774b36b",
+  "js/fizz-maker.js": "18fb59cc3a98f07ca4938e125fe8e83b1c8142ba",
   "js/fizz-paidmode.js": "aa5480d4ebc945ab91a79748ba5cd7abe4a6f2aa",
   "js/fizz-pro.js": "4cbbc62d6f3d11a649d62e40d35f7bbf7e9e2468",
   "js/fizz-runtime.js": "27a07fede470f4eb69b45755b006fdfd43437ae5",

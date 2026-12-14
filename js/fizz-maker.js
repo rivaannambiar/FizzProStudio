@@ -16,7 +16,7 @@ function FizzMakerModule(Fizz) {
   const CLOTH = ['#ff4f5a', '#5cc8ff', '#ffd166', '#7ed957', '#b38cff', '#2b2d42', '#f8f8f8', '#ff8c42', '#1f7a8c', '#8d6e63', '#e63946', '#3a86ff', '#212121', '#ffafcc'];
   const HAIR = ['#2b1a12', '#5a3825', '#a0522d', '#e6be8a', '#f4e04d', '#d1495b', '#1b1b1b', '#cfcfcf', '#7b2cbf', '#00b4d8', '#ff70a6', '#ffffff'];
   // ---- style
-  opt('style', 'Art style', 'Style', 'select', ['cartoon', 'pixel', 'lowpoly', 'horror', 'human', 'chibi', 'complex', 'robot'], 'cartoon');
+  opt('style', 'Art style', 'Style', 'select', ['cartoon', 'pixel', 'lowpoly', 'horror', 'human', 'chibi', 'complex', 'robot', 'capsule'], 'cartoon');
   opt('species', 'Kind', 'Style', 'select', ['human', 'monster', 'alien', 'robot', 'animal', 'ghost', 'slime', 'skeleton', 'zombie'], 'human');
   opt('outline', 'Outline thickness', 'Style', 'range', [0, 10, 1], 6);
   opt('outlineColor', 'Outline color', 'Style', 'color', null, '#1b1320');
@@ -146,6 +146,7 @@ function FizzMakerModule(Fizz) {
     const pixel = p.style === 'pixel', W = pixel ? 96 : size;
     const cv = pixel ? document.createElement('canvas') : canvas; cv.width = W; cv.height = W;
     const g = cv.getContext('2d'); g.clearRect(0, 0, W, W);
+    if (p.style === 'capsule') { drawCapsule(g, W, p, opts); return canvas; }
     const st = p.style, horror = st === 'horror' || p.species === 'zombie', low = st === 'lowpoly', cx = 0;
     const col = c => horror ? shade(grayish(c, 0.45), -0.18) : c;
     const age = { child: 1.25, teen: 1.1, adult: 1, old: 0.98 }[p.age] || 1;
@@ -424,6 +425,34 @@ function FizzMakerModule(Fizz) {
     if (pixel) { const ctx = canvas.getContext('2d'); canvas.width = size; canvas.height = size; ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, size, size); ctx.drawImage(cv, 0, 0, size, size); }
     return canvas;
   };
+  /** "capsule" art style: a simple rounded capsule person (like the students in Schoolyard Scramble) */
+  function drawCapsule(g, W, p, opts) {
+    const body = p.top === 'none' ? p.skin : p.topColor, OUT = p.outlineColor, lw = Math.max(0, p.outline) * W / 300;
+    const hgt = Math.min(1.5, Math.max(0.6, p.height)), bw = W * (0.3 + p.fat * 0.12), bh = W * 0.62 * hgt / 1.15;
+    const x0 = W / 2 - bw / 2, y1 = W * 0.95, y0 = y1 - bh, r = bw / 2;
+    const cap = (x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
+    const paint = (fill) => { g.fillStyle = fill; g.fill(); if (lw > 0) { g.lineWidth = lw; g.strokeStyle = OUT; g.stroke(); } };
+    if (p.extra === 'backpack') { cap(x0 - bw * 0.12, y0 + bh * 0.3, bw * 0.2, bh * 0.35, bw * 0.06); paint(p.extraColor); }
+    cap(x0, y0, bw, bh, r); paint(body);
+    g.save(); cap(x0, y0, bw, bh, r); g.clip(); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x0 + bw * 0.12, y0, bw * 0.16, bh); g.restore();
+    if (p.hair !== 'bald' && p.hat === 'none') { g.beginPath(); g.ellipse(W / 2, y0 + r * 0.55, bw * 0.47, r * 0.55, 0, Math.PI, 0); paint(p.hairColor); }
+    const ey = y0 + r * 1.05, gap = bw * 0.2 * (p.eyeGap || 1), er = bw * 0.1 * p.eyeSize, blink = opts && opts.blink, glow = p.glow || p.eyeStyle === 'glowing';
+    for (const s of [-1, 1]) {
+      g.beginPath(); if (blink) g.ellipse(W / 2 + s * gap, ey, er, er * 0.18, 0, 0, Math.PI * 2); else g.ellipse(W / 2 + s * gap, ey, er, er * 1.2, 0, 0, Math.PI * 2); paint(glow ? p.eyeColor : '#ffffff');
+      if (!blink && !glow) { g.beginPath(); g.arc(W / 2 + s * gap, ey + er * 0.25, er * 0.5 * (p.pupil || 1), 0, Math.PI * 2); g.fillStyle = p.eyeColor; g.fill(); }
+    }
+    if (p.glasses !== 'none' && p.glasses !== 'eyepatch') { g.lineWidth = Math.max(2, lw); g.strokeStyle = '#1b1b1b'; for (const s of [-1, 1]) { g.beginPath(); g.arc(W / 2 + s * gap, ey, er * 1.5, 0, Math.PI * 2); if (p.glasses === 'sunglasses') { g.fillStyle = '#111'; g.fill(); } g.stroke(); } }
+    const my = ey + er * 2.4, mw = bw * 0.16 * p.mouthSize;
+    g.beginPath(); g.lineWidth = Math.max(2, lw * 0.8); g.strokeStyle = OUT;
+    if (opts && opts.mouthOpen) { g.ellipse(W / 2, my, mw * 0.6, mw * 0.5, 0, 0, Math.PI * 2); g.fillStyle = '#5a1f2a'; g.fill(); g.stroke(); }
+    else if (p.mouth === 'frown') { g.arc(W / 2, my + mw, mw, Math.PI * 1.2, Math.PI * 1.8); g.stroke(); }
+    else if (p.mouth === 'flat') { g.moveTo(W / 2 - mw * 0.7, my); g.lineTo(W / 2 + mw * 0.7, my); g.stroke(); }
+    else { g.arc(W / 2, my - mw * 0.4, mw, Math.PI * 0.2, Math.PI * 0.8); g.stroke(); }
+    if (p.hat === 'cap' || p.hat === 'beanie' || p.hat === 'helmet') { g.beginPath(); g.ellipse(W / 2, y0 + r * 0.5, bw * 0.5, r * 0.5, 0, Math.PI, 0); paint(p.hatColor); if (p.hat === 'cap') { cap(W / 2 - bw * 0.05, y0 + r * 0.42, bw * 0.62, bw * 0.08, bw * 0.03); paint(p.hatColor); } }
+    else if (p.hat !== 'none') { cap(W / 2 - bw * 0.3, y0 - bw * 0.35, bw * 0.6, bw * 0.4, bw * 0.06); paint(p.hatColor); }
+    if (p.extra === 'tie') { cap(W / 2 - bw * 0.05, my + er * 1.5, bw * 0.1, bh * 0.28, bw * 0.03); paint(p.extraColor); }
+    if (p.extra === 'scarf') { cap(x0 + bw * 0.02, my + er * 1.2, bw * 0.96, bw * 0.12, bw * 0.05); paint(p.extraColor); }
+  }
   MK.toDataURL = function (params, size, opts) { const c = document.createElement('canvas'); c.width = c.height = size || 512; MK.draw(c, params, Object.assign({ size: size || 512 }, opts || {})); return c.toDataURL('image/png'); };
   /** Sprite sheet: frame 0 = mouth closed, 1 = mouth open, 2 = blink. */
   MK.sheet = function (params, size) { size = size || 256; const c = document.createElement('canvas'); c.width = size * 3; c.height = size; const g = c.getContext('2d'); [{}, { mouthOpen: 1 }, { blink: true }].forEach((o, i) => { const f = document.createElement('canvas'); f.width = f.height = size; MK.draw(f, params, Object.assign({ size }, o)); g.drawImage(f, i * size, 0); }); return c.toDataURL('image/png'); };
@@ -439,6 +468,7 @@ function FizzMakerModule(Fizz) {
     const age = { child: 0.75, teen: 0.9, adult: 1, old: 0.95 }[p.age] || 1;
     const h = (p.height || 1) * age, chibi = st === 'chibi';
     const sp = p.species, noLegs = sp === 'ghost' || sp === 'slime';
+    if (st === 'capsule') return capsule3D(p, opts, b, M, h);
     const comps = [Lib.COL({ shape: 'capsule', size: [0.8, 2 * h, 0.8] })];
     if (opts.physics !== false) comps.push(Lib.RB({ mass: 3, friction: 0, bounciness: 0, freezeRotation: [true, true, true] }));
     comps.push(Object.assign({ type: 'Rig' }, Lib.HUMAN, { idle: p.idle || 'idle' }));
@@ -510,6 +540,42 @@ function FizzMakerModule(Fizz) {
     else if (opts.as === 'wander') r.components.push(Fizz.makeComponent('AIBrain', { start: 'Wander', states: [{ name: 'Wander', action: 'wander', target: '', speed: 1.4, anim: 'auto', text: '', rules: [] }] }));
     return b.list;
   };
+  /** "capsule" art style in 3D: one capsule body with eyes (like the Schoolyard Scramble students and janitor) */
+  function capsule3D(p, opts, b, M, h) {
+    const Lib = Fizz.Library, w = 0.8 + p.fat * 0.3, body = p.top === 'none' ? p.skin : p.topColor;
+    const comps = [Lib.COL({ shape: 'capsule', size: [w, 2 * h, w] })];
+    if (opts.physics !== false) comps.push(Lib.RB({ mass: 3, friction: 0, bounciness: 0, freezeRotation: [true, true, true] }));
+    comps.push(Object.assign({ type: 'Rig' }, Lib.HUMAN, { idle: p.idle || 'idle' }));
+    const r = b.add(opts.name || 'Character', comps, { position: [0, h, 0] });
+    r.tag = opts.tag || '';
+    r.makerParams = JSON.parse(JSON.stringify(p));
+    // parts are children of the scaled capsule, so positions are in "capsule units" (the capsule is 1 wide, 2 tall)
+    const bod = b.add('Body', [M('capsule', body, { style: 'toon' })], { position: [0, 0, 0], scale: [w, h, w] }, r);
+    const P = (name, shape, color, pos, scale, extra) => b.add(name, [M(shape, color, extra || { style: 'toon' })], { position: pos, scale }, bod);
+    b.add('Head', [], { position: [0, 0.5, 0] }, bod);
+    const glow = p.glow || p.eyeStyle === 'glowing', es = 0.2 * p.eyeSize, gap = 0.2 * (p.eyeGap || 1);
+    for (const [s, n] of [[-1, 'Eye L'], [1, 'Eye R']]) {
+      const e = P(n, 'sphere', glow ? p.eyeColor : '#ffffff', [s * gap, 0.55, 0.43], [es, es * 1.1, 0.12], glow ? { style: 'glow' } : null);
+      if (!glow) b.add('Pupil', [M('sphere', p.eyeColor)], { position: [0, -0.1, 0.45], scale: [0.5 * (p.pupil || 1), 0.5 * (p.pupil || 1), 0.4] }, e);
+    }
+    if (p.mouth !== 'flat') P('Mouth', 'cube', '#5a2a2a', [0, 0.3, 0.47], [0.22 * p.mouthSize, p.mouth === 'open' || p.mouth === 'huge' || p.mouth === 'o' ? 0.1 : 0.04, 0.04]);
+    if (p.hair !== 'bald' && p.hat === 'none') P('Hair', 'sphere', p.hairColor, [0, 0.78, -0.02], [1.02, 0.42, 1.02]);
+    if (p.hat === 'cap' || p.hat === 'beanie' || p.hat === 'helmet') { P('Cap', 'sphere', p.hatColor, [0, 0.8, 0], [1.04, 0.45, 1.04]); if (p.hat === 'cap') P('Cap Brim', 'cube', p.hatColor, [0, 0.82, 0.4], [0.72, 0.05, 0.4]); }
+    else if (p.hat === 'tophat') { P('Hat', 'cylinder', p.hatColor, [0, 1.15, 0], [0.6, 0.45, 0.6]); P('Hat Brim', 'cylinder', p.hatColor, [0, 0.93, 0], [0.95, 0.04, 0.95]); }
+    else if (p.hat === 'party' || p.hat === 'witch') P('Hat', 'cone', p.hatColor, [0, 1.2, 0], [0.5, 0.6, 0.5]);
+    else if (p.hat === 'crown') P('Crown', 'cylinder', '#ffd166', [0, 1.0, 0], [0.6, 0.2, 0.6]);
+    else if (p.hat === 'halo') P('Halo', 'torus', '#ffd166', [0, 1.25, 0], [0.45, 0.45, 0.45], { style: 'glow' });
+    if (p.glasses !== 'none' && p.glasses !== 'eyepatch') P('Glasses', 'cube', p.glasses === 'sunglasses' ? '#111111' : '#1b1b1b', [0, 0.56, 0.5], [0.72, p.glasses === 'sunglasses' ? 0.18 : 0.05, 0.04]);
+    if (p.extra === 'backpack') P('Backpack', 'cube', p.extraColor, [0, 0.1, -0.5], [0.75, 0.75, 0.35]);
+    if (p.extra === 'tie') P('Tie', 'cube', p.extraColor, [0, -0.05, 0.49], [0.12, 0.5, 0.04]);
+    if (p.extra === 'scarf') P('Scarf', 'cylinder', p.extraColor, [0, 0.12, 0], [1.06, 0.12, 1.06]);
+    if (p.extra === 'cape') P('Cape', 'cube', p.extraColor, [0, -0.1, -0.5], [0.95, 1.2, 0.05]);
+    if (opts.as === 'player') { r.components = r.components.filter(c => c.type !== 'Rigidbody' && c.type !== 'Collider'); r.components.unshift(Fizz.makeComponent('PlayerController', { view: 'third' })); r.tag = 'Player'; r.name = opts.name || 'Player'; }
+    else if (opts.as === 'monster') { r.components.push(Fizz.makeComponent('AIBrain')); r.tag = 'Enemy'; }
+    else if (opts.as === 'npc') r.components.push(Fizz.makeComponent('Talker', { lines: 'Hi! I\'m ' + (opts.name || 'a new face') + '.\nNice to meet you!' }));
+    else if (opts.as === 'wander') r.components.push(Fizz.makeComponent('AIBrain', { start: 'Wander', states: [{ name: 'Wander', action: 'wander', target: '', speed: 1.4, anim: 'auto', text: '', rules: [] }] }));
+    return b.list;
+  }
   MK.describe = p => { p = MK.normalize(p); return `${p.style} ${p.species}${p.horns !== 'none' ? ' with horns' : ''}`; };
 }
 root.Fizz = root.Fizz || {};
