@@ -175,7 +175,7 @@ function FizzTemplatesModule(Fizz) {
     solid(s, 'Sandbox', 'cube', [-4, 0.15, 2], [5, 0.3, 5], '#f3dc9b', { parent: pg.id });
     solid(s, 'Tower', 'cube', [4, 1.5, 3], [3, 3, 3], '#ff6b6b', { pattern: 'dots', parent: pg.id });
     solid(s, 'Slide', 'ramp', [4, 1.5, -1.5], [2, 3, 6], '#ffd23f', { style: 'shiny', rot: [0, 180, 0], parent: pg.id });
-    solid(s, 'Climb Ramp', 'ramp', [4, 1.5, 7.5], [2.4, 3, 6], '#5cc8ff', { rot: [0, 180, 0], parent: pg.id, pattern: 'stripes' });
+    solid(s, 'Climb Ramp', 'ramp', [4, 1.5, 7.5], [2.4, 3, 6], '#5cc8ff', { rot: [0, 0, 0], parent: pg.id, pattern: 'stripes' });
     // basketball court
     solid(s, 'Court', 'cube', [24, 0.03, -24], [16, 0.06, 18], '#e9814a', { pattern: 'grid', tiling: 0.25, collider: false });
     [[-8.5], [8.5]].forEach(([dx], k) => {
