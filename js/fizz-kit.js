@@ -659,7 +659,10 @@ function FizzKitModule(Fizz) {
     const dist = Math.hypot(tp.x - p.x, tp.z - p.z);
     if (dist < stopAt || speed <= 0) { K.agentVel(rt, o, 0, 0, dt, opts.turn); return true; }
     let wp = tp;
-    if (opts.smart !== false) {
+    // AI Brain "Climbs slopes": when the goal is up (or down) a slope, walk straight at it and climb
+    const climbing = o.aiClimb && Math.abs(tp.y - p.y) > 0.8;
+    if (climbing) st.path = null;
+    if (opts.smart !== false && !climbing) {
       st.pathT = (st.pathT || 0) - dt;
       const moved = st.pathGoal ? Math.hypot(st.pathGoal.x - tp.x, st.pathGoal.z - tp.z) : 99;
       // opt-in (AI Brain "Get unstuck"): hardly moved for half a second? walk the grid cell by cell for a bit
@@ -695,7 +698,17 @@ function FizzKitModule(Fizz) {
     if (o.dynamic) {
       if (!o.slippery) { o.slippery = true; o.body.material = rt.getMaterial(0, 0, true); }
       o.body.velocity.x = vx; o.body.velocity.z = vz; o.body.wakeUp();
-    } else if (vx || vz) { const p = rt.posOf(o); rt.setWorldPos(o, new L.Vec(p.x + vx * dt, p.y, p.z + vz * dt)); }
+      if ((o.climb || o.climbSteep) && rt.climbHelp) rt.climbHelp(o, vx, vz);
+    } else if (vx || vz) {
+      const p = rt.posOf(o); let y = p.y;
+      // AI Brain "Climbs slopes" without a Rigidbody: stand on whatever ground is under the next step
+      if (o.aiClimb && o.shapeInfo && o.shapeInfo.half && rt.world) {
+        const C = rt.CANNON, hh = o.shapeInfo.half.y, nx = p.x + vx * dt, nz = p.z + vz * dt, res = new C.RaycastResult();
+        rt.world.raycastClosest(new C.Vec3(nx, p.y - hh + (o.climbSteep ? 1.2 : 0.7), nz), new C.Vec3(nx, p.y - hh - 1.5, nz), { skipBackfaces: true }, res);
+        if (res.hasHit && res.body !== o.body) y = res.hitPointWorld.y + hh;
+      }
+      rt.setWorldPos(o, new L.Vec(p.x + vx * dt, y, p.z + vz * dt));
+    }
     if (Math.abs(vx) + Math.abs(vz) > 0.05) rt.setYaw(o, Math.atan2(vx, vz), 1 - Math.exp(-(turn || 9) * dt));
   };
 
@@ -725,9 +738,10 @@ function FizzKitModule(Fizz) {
       { k: 'hearing', label: 'Hears (m)', type: 'number', step: 1, min: 0 },
       { k: 'turnSpeed', label: 'Turn speed', type: 'number', step: 1, min: 1 },
       { k: 'unstick', label: 'Get unstuck on corners', type: 'bool' },
+      { k: 'climb', label: 'Climbs slopes', type: 'select', options: () => [['', 'No (walks around them)'], ['slopes', 'Ramps and stairs (up to about 70°)'], ['steep', 'Very steep slopes too (about 85°)']] },
       { k: 'states', label: 'Steps', type: 'list', item: 'aiState', add: () => ({ name: 'New step', action: 'idle', target: '', speed: 2, anim: 'auto', text: '', rules: [] }) }
     ],
-    init(rt, o, c, st) { st.inbox = []; st.lastSeen = -99; st.state = null; st.t = 0; if (c.unstick) o.unstick = true; },
+    init(rt, o, c, st) { st.inbox = []; st.lastSeen = -99; st.state = null; st.t = 0; if (c.unstick) o.unstick = true; if (c.climb) { o.climb = true; o.aiClimb = true; if (c.climb === 'steep') o.climbSteep = true; } },
     update(rt, o, c, st, dt) {
       const states = c.states || [];
       if (!states.length) return;

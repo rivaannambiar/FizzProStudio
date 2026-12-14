@@ -1055,7 +1055,7 @@ function FizzRuntimeModule(Fizz) {
       const info = o.shapeInfo;
       const rad = info ? Math.max(info.half.x, info.half.z, info.radius || 0) : 0.5;
       const look = rad + 0.5 + speed * 0.25;
-      const climb = (o.climb || o.climbSteep) && o.dynamic, minNy = o.climbSteep ? 0.03 : 0.3;
+      const climb = (o.climb || o.climbSteep) && (o.dynamic || o.aiClimb), minNy = o.climbSteep ? 0.03 : 0.3;
       // climbers look ahead from knee height and walk over ramps and low steps
       const y = climb && info && info.half ? p.y - info.half.y + 0.7 : p.y + (info && info.half ? -info.half.y * 0.4 : 0);
       const res = new CANNON.RaycastResult();
