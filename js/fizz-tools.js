@@ -184,8 +184,9 @@ T.cutscene = function (id) {
 /* =================================================================
  * Dialogue editor
  * ================================================================= */
-const ACTIONS = [['none', 'Nothing'], ['give', 'Give item (name, amount)'], ['take', 'Take item (name, amount)'], ['money', 'Give money'], ['spend', 'Take money'], ['set', 'Set a variable (name = value)'], ['message', 'Send a message'], ['cutscene', 'Play a cutscene'], ['dialogue', 'Start another dialogue'], ['scene', 'Go to a scene'], ['sound', 'Play a sound'], ['heal', 'Heal the player'], ['win', 'Win'], ['lose', 'Game over']];
-const NEEDS = [['none', 'Always shown'], ['item', 'Needs an item'], ['noitem', 'Only without an item'], ['money', 'Needs money'], ['variable', 'Needs a variable (name = value)']];
+const ACTIONS = [['none', 'Nothing'], ['give', 'Give item (name, amount)'], ['take', 'Take item (name, amount)'], ['money', 'Give money'], ['spend', 'Take money'], ['set', 'Set a variable (name = value)'], ['add', 'Add to a variable (name, amount)'], ['spawn', 'Spawn something (name, where)'], ['takeheld', 'Take what you\'re holding (name)'], ['message', 'Send a message'], ['cutscene', 'Play a cutscene'], ['dialogue', 'Start another dialogue'], ['scene', 'Go to a scene'], ['sound', 'Play a sound'], ['heal', 'Heal the player'], ['win', 'Win'], ['lose', 'Game over']];
+const AHINT = { give: 'Key, 1', take: 'Key, 1', money: '10', spend: '5', set: 'score = 3', add: 'score, 1  (use -1 to take away)', spawn: 'Basketball  or  Basketball, SpawnPoint', takeheld: 'Basketball (or empty: anything)', message: 'door open', heal: '25' };
+const NEEDS = [['none', 'Always shown'], ['item', 'Needs an item'], ['noitem', 'Only without an item'], ['holding', 'Only while holding something (name)'], ['money', 'Needs money'], ['variable', 'Needs a variable (name = value)']];
 T.dialogue = function (id) {
   const E = ED(), P = E.project;
   P.dialogues = P.dialogues || [];
@@ -216,7 +217,7 @@ T.dialogue = function (id) {
           field(n, { k: 'sound', label: 'Voice line', type: 'select', options: () => [['', '(none)']].concat(SOUNDS()) }, save),
           field(n, { k: 'anim', label: 'Animation', type: 'select', options: () => [['', '(none)']].concat(Fizz.Kit.animations.map(a => [a, a])) }, save),
           field(n, { k: 'action', label: 'Then do', type: 'select', options: ACTIONS }, rr => { save(); if (rr) render(); }),
-          n.action && n.action !== 'none' ? field(n, { k: 'actionValue', label: 'Value', type: 'text' }, save) : null));
+          n.action && n.action !== 'none' ? field(n, { k: 'actionValue', label: 'Value', type: 'text', hint: AHINT[n.action] || '' }, save) : null));
       if (!(n.choices || []).length) b.appendChild(field(n, { k: 'next', label: 'Next', type: 'select', options: () => [['', 'The line below']].concat(ids().filter(x => x !== n.id).map(x => [x, x]), [['end', 'End the dialogue']]) }, rr => { save(); if (rr) render(); }));
       const chs = h('div', { class: 'choices' });
       (n.choices || []).forEach((c, j) => {
@@ -224,7 +225,7 @@ T.dialogue = function (id) {
           (() => { const t = h('input', { class: 'in', value: c.text || '', placeholder: 'What you can say' }); t.addEventListener('change', () => { c.text = t.value; save(); }); return t; })(),
           (() => { const s = h('select', { class: 'in' }, [['end', 'End']].concat(ids().map(x => [x, '→ ' + x])).map(([v, l]) => h('option', { value: v, text: l, selected: (c.goto || 'end') === v ? true : null }))); s.addEventListener('change', () => { c.goto = s.value; save(); }); return s; })(),
           h('button', { class: 'kli-b1', title: 'Remove choice', onclick: () => { n.choices.splice(j, 1); save(); render(); } }, '✕'),
-          h('div', { class: 'choice-more' }, field(c, { k: 'need', label: 'Shown', type: 'select', options: NEEDS }, rr => { save(); if (rr) render(); }), c.need && c.need !== 'none' ? field(c, { k: 'needValue', label: 'Needs', type: 'text', hint: c.need === 'money' ? '5' : c.need === 'variable' ? 'score = 3' : 'Key' }, save) : null, c.need && c.need !== 'none' ? field(c, { k: 'showLocked', label: 'Locked', type: 'bool', text: 'Show it greyed out with a lock' }, save) : null, field(c, { k: 'action', label: 'Then do', type: 'select', options: ACTIONS }, rr => { save(); if (rr) render(); }), c.action && c.action !== 'none' ? field(c, { k: 'actionValue', label: 'Value', type: 'text' }, save) : null)));
+          h('div', { class: 'choice-more' }, field(c, { k: 'need', label: 'Shown', type: 'select', options: NEEDS }, rr => { save(); if (rr) render(); }), c.need && c.need !== 'none' ? field(c, { k: 'needValue', label: 'Needs', type: 'text', hint: c.need === 'money' ? '5' : c.need === 'variable' ? 'score = 3' : c.need === 'holding' ? 'Basketball (or empty: anything)' : 'Key' }, save) : null, c.need && c.need !== 'none' ? field(c, { k: 'showLocked', label: 'Locked', type: 'bool', text: 'Show it greyed out with a lock' }, save) : null, field(c, { k: 'action', label: 'Then do', type: 'select', options: ACTIONS }, rr => { save(); if (rr) render(); }), c.action && c.action !== 'none' ? field(c, { k: 'actionValue', label: 'Value', type: 'text', hint: AHINT[c.action] || '' }, save) : null)));
       });
       b.appendChild(chs);
       b.appendChild(h('button', { class: 'btn small', onclick: () => { n.choices = n.choices || []; n.choices.push({ text: 'Okay', goto: 'end', need: 'none', action: 'none' }); save(); render(); } }, icon('plus'), 'Add a choice'));

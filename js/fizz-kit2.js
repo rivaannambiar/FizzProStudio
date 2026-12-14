@@ -1094,6 +1094,7 @@ function FizzKit2Module(Fizz) {
     switch (ch.need) {
       case 'item': return K.count(rt, v.split(',')[0].trim()) >= (+(v.split(',')[1] || 1) || 1);
       case 'noitem': return K.count(rt, v) <= 0;
+      case 'holding': { const h = K.heldThing(rt); return !!h && nameFits(h.name, v); }
       case 'money': return K.money(rt) >= (+v || 0);
       case 'variable': { const m = v.match(/^\s*([\w ]+?)\s*(==|=|!=|>=|<=|>|<)\s*(.+)$/); if (!m) { const g = getVar(rt, v); return L.truthy(g); } const a = getVar(rt, m[1]); const raw = m[3].trim(); const b = /^(true|yes)$/i.test(raw) ? true : /^(false|no)$/i.test(raw) ? false : /^nothing$/i.test(raw) ? null : isNaN(+raw) ? raw.replace(/^"|"$/g, '') : +raw; switch (m[2]) { case '!=': return !L.equals(a, b); case '>': return a > b; case '<': return a < b; case '>=': return a >= b; case '<=': return a <= b; default: return L.equals(a, b); } }
       default: return true;
@@ -1107,6 +1108,32 @@ function FizzKit2Module(Fizz) {
     if (m[2] === '+=') v = (+g.get(key) || 0) + (+v || 0); if (m[2] === '-=') v = (+g.get(key) || 0) - (+v || 0);
     g.set(key, v);
   }
+  /** what the player is holding right now: a carried object (Carryable / Grabbable), else the item picked in the bag */
+  K.heldThing = function (rt) {
+    const c = rt.k7 && rt.k7.carry; if (c && c.o && !c.o.destroyed) return { o: c.o, name: c.o.name };
+    const g = rt.k14 && rt.k14.held; if (g && g.o && !g.o.destroyed) return { o: g.o, name: g.o.name };
+    const inv = K.inv(rt), it = inv.items[inv.sel]; return it ? { item: it.name, name: it.name } : null;
+  };
+  const nameFits = (have, want) => { if (!want) return true; const a = String(have || '').toLowerCase().trim(), b = String(want).toLowerCase().trim(); return a === b || a.replace(/\s*\(\d+\)$/, '') === b || a.startsWith(b + ' '); };
+  function takeHeld(rt, want) {
+    const h = K.heldThing(rt); if (!h || !nameFits(h.name, want)) return false;
+    if (h.item) { K.take(rt, h.item, 1); }
+    else {
+      if (rt.k7 && rt.k7.carry && rt.k7.carry.o === h.o) { if (h.o.body) h.o.body.angularDamping = rt.k7.carry.damp || 0.01; rt.k7.carry = null; }
+      if (rt.k14 && rt.k14.held && rt.k14.held.o === h.o) rt.k14.held = null;
+      rt.destroyObj(h.o);
+    }
+    K.toast(rt, '-1 ' + String(h.name).replace(/\s*\(\d+\)$/, ''));
+    return true;
+  }
+  function spawnThing(rt, v) {
+    const [name, where] = v.split(',').map(x => x.trim()); if (!name) return;
+    let pos = null;
+    const at = where && rt.findByName(where);
+    if (at) pos = rt.posOf(at);
+    else if (rt.player) { const p = rt.posOf(rt.player), d = new (T().Vector3)(); rt.camera.getWorldDirection(d); d.y = 0; if (d.lengthSq() < 1e-4) d.set(0, 0, -1); d.normalize(); pos = new L.Vec(p.x + d.x * 1.6, p.y + 0.4, p.z + d.z * 1.6); }
+    try { rt.spawn(name, pos); } catch (e) { rt.log(e.message, 'warn'); }
+  }
   K.doAction = function (rt, action, value) {
     const v = String(value === undefined || value === null ? '' : value).trim();
     switch (action) {
@@ -1115,6 +1142,9 @@ function FizzKit2Module(Fizz) {
       case 'money': K.addMoney(rt, +v || 0); if (+v) Fizz.Audio.play('cash'); break;
       case 'spend': K.addMoney(rt, -(+v || 0)); break;
       case 'set': setVar(rt, v); break;
+      case 'add': { const [n, a] = v.split(','); if (n && n.trim()) { const amt = a === undefined || a.trim() === '' ? 1 : +a; setVar(rt, n.trim() + ' += ' + (isNaN(amt) ? 1 : amt)); } break; }
+      case 'spawn': spawnThing(rt, v); break;
+      case 'takeheld': takeHeld(rt, v); break;
       case 'message': if (v) rt.vm.broadcast(v); break;
       case 'cutscene': if (v) K.playCutscene(rt, v); break;
       case 'dialogue': if (v) setTimeout(() => K.startDialogue(rt, v), 0); break;
