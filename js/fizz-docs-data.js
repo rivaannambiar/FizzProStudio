@@ -150,7 +150,8 @@ function FizzDocsModule(Fizz) {
       P('grounded', 'True if it is standing on something.', 'if grounded\n    jump 2\nend'),
       P('text', 'For UI Text and UI Button objects: the words shown.', 'ScoreText.text = "Score: {score}"'),
       P('walkSpeed', 'For the player: how fast it walks. Also runSpeed and jumpHeight.', 'player.walkSpeed = 8'),
-      P('climbSlopes', 'Set to yes on something with a Rigidbody that uses chase, follow or wander, so it walks up ramps and stairs instead of going around them.', 'me.climbSlopes = yes'),
+      P('climbSlopes', 'Set to yes on something with a Rigidbody that uses chase, follow or wander, so it walks up ramps and stairs (up to about 70°) instead of going around them.', 'me.climbSlopes = yes'),
+      P('climbSteep', 'Like climbSlopes, but it also walks up very steep slopes, almost straight up (like a spider).', 'me.climbSteep = yes'),
       P('canMove', 'For the player: set to false to freeze the controls.', 'player.canMove = false'),
     ] },
     { id: 'lists', title: 'Lists & text', blurb: 'Lists hold many things: `bag = ["key", "map"]`. Lists start counting at 1, so bag[1] is "key".', items: [
