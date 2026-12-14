@@ -1000,7 +1000,10 @@ function FizzLangModule(Fizz) {
       try {
         for (const g of program.globals) {
           inst.globalNames.add(g.name);
-          if (!this.globals.has(g.name)) this.globals.set(g.name, g.expr ? this.eval(g.expr, ctx) : null);
+          // the first value wins; a bare `global x` (no value) doesn't count, so a later `global x = 0` still sets it
+          const blank = this.blankGlobals || (this.blankGlobals = new Set());
+          if (!this.globals.has(g.name)) { this.globals.set(g.name, g.expr ? this.eval(g.expr, ctx) : null); if (!g.expr) blank.add(g.name); }
+          else if (g.expr && blank.has(g.name)) { blank.delete(g.name); if (this.globals.get(g.name) === null) this.globals.set(g.name, this.eval(g.expr, ctx)); }
         }
         for (const p of program.props) inst.vars.set(p.name, this.eval(p.expr, ctx));
         if (overrides) {

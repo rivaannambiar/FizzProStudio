@@ -1841,12 +1841,13 @@ function FizzRuntimeModule(Fizz) {
         const tpl = this.objects.find(o => o.id === src.id);
         if (tpl) pos = this.posOf(tpl);
       }
+      copies[0]._cloneOf = src.name; // marked before its scripts start, so `when start` already sees me.isClone
       const made = this.instantiate(copies, pos, false);
       if (made[0]) made[0].cloneOf = src.name;
       return made[0];
     }
     /** spawned copies that are still around (of one thing, or of everything) */
-    clonesOf(name) { return this.objects.filter(o => !o.destroyed && o.cloneOf && (name === undefined || name === null || L.sameText(o.cloneOf, name) || L.sameText(baseName(o.cloneOf), name))); }
+    clonesOf(name) { return this.objects.filter(o => { const c = !o.destroyed && (o.cloneOf || (o.data && o.data._cloneOf)); return c && (name === undefined || name === null || L.sameText(c, name) || L.sameText(baseName(c), name)); }); }
     findByName(name, identOnly) {
       const n = String(name);
       let hit = null;
@@ -1956,7 +1957,7 @@ function FizzRuntimeModule(Fizz) {
         case 'runspeed': return o.ctrl ? o.ctrl.runSpeed : NF;
         case 'jumpheight': return o.ctrl ? o.ctrl.jumpHeight : NF;
         case 'canmove': return o.ctrl ? o.ctrl.canMove : NF;
-        case 'isclone': return !!o.cloneOf;
+        case 'isclone': return !!(o.cloneOf || (o.data && o.data._cloneOf));
         case 'climbslopes': case 'climbs': return !!o.climb;
         case 'climbsteep': return !!o.climbSteep;
         case 'speed': return o.beh.chase ? o.beh.chase.speed : (o.ctrl ? o.ctrl.walkSpeed : NF);
