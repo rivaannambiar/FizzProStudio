@@ -1050,7 +1050,9 @@ function FizzRuntimeModule(Fizz) {
       const info = o.shapeInfo;
       const rad = info ? Math.max(info.half.x, info.half.z, info.radius || 0) : 0.5;
       const look = rad + 0.5 + speed * 0.25;
-      const y = p.y + (info && info.half ? -info.half.y * 0.4 : 0);
+      const climb = o.climb && o.dynamic;
+      // climbers look ahead from knee height and walk over ramps and low steps
+      const y = climb && info && info.half ? p.y - info.half.y + 0.7 : p.y + (info && info.half ? -info.half.y * 0.4 : 0);
       const res = new CANNON.RaycastResult();
       const own = o.body;
       for (const a of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9]) {
@@ -1060,14 +1062,28 @@ function FizzRuntimeModule(Fizz) {
         const to = new CANNON.Vec3(p.x + rx * look, y, p.z + rz * look);
         res.reset();
         this.world.raycastClosest(from, to, { skipBackfaces: true }, res);
-        if (!res.hasHit || res.body === own || (target && target.body && res.body === target.body) || (res.body && res.body.type === 1 && res.body.mass < 3)) return [rx, rz];
+        if (!res.hasHit || res.body === own || (target && target.body && res.body === target.body) || (res.body && res.body.type === 1 && res.body.mass < 3) || (climb && res.hitNormalWorld.y > 0.3)) return [rx, rz];
       }
       return null;
+    }
+    /** opt-in (me.climbSlopes = yes): help a walking Rigidbody up ramps and steps in front of it */
+    climbHelp(o, vx, vz) {
+      const info = o.shapeInfo; if (!info || !info.half) return;
+      const sp = Math.hypot(vx, vz); if (sp < 0.05) return;
+      const CANNON = this.CANNON, p = this.posOf(o), dx = vx / sp, dz = vz / sp, feet = p.y - info.half.y;
+      const rad = Math.max(info.half.x, info.half.z, info.radius || 0);
+      const res = new CANNON.RaycastResult(), own = o.body;
+      const hit = h => { res.reset(); this.world.raycastClosest(new CANNON.Vec3(p.x, feet + h, p.z), new CANNON.Vec3(p.x + dx * (rad + 0.45), feet + h, p.z + dz * (rad + 0.45)), { skipBackfaces: true }, res); return res.hasHit && res.body !== own && !(res.body && res.body.type === 1 && res.body.mass < 3); };
+      if (!hit(0.08)) return;
+      const ny = res.hitNormalWorld.y;
+      if (ny > 0.3) { const up = sp * Math.sqrt(1 - ny * ny) / Math.max(0.3, ny); if (own.velocity.y < up) own.velocity.y = Math.min(up, 9); }
+      else if (!hit(0.55)) { if (own.velocity.y < 4) own.velocity.y = 4; }
     }
     moveFlat(o, vx, vz, dt) {
       if (o.dynamic) {
         if (!o.slippery) { o.slippery = true; o.body.material = this.getMaterial(0, 0, true); }
         o.body.velocity.x = vx; o.body.velocity.z = vz; o.body.wakeUp();
+        if (o.climb) this.climbHelp(o, vx, vz);
       }
       else { const p = this.posOf(o); this.setWorldPos(o, new L.Vec(p.x + vx * dt, p.y, p.z + vz * dt)); }
       if (Math.abs(vx) + Math.abs(vz) > 0.01) this.setYaw(o, Math.atan2(vx, vz), 1 - Math.exp(-10 * dt));
@@ -1931,6 +1947,7 @@ function FizzRuntimeModule(Fizz) {
         case 'runspeed': return o.ctrl ? o.ctrl.runSpeed : NF;
         case 'jumpheight': return o.ctrl ? o.ctrl.jumpHeight : NF;
         case 'canmove': return o.ctrl ? o.ctrl.canMove : NF;
+        case 'climbslopes': case 'climbs': return !!o.climb;
         case 'speed': return o.beh.chase ? o.beh.chase.speed : (o.ctrl ? o.ctrl.walkSpeed : NF);
         case 'mass': return o.body ? o.body.mass : 0;
         default: if (o.objVars && o.objVars.has(n)) return o.objVars.get(n).v; return NF;
@@ -1985,6 +2002,7 @@ function FizzRuntimeModule(Fizz) {
           o.ui.text = L.toText(v); if (o.uiEl) { const tn = o.uiEl.querySelector('.fz-uitxt') || o.uiEl; tn.textContent = this.uiFill(o.ui.text); } return true;
         case 'value': if (o.uiBar) { o.uiBar.value = num('a number'); if (o.uiEl) Runtime.fillBar(o.uiEl, o.uiBar, n => { const g = this.vm && this.vm.globals; return g && g.has(n) ? +g.get(n) : NaN; }); return true; } return false;
         case 'max': if (o.uiBar) { o.uiBar.max = num('a number'); return true; } return false;
+        case 'climbslopes': case 'climbs': o.climb = L.truthy(v); return true;
         case 'walkspeed': if (!o.ctrl) return false; o.ctrl.walkSpeed = num('a number'); return true;
         case 'runspeed': if (!o.ctrl) return false; o.ctrl.runSpeed = num('a number'); return true;
         case 'jumpheight': if (!o.ctrl) return false; o.ctrl.jumpHeight = num('a number'); return true;
