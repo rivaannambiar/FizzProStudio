@@ -400,6 +400,7 @@ function FizzLangModule(Fizz) {
         else if (this.isWordIn(['released', 'up', 'release'])) { take(); name = 'mousereleased'; }
       }
       else if (['message', 'broadcast', 'receive', 'received', 'signal'].includes(word)) { take(); name = 'message'; }
+      else if (word === 'monkey' && this.peek(1).t === 'str') { take(); name = 'monkey'; } // when monkey "get the best grade": a goal for the Test Monkey
       // `when <condition>`: runs each time the condition turns true, like  when score > 10  or  when Player.distanceTo(find("Red Cube")) < 5
       if (!name && this.peek() === w && word !== 'every' && !this.atLineEnd()) {
         const save = this.i; let cond = null;
@@ -419,7 +420,7 @@ function FizzLangModule(Fizz) {
         throw this.err(`I don't know the event \`when ${(w.raw || w.v || '').toString()}\`.`, w,
           'Events you can use: when start, when update, when clicked, when interact, when touch "Name", when leave "Name", when key pressed "space", when mouse pressed, when message "hello". Or use: every 2 seconds');
       }
-      if ((name === 'touch' || name === 'leave' || name === 'message') && !this.atLineEnd()) arg = this.parseNameArg();
+      if ((name === 'touch' || name === 'leave' || name === 'message' || name === 'monkey') && !this.atLineEnd()) arg = this.parseNameArg();
       if (name === 'message' && !arg) throw this.err('Which message? Put it in quotes.', this.peek(), 'Example: when message "door open"');
       this.skipColon();
       this.expectNl('the `when` line');
@@ -1067,7 +1068,7 @@ function FizzLangModule(Fizz) {
             else if (!this.env.matches || !this.env.matches(info.other, toText(want))) continue;
           } else if (name === 'keypressed' || name === 'keyreleased') {
             if (!info || normalizeKey(want) !== normalizeKey(info.key)) continue;
-          } else if (name === 'message') {
+          } else if (name === 'message' || name === 'monkey') {
             if (!info || !sameText(toText(want), info.message)) continue;
           }
         }

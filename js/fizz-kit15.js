@@ -72,10 +72,32 @@ function FizzKit15Module(Fizz) {
   const visible = o => o && !o.destroyed && o.node && o.node.visible !== false && o.visibleFlag !== false;
 
   /** Work out the steps to win: [{ o, goal: 'item'|'use'|'touch'|'keypad'|'tap'|'door', code, why }] */
-  K3.plan = function (rt) {
+  /** the if/elif/while conditions that must be true for the first line matching rx to run (null: line not found) */
+  function guards(h, rx) {
+    const stack = [];
+    for (const raw of h.full.split('\n')) {
+      const line = raw.replace(/#.*$/, ''); if (!line.trim()) continue;
+      const ind = line.match(/^\s*/)[0].replace(/\t/g, '    ').length, t = line.trim();
+      if (/^end\b/.test(t)) { while (stack.length && stack[stack.length - 1].ind >= ind) stack.pop(); continue; }
+      let m;
+      if ((m = t.match(/^elif\s+(.*)$/))) { while (stack.length && stack[stack.length - 1].ind > ind) stack.pop(); if (stack.length && stack[stack.length - 1].ind === ind) stack[stack.length - 1].cond = m[1]; continue; }
+      if (/^else\b/.test(t)) { while (stack.length && stack[stack.length - 1].ind > ind) stack.pop(); if (stack.length && stack[stack.length - 1].ind === ind) stack[stack.length - 1].cond = null; continue; }
+      while (stack.length && stack[stack.length - 1].ind >= ind) stack.pop();
+      if ((m = t.match(/^(?:if|while)\s+(.*)$/))) { stack.push({ ind, cond: m[1] }); continue; }
+      if (rx.test(t)) return stack.map(x => x.cond).filter(Boolean);
+    }
+    return null;
+  }
+  const NOTVARS = new Set(['and', 'or', 'not', 'is', 'yes', 'no', 'true', 'false', 'nothing', 'null', 'player', 'me', 'other', 'time', 'has', 'count', 'distanceto', 'touching', 'random', 'len', 'floor', 'round', 'abs', 'chance']);
+  const varsIn = conds => { const out = new Set(); for (const c of conds) for (const w of c.replace(/"[^"]*"/g, '').matchAll(/\b([a-zA-Z_]\w*)\b(?!\s*\()/g)) { const v = w[1].toLowerCase(); if (!NOTVARS.has(v) && !/^\d/.test(v)) out.add(v); } return out; };
+  const escRx = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  /** Work out the steps to win (or lose): [{ o, goal: 'item'|'use'|'touch'|'keypad'|'tap'|'door', code, why, final }] */
+  K3.plan = function (rt, want) {
+    want = want === 'lose' ? 'lose' : 'win';
     const k = rt.k3 = rt.k3 || {};
-    if (k.planCache && rt.time - k.planCache.t < 2) return k.planCache.steps;
-    const H = handlers(rt), steps = [], seen = new Set();
+    k.planCache = k.planCache || {};
+    const cached = k.planCache[want]; if (cached && rt.time - cached.t < 2) return cached.steps;
+    const H = handlers(rt), steps = [], seen = new Set(), endRx = new RegExp('^' + want + '\\b');
     const comps = []; for (const e of rt.kit.entries) if (visible(e.o)) comps.push(e);
     const add = (o, goal, why, x) => { if (!o || !visible(o)) return; const key = goal + ':' + o.id; if (seen.has(key)) return; seen.add(key); steps.push(Object.assign({ o, goal, why }, x || {})); };
     const itemNamed = name => comps.find(e => e.c.type === 'Item' && L.sameText(e.c.name || e.o.name, name));
@@ -93,57 +115,74 @@ function FizzKit15Module(Fizz) {
         else add(e.o, 'touch', 'sends "' + msg + '"');
       }
       // 2. scripts that broadcast it
-      for (const h of H) if (broadcastsOf(h).includes(msg)) satisfyHandler(h, depth + 1);
+      const rx = new RegExp('^broadcast\\s+"' + escRx(msg) + '"', 'i');
+      for (const h of H) if (broadcastsOf(h).includes(msg)) satisfyHandler(h, depth + 1, rx);
     };
     const satisfyVars = (vars, depth, self) => {
-      for (const h of H) { if (h === self) continue; const a = assignsOf(h); for (const v of vars) if (a.has(v)) { satisfyHandler(h, depth + 1); break; } }
+      for (const v of vars) for (const h of H) { if (h === self || !assignsOf(h).has(v)) continue; satisfyHandler(h, depth + 1, new RegExp('^' + escRx(v) + '\\s*(=|\\+=|-=)', 'i')); }
     };
     const busy = new Set();
-    function satisfyHandler(h, depth) {
+    function satisfyHandler(h, depth, rx, final) {
       if (depth > 7 || busy.has(h)) return; busy.add(h);
-      // first the things this script checks ("if has('Key')", "if pages >= 7", "if step == 3"), so they're done before it
-      for (const m of h.full.matchAll(/has\(\s*"([^"]+)"\s*\)/g)) satisfyItem(m[1], depth + 1);
-      if (h.trig !== 'start' && h.trig !== 'every') { const cv = conditionVars(h); if (cv.size) satisfyVars(cv, depth + 1, h); }
-      if (h.trig === 'touch' && /player/i.test(h.arg)) add(h.o, 'touch', 'its script does something when you touch it');
-      else if (h.trig === 'interact') add(h.o, 'use', 'its script runs when you press E');
-      else if (h.trig === 'tap') add(h.o, 'tap', 'its script runs when you tap it');
+      // first the things that must be true for that line to run ("if has('Key')", "if pages >= 7"), so they're done before it
+      const g = rx ? guards(h, rx) || [] : [];
+      for (const c of g) for (const m of c.matchAll(/has\(\s*"([^"]+)"\s*\)/g)) satisfyItem(m[1], depth + 1);
+      const gv = varsIn(g); if (gv.size) satisfyVars(gv, depth, h);
+      if (h.trig === 'touch' && /player/i.test(h.arg)) add(h.o, 'touch', 'its script does something when you touch it', { final, guarded: g.length });
+      else if (h.trig === 'interact') add(h.o, 'use', 'its script runs when you press E', { final, guarded: g.length });
+      else if (h.trig === 'tap') add(h.o, 'tap', 'its script runs when you tap it', { final, guarded: g.length });
       else if (h.trig === 'message') satisfyMessage(h.arg, depth);
-      else if (h.trig === 'start' || h.trig === 'every') satisfyVars(conditionVars(h), depth, h);
       busy.delete(h);
     }
+    const enders = H.filter(h => new RegExp('^\\s*' + want + '\\b', 'm').test(h.full));
     // things in the way: a gate/door/wall near the goal whose script moves, hides or destroys it ("when message "open gate" → glideTo …")
     const OPENS = /^\s*(glideTo|moveTo|slideTo|destroy|hide|fadeOut|open|disable|setVisible|setComponent|move)\b|\.(visible|solid|y)\s*=|collider\s*(off|=\s*(no|false))/m;
-    const winners = H.filter(wins);
-    for (const h of winners) {
-      const wp = rt.posOf(h.o);
-      for (const g of H) {
-        if (g === h || g.trig === 'touch' || !OPENS.test(g.full) || wins(g)) continue;
-        const gp = rt.posOf(g.o), near = Math.hypot(gp.x - wp.x, gp.z - wp.z) < 25, named = /gate|door|barrier|wall|bars|block|lock|fence|exit|vault/i.test(g.o.name || '');
-        if (near && named && g.o !== h.o) { if (K3.log && !k.planLogged) K3.log(rt, '🧠 "' + g.o.name + '" is in the way of "' + h.o.name + '": working out how to open it'); satisfyHandler(g, 1); }
+    const OPENL = /^(glideTo|moveTo|slideTo|destroy|hide|fadeOut|open|disable|setVisible|setComponent|move)\b|\.(visible|solid|y)\s*=|collider\s*(off|=\s*(no|false))/;
+    for (const h of enders) {
+      if (want === 'win') {
+        const wp = rt.posOf(h.o);
+        for (const g of H) {
+          if (g === h || g.trig === 'touch' || !OPENS.test(g.full) || enders.includes(g)) continue;
+          const gp = rt.posOf(g.o), near = Math.hypot(gp.x - wp.x, gp.z - wp.z) < 25, named = /gate|door|barrier|wall|bars|block|lock|fence|exit|vault/i.test(g.o.name || '');
+          if (near && named && g.o !== h.o) { if (K3.log && !k.planLogged) K3.log(rt, '🧠 "' + g.o.name + '" is in the way of "' + h.o.name + '": working out how to open it'); satisfyHandler(g, 1, OPENL); }
+        }
       }
-      satisfyHandler(h, 0);
+      satisfyHandler(h, 0, endRx, true);
     }
     k.planLogged = true;
     // locked doors whose key is lying around: get the key, open the door
-    for (const e of comps) {
+    if (want === 'win') for (const e of comps) {
       if (e.c.type !== 'Door' || !e.st || !e.st.locked) continue;
-      if (e.c.key && itemNamed(e.c.key)) { satisfyItem(e.c.key, 1, 'opens the ' + e.o.name); add(e.o, 'door', 'locked with the ' + e.c.key); continue; }
+      if (e.c.key && itemNamed(e.c.key)) { const it = itemNamed(e.c.key); add(it.o, 'item', 'opens the ' + e.o.name, { extra: true }); add(e.o, 'door', 'locked with the ' + e.c.key, { extra: true }); continue; }
       const pad = comps.find(x => x.c.type === 'Keypad' && /door/i.test(x.c.success || '') && L.sameText(x.c.target || '', e.o.name));
-      if (pad) add(pad.o, 'keypad', 'unlocks the ' + e.o.name + ' (code ' + pad.c.code + ')', { code: String(pad.c.code || '') });
+      if (pad) add(pad.o, 'keypad', 'unlocks the ' + e.o.name, { code: String(pad.c.code || ''), extra: true });
     }
-    k.planCache = { t: rt.time, steps };
+    k.planCache[want] = { t: rt.time, steps };
     return steps;
   };
+  /** things that make you lose, or send you back, when you touch them (janitors, cheat zones…) */
+  K3.dangers = function (rt) {
+    const k = rt.k3 = rt.k3 || {}; if (k.dangerCache && rt.time - k.dangerCache.t < 3) return k.dangerCache;
+    const out = { all: [], chasers: [] };
+    for (const h of handlers(rt)) {
+      if (h.trig !== 'touch' || !/player/i.test(h.arg) || !visible(h.o)) continue;
+      if (/^\s*lose\b|Player\.position\s*=|^\s*restart\b/m.test(h.full) && !out.all.includes(h.o)) { out.all.push(h.o); if (movers(rt).has(h.o)) out.chasers.push(h.o); }
+    }
+    out.t = rt.time; k.dangerCache = out; return out;
+  };
   /** which planned step to do next (nearest one that isn't done yet) */
-  K3.planPick = function (rt, P, p) {
-    const steps = K3.plan(rt); if (!steps.length) return null;
+  K3.planPick = function (rt, P, p, want) {
+    let steps = K3.plan(rt, want); if (!steps.length) return null;
+    // losing fast: go straight for the nearest thing that ends it (unguarded first)
+    if (want === 'lose') { const fin = steps.filter(s => s.final && visible(s.o)); const easy = fin.filter(s => !s.guarded); steps = easy.length ? easy : fin.length ? fin : steps; }
     P.done = P.done || new Set();
     const now = rt.time, fresh = o => !P.tried.has(o) || now - P.tried.get(o) > 20;
     // items first (they unlock things), then the rest in plan order
     const left = steps.filter(s => visible(s.o) && !P.done.has(s.goal + ':' + s.o.id) && fresh(s.o) && !(s.goal === 'door' && (() => { const d = K.entry(s.o, 'Door'); return d && d.st && (d.st.open || d.st.target === 1); })()));
     if (!left.length) return null;
-    const firstKind = left.find(s => s.goal === 'item') ? 'item' : null;
-    const pool = firstKind ? left.filter(s => s.goal === 'item') : [left[0]];
+    // the main plan in order (nearest of the same kind first, e.g. the closest page); spare keys/doors only when the rest is stuck
+    const main = left.filter(s => !s.extra), list = main.length ? main : left, head = list[0];
+    const pool = want === 'lose' ? left : list.filter(s => s.goal === head.goal && s.why === head.why && s.o.name === head.o.name);
     let best = pool[0], bd = Infinity;
     for (const s of pool) { const q = rt.posOf(s.o); const d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 3; if (d < bd) { bd = d; best = s; } }
     if (P.lastWhy !== best.o.id + best.goal) { P.lastWhy = best.o.id + best.goal; if (K3.log) K3.log(rt, '🧠 Read the code: "' + best.o.name + '" ' + best.why); }
@@ -162,7 +201,7 @@ function FizzKit15Module(Fizz) {
   K3.parkour = function (rt, P, p, feet, tp, c) {
     const jh = (c && c.jumpHeight) || 1.6, grounded = !c || c.grounded, runSpd = (c && c.runSpeed) || 9;
     if (tp.y - feet < 0.9 && !(P.pk && P.pk.route && P.pk.i > 0)) { P.pk = null; return null; }
-    if (!P.pk || P.pk.target !== P.target || (grounded && rt.time - P.pk.t > 8)) P.pk = buildParkour(rt, p, feet, tp, jh, P.target, (c && c.runSpeed) || 9, Math.abs((rt.world && rt.world.gravity.y) || 18));
+    if (!P.pk || P.pk.target !== P.target || (grounded && rt.time - P.pk.t > 8 && !P.pk.box)) P.pk = buildParkour(rt, p, feet, tp, jh, P.target, (c && c.runSpeed) || 9, Math.abs((rt.world && rt.world.gravity.y) || 18));
     const pk = P.pk, route = pk && pk.route; if (!route || !route.length) return pk && pk.support ? pushBox(rt, P, p, feet, jh, pk, c) : null;
     // which stone am I standing on? (only decided while on the ground, so a jump doesn't skip a stone)
     if (grounded) {
@@ -318,6 +357,67 @@ function FizzKit15Module(Fizz) {
     if (K3.log) K3.log(rt, '🧗 Parkour plan: ' + route.map(s => s.o.name).join(' → '));
     return out;
   }
+
+  /* ---------- 🎯 your own monkey goals:  when monkey "get the best grade" … end */
+  K3.goals = function (rt) {
+    const out = [];
+    for (const inst of (rt.vm && rt.vm.instances) || []) for (const h of (inst.program && inst.program.byName && inst.program.byName.monkey) || []) { const n = h.arg && h.arg.type === 'Str' ? String(h.arg.v) : null; if (n && !out.some(x => L.sameText(x, n))) out.push(n); }
+    return out;
+  };
+  K3.runGoal = function (rt, name) {
+    if (!rt.vm) return false; if (K3.log) K3.log(rt, '🎯 Monkey goal: "' + name + '"');
+    let any = false; for (const inst of rt.vm.instances.slice()) if (rt.vm.fire(inst, 'monkey', { message: L.toText(name) })) any = true;
+    return any;
+  };
+  K.command((rt, def) => {
+    const E = (m, n, hint) => new L.FizzError(m, n ? n.line : 0, n ? n.col : 0, hint);
+    const findThing = (v, n, cmd) => {
+      if (L.isObj(v) || v instanceof L.Vec) return v;
+      const name = L.toText(v).trim(); if (!name) throw E('`' + cmd + '` needs an object, its name in quotes, or a position.', n, 'Example: ' + cmd + ' "Exit Zone"');
+      const p = rt.player ? rt.posOf(rt.player) : new L.Vec(0, 0, 0); let best = null, bd = Infinity;
+      for (const pass of [o => L.sameText(o.name || '', name), o => (o.name || '').toLowerCase().includes(name.toLowerCase())]) {
+        for (const o of rt.objects) { if (o.isPlayer || !visible(o) || !pass(o)) continue; const q = rt.posOf(o), d = Math.hypot(q.x - p.x, q.z - p.z, q.y - p.y); if (d < bd) { bd = d; best = o; } }
+        if (best) return best;
+      }
+      return null;
+    };
+    const waitPilot = (P0, secs) => { const t0 = rt.time; return new L.WaitRequest('until', { done: () => { const k = rt.k3; const over = !k || k.pilot !== P0 || rt.ended || rt.time - t0 > secs; if (over && k && k.pilot === P0 && !rt.ended) K3.pilot(rt, null); return over; } }); };
+    const order = (goal, v, n, cmd, secs) => {
+      const t = findThing(v, n, cmd);
+      if (!t) { if (K3.log) K3.log(rt, '🤷 ' + cmd + ': there\'s nothing called "' + L.toText(v) + '"'); return; }
+      K3.pilot(rt, 'order', { goal: L.isObj(t) ? goal : 'walk', target: t }); const P0 = rt.k3 && rt.k3.pilot; if (!P0) return;
+      return waitPilot(P0, secs || 60);
+    };
+    def('monkeyGoTo,monkeyGo,monkeyWalkTo,monkeyTouch', (ctx, t, a, n) => order('goal', a[0], n, 'monkeyGoTo'), { global: true });
+    def('monkeyUse,monkeyTalkTo,monkeyPress', (ctx, t, a, n) => order('use', a[0], n, 'monkeyUse'), { global: true });
+    def('monkeyGrab,monkeyPickUp', (ctx, t, a, n) => order('item', a[0], n, 'monkeyGrab'), { global: true });
+    def('monkeyTap,monkeyClick', (ctx, t, a, n) => order('tap', a[0], n, 'monkeyTap'), { global: true });
+    def('monkeyCollect,monkeyGetAll', (ctx, t, a, n) => {
+      // walk to every object with this name, nearest first, until they're all gone (touch or pick up)
+      const name = L.toText(a[0]), t0 = rt.time, secs = a[1] !== undefined ? +a[1] : 240; let P0 = null, last = null, tries = new Map();
+      if (K3.log) K3.log(rt, '🧺 Monkey: collecting every "' + name + '"');
+      return new L.WaitRequest('until', { done: () => {
+        if (rt.ended || rt.time - t0 > secs) return true;
+        const k = rt.k3; if (P0 && k && k.pilot === P0) return false;
+        if (last && visible(last)) tries.set(last, (tries.get(last) || 0) + 1);
+        const p = rt.player ? rt.posOf(rt.player) : new L.Vec(0, 0, 0); let best = null, bd = Infinity;
+        for (const o of rt.objects) { if (o.isPlayer || !visible(o) || !L.sameText(o.name || '', name) || (tries.get(o) || 0) >= 3) continue; const q = rt.posOf(o), d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 2; if (d < bd) { bd = d; best = o; } }
+        if (!best) { if (K3.log) K3.log(rt, '✅ Got every "' + name + '" it could reach'); return true; }
+        const isItem = !!K.entry(best, 'Item'); last = best;
+        K3.pilot(rt, 'order', { goal: isItem ? 'item' : 'goal', target: best }); P0 = rt.k3 && rt.k3.pilot; return !P0;
+      } });
+    }, { global: true });
+    def('monkeyType', (ctx, t, a) => { const k = rt.k3 = rt.k3 || {}; k.typeNext = L.toText(a[0]); }, { global: true });
+    def('monkeyChoose,monkeyAnswer,monkeyPick', (ctx, t, a) => { const k = rt.k3 = rt.k3 || {}; k.chooseNext = L.toText(a[0]); }, { global: true });
+    def('monkeyBeat,monkeyWin', (ctx, t, a) => { K3.pilot(rt, 'win'); const P0 = rt.k3 && rt.k3.pilot; return P0 ? waitPilot(P0, a[0] !== undefined ? +a[0] : 600) : undefined; }, { global: true });
+    def('monkeyLose,monkeyFail', (ctx, t, a) => { K3.pilot(rt, 'lose'); const P0 = rt.k3 && rt.k3.pilot; return P0 ? waitPilot(P0, a[0] !== undefined ? +a[0] : 600) : undefined; }, { global: true });
+    def('monkeyExplore', (ctx, t, a) => { K3.pilot(rt, 'explore'); const P0 = rt.k3 && rt.k3.pilot; return P0 ? waitPilot(P0, a[0] !== undefined ? +a[0] : 20) : undefined; }, { global: true });
+    def('monkeyJump', () => { if (rt.player && rt.player.ctrl) rt.autoMove = { x: 0, z: 0, jump: true }; }, { global: true });
+    def('monkeyStop', () => { K3.pilot(rt, null); }, { global: true });
+    def('monkeySay,monkeyLog', (ctx, t, a) => { if (K3.log) K3.log(rt, '🐒 ' + L.toText(a[0])); }, { global: true });
+    def('monkeyGoal,runMonkeyGoal', (ctx, t, a) => { K3.runGoal(rt, L.toText(a[0])); }, { global: true });
+    def('isMonkey,monkeyPlaying', () => !!(rt.k3 && rt.k3.pilot), { global: true });
+  });
 
   /* =====================================================================
    * 📺 LIVESTREAM MODE (just for fun)
@@ -512,6 +612,21 @@ function FizzKit15Module(Fizz) {
       Cm('isLive', 'isLive()', 'yes when Livestream mode is on.', 'when start\n    if isLive()\n        chatSay "welcome to the stream!"\n    end\nend'),
       Cm('viewers', 'viewers()', 'How many (pretend) viewers are watching.', 'every 10 seconds\n    if viewers() > 1000\n        give "Streamer Trophy"\n    end\nend'),
       Cm('setViewers', 'setViewers 5000', 'Change the viewer count.', 'when message "boss"\n    setViewers 99999\nend')
+    ] });
+    F.Docs.addCategory({ id: 'k15monkey', title: '🐒 Your own Test Monkey goals', blurb: 'Write  when monkey "goal name"  and it shows up as a 🎯 button in the 🐒 Chaos Monkeys window (or type the name in its order box). The monkey commands wait until each step is done.', items: [
+      Cm('when monkey', 'when monkey "get the best grade"', 'A goal for the Test Monkey. Put monkey commands inside.', 'when monkey "get the best grade"\n    monkeyCollect "Homework Page"\n    monkeyType code\n    monkeyUse "Keypad"\n    monkeyGoTo "Exit Zone"\nend'),
+      Cm('monkeyGoTo', 'monkeyGoTo "Name"', 'Walks (and parkours) to an object or a position and touches it.', 'monkeyGoTo "Exit Zone"'),
+      Cm('monkeyUse', 'monkeyUse "Name"', 'Walks to it and presses E (doors, keypads, people to talk to…).', 'monkeyUse "Fire Alarm"'),
+      Cm('monkeyGrab', 'monkeyGrab "Name"', 'Picks up an item.', 'monkeyGrab "Chocolate Milk"'),
+      Cm('monkeyCollect', 'monkeyCollect "Name"', 'Gets every object with that name, nearest first.', 'monkeyCollect "Homework Page"'),
+      Cm('monkeyType', 'monkeyType "1234"', 'The next keypad or question box it opens, it types this.', 'monkeyType code'),
+      Cm('monkeyChoose', 'monkeyChoose "Hard"', 'The next choice or dialogue, it picks the button with this text.', 'monkeyChoose "Hard"'),
+      Cm('monkeyBeat', 'monkeyBeat', 'Reads your code and tries to win.', 'when monkey "speedrun"\n    monkeyBeat\nend'),
+      Cm('monkeyLose', 'monkeyLose', 'Loses as fast as it can (runs into whatever makes you lose).', 'when monkey "lose as fast as possible"\n    monkeyLose\nend'),
+      Cm('monkeyExplore', 'monkeyExplore 20', 'Wanders around for some seconds.', 'monkeyExplore 30'),
+      Cm('monkeySay', 'monkeySay "text"', 'Writes a line in the monkey window.', 'monkeySay "Grade is {grade}"'),
+      Cm('monkeyJump / monkeyStop', 'monkeyJump', 'Jump, or stop the monkey.', 'monkeyStop'),
+      Cm('isMonkey', 'isMonkey()', 'yes while the Test Monkey is playing.', 'if isMonkey()\n    timeLeft = 999\nend')
     ] });
   } catch (e) { console.error(e); }
 })(typeof window !== 'undefined' ? window : globalThis);

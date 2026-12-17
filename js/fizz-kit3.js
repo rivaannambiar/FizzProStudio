@@ -655,6 +655,7 @@ function FizzKit3Module(Fizz) {
     pb('💀 Monkey: lose', 'The Test Monkey runs into enemies, hazards and off edges, to check that losing works', () => K3.pilot(rt, 'lose'));
     pb('🧭 Monkey: explore', 'The Test Monkey walks everywhere it can reach', () => K3.pilot(rt, 'explore'));
     pb('🎮 Drive a monkey', 'Control a monkey yourself with WASD, Space, Shift and E. Your own player waits where it is.', () => { if (k.drive) { K3.drive(rt, null); return; } const live = k.bots.filter(b => !b.o.destroyed); if (!live.length) { const n = K3.chaos(rt, 1); void n; } const pick = (k.follow && !k.follow.o.destroyed) ? k.follow : k.bots.filter(b => !b.o.destroyed)[0]; if (pick) K3.drive(rt, pick); });
+    if (K3.goals) for (const g of K3.goals(rt)) pb('🎯 ' + g, 'Your own monkey goal, from a  when monkey "' + g + '"  block in your code', () => K3.runGoal(rt, g));
     p.appendChild(pil); p.appendChild(pst);
     const ord = el('div'); Object.assign(ord.style, { display: 'flex', gap: '4px', marginTop: '4px' });
     const who = document.createElement('select'); for (const [v, t] of [['test', 'Test Monkey'], ['all', 'All monkeys'], ['watched', 'Watched monkey']]) { const op = document.createElement('option'); op.value = v; op.textContent = t; who.appendChild(op); }
@@ -686,6 +687,7 @@ function FizzKit3Module(Fizz) {
     const W = { t: rt.time, doors: [], items: [], inter: [], goals: [], hazards: [], triggers: [], chasers: [], clicks: [] };
     for (const e of rt.kit.entries) { if (!visibleObj(e.o) || bots.has(e.o)) continue; const ty = e.c.type; if (ty === 'Door') W.doors.push(e); else if (ty === 'Item') W.items.push(e); else if (e.spec.interact && !SKIP_USE.has(ty)) W.inter.push(e); if (/^(Damage|Hazard|Enemy|Chaser|AIBrain|Patrol|Killzone)$/.test(ty)) { W.hazards.push(e.o); if (/^(Enemy|Chaser|AIBrain)$/.test(ty)) W.chasers.push(e.o); } }
     for (const o of rt.objects) { if (!visibleObj(o) || o.isPlayer || bots.has(o)) continue; const n = (o.name || '') + ' ' + tagsOf(o); if (GOAL_RX.test(n)) W.goals.push(o); if (HAZ_RX.test(n) && !W.hazards.includes(o)) W.hazards.push(o); if ((o.data.components || []).some(c => c.type === 'Collider' && c.isTrigger)) W.triggers.push(o); if (clickable(rt, o)) W.clicks.push(o); }
+    if (K3.dangers) { try { const D = K3.dangers(rt); for (const o of D.all) if (!W.hazards.includes(o)) W.hazards.push(o); for (const o of D.chasers) if (!W.chasers.includes(o)) W.chasers.push(o); } catch (e) { /* keep going */ } }
     k.worldCache = W; return W;
   }
   function clickable(rt, o) { for (const c of o.data.components || []) { if (c.type !== 'Script') continue; const sc = (rt.project.scripts || []).find(x => x.id === c.script); if (sc && /^\s*when\s+(am\s+)?(clicked|tapped|click|tap)\b/m.test(sc.code)) return true; } return false; }
@@ -707,9 +709,12 @@ function FizzKit3Module(Fizz) {
   /** Press through dialogues, popups and choices so the autopilot isn't stuck behind them. */
   function pressUI(rt, mode) {
     const k = rt.kit, m = k.modals && k.modals[k.modals.length - 1]; if (!m || !m.el) return false;
-    const P = rt.k3 && rt.k3.pilot;
-    if (mode === 'win' && P && P.code && m.onKey && !P.codeTyped) { P.codeTyped = true; for (const ch of String(P.code)) m.onKey(ch.toLowerCase()); m.onKey('enter'); log(rt, `🔢 Test Monkey typed the code ${P.code} (it read it from the keypad)`); return true; }
+    const P = rt.k3 && rt.k3.pilot, k3 = rt.k3 || {};
+    const fill = t => String(t).replace(/\{(\w+)\}/g, (x, n) => { const g = rt.vm.globals; return g.has(n) ? L.toText(g.get(n)) : x; });
+    const ownCode = k3.typeNext != null, code = ownCode ? String(k3.typeNext) : P && P.code ? fill(P.code) : null;
+    if ((mode === 'win' || mode === 'order') && code && m.onKey && !(P && P.codeTyped)) { if (P) P.codeTyped = true; k3.typeNext = null; const inp0 = m.el.querySelector('input'); if (inp0) { inp0.value = code; inp0.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); } else { for (const ch of code) m.onKey(ch.toLowerCase()); m.onKey('enter'); } log(rt, `🔢 Test Monkey typed ${code}${ownCode ? '' : ' (it read the code from the game)'}`); return true; }
     const btns = [...m.el.querySelectorAll('button')].filter(b => b.offsetParent !== null && !b.disabled);
+    if (k3.chooseNext != null) { const want = String(k3.chooseNext).toLowerCase(), b = btns.find(x => (x.textContent || '').toLowerCase().includes(want)); if (b) { k3.chooseNext = null; b.click(); log(rt, `💬 Test Monkey picked "${(b.textContent || '').trim().slice(0, 40)}"`); return true; } }
     if (btns.length) { const b = mode === 'win' ? btns[0] : btns[Math.floor(Math.random() * btns.length)]; b.click(); log(rt, `💬 Autopilot picked "${(b.textContent || '').trim().slice(0, 40)}"`); return true; }
     const inp = m.el.querySelector('input'); if (inp) { inp.value = mode === 'win' ? '1234' : 'banana'; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }
     if (m.onKey) m.onKey('space'); return true;
@@ -792,6 +797,7 @@ function FizzKit3Module(Fizz) {
     const W = world(rt), now = rt.time, fresh = o => !P.tried.has(o) || now - P.tried.get(o) > 25;
     const nearest = (list, f) => { let best = null, bd = Infinity; for (const it of list) { const o = it.o || it; if (!fresh(o) || (f && !f(o))) continue; const q = rt.posOf(o); const d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 2; if (d < bd) { bd = d; best = o; } } return best; };
     if (P.mode === 'order') { const O = P.order; return O ? { o: O.target, goal: O.goal } : null; }
+    if (P.mode === 'lose' && K3.planPick) { try { const pp = K3.planPick(rt, P, p, 'lose'); if (pp) return pp; } catch (e) { console.warn('monkey plan', e); } }
     if (P.mode === 'lose') { const h = nearest(W.hazards); if (h) return { o: h, goal: 'hazard' }; return { o: edgePoint(rt, p), goal: 'edge' }; }
     if (P.mode === 'explore') return { o: unvisited(rt, p), goal: 'walk' };
     let o;
@@ -866,6 +872,8 @@ function FizzKit3Module(Fizz) {
       }
     }
     if (P.last) { const moved = Math.hypot(p.x - P.last.x, p.z - P.last.z); P.still = moved < 0.6 * dt ? P.still + dt : Math.max(0, P.still - dt); if (P.still > 0.5) { jump = true; P.still = 0; P.stuckN++; if (P.stuckN > 6) { P.t = 0; P.stuckN = 0; } } }
+    // something chasing nearby? sprint (unless it's mid-parkour)
+    if (P.mode !== 'lose' && !(pkr && pkr.near)) { for (const h of world(rt).chasers) { if (h.destroyed) continue; const q = rt.posOf(h); if (Math.hypot(q.x - p.x, q.z - p.z) < 20) { run = true; break; } } }
     if (pkr && pkr.near) { if (pkr.jump) jump = true; run = !!pkr.run; if (pkr.slow) speed = 0.4; }
     else if (tp.y - feet > 1 && dist < 4) jump = true;
     if (dist < 3 && !touchGoal) run = false;
@@ -877,6 +885,7 @@ function FizzKit3Module(Fizz) {
   }
   /** Typed orders for the monkeys: "go to Door", "pick up Key", "use Lever", "jump", "follow me", "beat the game", "stop"… */
   K3.order = function (rt, text, who) {
+    if (K3.goals) { const tt = String(text || '').trim().toLowerCase(), g = K3.goals(rt).find(x => x.toLowerCase() === tt) || K3.goals(rt).find(x => tt && (x.toLowerCase().includes(tt) || tt.includes(x.toLowerCase()))); if (g) { K3.runGoal(rt, g); return null; } }
     const k = rt.k3; let t = String(text || '').trim().replace(/[.!?]+$/, ''); who = !who || who === 'player' || who === 'me' ? 'test' : who;
     const mb = t.match(/^(?:(?:bot|monkey)\s*(\d+)|all (?:bots|monkeys)|bots|monkeys|everyone|test monkey|tester)\s*[,:]?\s+(.+)$/i);
     if (mb) { who = mb[1] ? 'bot ' + mb[1] : /^test/i.test(t) ? 'test' : 'all'; t = mb[2]; }
