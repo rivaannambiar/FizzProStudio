@@ -319,12 +319,6 @@ when message "finale"
     say "Kid… I'm sorry I was so grumpy. Thank you. Come for cookies any time.", 5
 end
 
-when message "twist"
-    say "…wait. You'll TELL everyone about Bolt, won't you?", 4
-    wait 4.5
-    say "Then they'll come and TAKE him. I can't let that happen. Sorry, kid.", 5
-end
-
 every 30 seconds
     if chance(40)
         say pick(["Where did I put my glasses…", "Darn kids.", "Hmmm… quiet. TOO quiet.", "Time for my show!", "Those mannequins give me the creeps too."]), 3
@@ -508,14 +502,9 @@ when interact
     wait 15
     burst "confetti"
     playSound "win"
-    title "THE END…?", 4, "Mr. Grimsby, Bolt, and their new friend: you."
-    wait 5
-    broadcast "twist"
-    wait 10
-    fadeOut 1.5
-    wait 2
-    # the story goes on in the next scene (Project panel › Scenes)
-    loadScene "Chapter 3: Locked In"
+    title "THE END", 4, "Mr. Grimsby, Bolt, and their new friend: you."
+    wait 4
+    win "You solved every mystery! Caught " + caught + " times."
 end
 `;
 const NB_BOLT = `# 🤖 BOLT: Mr. Grimsby's robot. Asleep until he gets his memory chip back.
@@ -610,16 +599,6 @@ when touch "Player"
     end
 end
 `;
-const NB_BOOK = `# 📖 CHAPTER BOOK: jump straight to any chapter (handy for testing your changes!).
-# Every chapter is its own scene. See them in the Project panel › Scenes.
-when interact
-    c = choose("Jump to a chapter?", ["Stay here", "Chapter 3: Locked In", "Chapter 4: Grown Up", "Chapter 5: The Dream House", "Chapter 6: The Giant"])
-    if c != "Stay here" and c != nothing
-        fadeOut 0.6
-        loadScene c
-    end
-end
-`;
 const NB_SAFE = `# 🔐 The safe with the code from the strange crate (6-1-2).
 when message "safe612"
     open SafeDoor
@@ -636,7 +615,7 @@ function angryNeighbour() {
   const B = builder(s), S = (n, c) => script(p, n, c);
   const story = S('Story', NB_STORY), brain = S('Neighbour brain', NB_BRAIN), rgb = S('Magic cubes', NB_RGB), hints = S('Hints', NB_HINTS);
   const zoneS = S('Trigger zone', NB_ZONE), bedS = S('Bed', NB_BED), drawerS = S('Drawer', NB_DRAWER), shaftS = S('Shaft puzzle', NB_SHAFT), leverS = S('Lever', NB_LEVER);
-  const liftS = S('Elevator', NB_LIFT), beaconS = S('Beacon', NB_BEACON), boltS = S('Bolt', NB_BOLT), nearS = S('Sound zone', NB_NEAR), trapS = S('Trap hallway', NB_TRAP), darkS = S('Dark tunnel', NB_DARK), safeS = S('Safe', NB_SAFE), bookS = S('Chapter book', NB_BOOK);
+  const liftS = S('Elevator', NB_LIFT), beaconS = S('Beacon', NB_BEACON), boltS = S('Bolt', NB_BOLT), nearS = S('Sound zone', NB_NEAR), trapS = S('Trap hallway', NB_TRAP), darkS = S('Dark tunnel', NB_DARK), safeS = S('Safe', NB_SAFE);
   const zone = (msg, pos, size) => B.obj('Zone: ' + msg, [COL({ isTrigger: true }), { type: 'Script', script: zoneS.id, vars: { message: msg } }], { position: pos, scale: size });
   const nearZone = (name, pos, size, vars) => B.obj(name, [COL({ isTrigger: true }), { type: 'Script', script: nearS.id, vars }], { position: pos, scale: size });
   const item = (name, shape, color, pos, size, msg, desc, rot) => B.obj(name, [MR(shape, color, { style: 'shiny' }), { type: 'Item', name: name.replace(/([a-z])([A-Z])/g, '$1 $2'), pickup: 'interact', goes: 'inventory', desc: desc || '', message: msg || '', sound: 'coin' }], { position: pos, scale: size, rotation: rot || [0, 0, 0] });
@@ -703,8 +682,6 @@ function angryNeighbour() {
   for (let x = -8; x <= 8; x += 2) if (Math.abs(x) > 1) B.box('Your Fence', [x, 0.5, 13.6], [1.9, 1, 0.1], '#ffffff');
   B.box('Garden Table', [3.5, 0.7, 16], [1.2, 0.08, 1.2], '#ffffff'); B.box('Garden Table Leg', [3.5, 0.35, 16], [0.12, 0.7, 0.12], '#ffffff');
   key('House Key', '#ffd23f', [3.5, 0.82, 16], 'got house key', 'Opens your front door');
-  B.box('Book Stand', [-2.2, 0.45, 15.4], [0.5, 0.9, 0.5], '#6b4a2f');
-  B.obj('Chapter Book', [MR('cube', '#6c5ce7', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: '📖 Chapters', range: 2.4 }, scr(bookS)], { position: [-2.2, 0.98, 15.4], scale: [0.55, 0.12, 0.42], rotation: [-15, 0, 0] });
   B.box('Mailbox Post', [-3.2, 0.6, 14.4], [0.15, 1.2, 0.15], '#5a3b22');
   B.obj('Mailbox', [MR('cube', '#2f8cff'), COL(), { type: 'Popup', title: 'Welcome to Maple Street!', text: 'Welcome, new neighbour!\n\nA tip from your friendly mail carrier: stay away from the big crooked house across the street. Mr. Grimsby used to be the town\'s famous toymaker. Since the big storm three years ago he never comes out, and at night you can hear POUNDING up there.\n\nHave a lovely day!', style: 'paper', prompt: 'Open mailbox' }], { position: [-3.2, 1.35, 14.4], scale: [0.6, 0.45, 0.9] });
   zone('home', [0, 1.2, 25], [11, 2, 9]);
@@ -1059,8 +1036,6 @@ function angryNeighbour() {
   ] });
   nb.components.push({ type: 'LearningEnemy', copy: 'Bear Trap', most: 5, cell: 3, remember: 0.75, hint: 'He remembers where he caught you…' }, scr(brain));
   p.game = THEME('#ff7a1a', '#2a1a40');
-  // chapters 3-6 (fizz-templates8.js): each one is its own scene
-  if (TP.nbChapters) TP.nbChapters(p);
   return p;
 }
 
@@ -1430,7 +1405,7 @@ function perspective() {
 
 TP._t7 = { project, scene, script, scr, MR, COL, RB, builder, THEME };
 TP.list.push(
-  { id: 'angryneighbour', name: 'Angry Neighbour', tag: 'Stealth · Puzzle', blurb: 'Your first day on Maple Street. Across the road: a huge, crooked 5-storey house and grumpy Mr. Grimsby, who watches TV, walks his rounds and chases you. Crowbar, planks, a parkour shaft, gold and silver keys, the hammer room, the brick wall… then ACT 2: a flooded tunnel, the Water Room, the 612 safe, the pounding behind the boards, an elevator, and the truth about Bolt. Plus mannequins, a trap hallway and red, green and blue magic cubes. Then 4 more chapters (each its own scene): LOCKED IN behind a giant wall, GROWN UP 20 years later, THE DREAM HOUSE with three Fear Rooms (store, dark closet, school), and THE GIANT. The 📖 book by your gate jumps to any chapter. Every rule is a script you can change.', build: angryNeighbour },
+  { id: 'angryneighbour', name: 'Angry Neighbour', tag: 'Stealth · Puzzle', blurb: 'Your first day on Maple Street. Across the road: a huge, crooked 5-storey house and grumpy Mr. Grimsby, who watches TV, walks his rounds and chases you. Crowbar, planks, a parkour shaft, gold and silver keys, the hammer room, the brick wall… then ACT 2: a flooded tunnel, the Water Room, the 612 safe, the pounding behind the boards, an elevator, and the truth about Bolt. Plus mannequins, a trap hallway and red, green and blue magic cubes. Every rule is a script you can change.', build: angryNeighbour },
   { id: 'demoday', name: 'Demo Day', tag: 'Destruction', blurb: 'You run a demolition company. Smash the Old Factory, Main Street and the Mega Tower before time runs out: throw TNT (B), call a mega bomb (N), fire cannons, punch walls, roll a giant ball. Buildings crumble floor by floor with comic BOOMs. The contracts are all in scripts.', build: demoDay },
   { id: 'cloneprotocol', name: 'Clone Protocol', tag: '3D Action-adventure', blurb: 'Clone 47 wakes up in the sewer labs. Slash crawlers and flyers, pogo off enemies, find abilities (Shadow Dash, Echo Protocol clones, Mantis wall-jump), rest at benches, solve the two-plate clone puzzle and beat The Original. Story, areas and puzzles are scripts.', build: cloneProtocol },
   { id: 'perspective', name: 'Perspective', tag: 'Puzzle', blurb: 'Grab things and they keep their size on screen: hold them far away and let go, they become HUGE; hold them close, they shrink. Five dream rooms: grow a chess piece, build a step, bridge a gap, shrink a wall, and bring down the moon.', build: perspective }
