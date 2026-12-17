@@ -1,7 +1,7 @@
 /*!
  * Fizz Studio: starter projects, part 10.
  *  - Lost on the Coral Queen: you fell asleep in the Kids Club of a GIANT cruise ship and your family is gone.
- *    Explore 3 decks, talk to 100+ passengers and crew, follow the clues and find them.
+ *    Escape the Kids Club, dodge the security guards, win mini-games and solve puzzles to find them.
  * Every rule is a script you can change. Original story, names and level. Free and open source (MIT).
  */
 (function () {
@@ -14,57 +14,91 @@ const { kit } = TP._t8;
 
 /* ================================================================ scripts */
 const RULES = `# 🚢 LOST ON THE CORAL QUEEN: the story.
-# You fell asleep in the Kids Club… and now your family is GONE.
-# Follow the clues across all 3 decks, talk to everyone, and find them!
-# "step" is how far into the story you are. Each clue-giver moves it on.
+# You fell asleep in the Kids Club… and your family is GONE.
+# Kids aren't allowed to wander the ship alone, so dodge the SECURITY GUARDS
+# (hide, or run!), win the mini-games and follow the clues to find your family.
+# "step" is how far into the story you are.
 
 global step = 0
 global ducks = 0
+global caught = 0
 global teddyDone = no
 global iceDone = no
-global photoDone = no
-global dunkDone = no
 global slideDone = no
 global clawPrize = no
+global busy = no
+global pickedBox = 0
 found = no
 
 function objective()
     if step == 0
-        Objective.text = "🎯 Talk to Coach Tina (the Kids Club)"
+        Objective.text = "🎯 Escape the Kids Club! (the door code is hidden in the kids' drawings)"
     elif step == 1
-        Objective.text = "🎯 Find the BUFFET (Deck 2, back of the ship)"
+        Objective.text = "🎯 The sign-out sheet says: BUFFET. Go to the back of this deck"
     elif step == 2
-        Objective.text = "🎯 Go to MINI GOLF (Deck 3, back of the ship)"
+        Objective.text = "🎯 Catch Captain Whiskers the cat! (run into her)"
     elif step == 3
-        Objective.text = "🎯 Find Maya's phone by hole 9 of the mini golf"
+        Objective.text = "🎯 Go to the POOL DECK (Deck 3) and talk to Lifeguard Sam"
     elif step == 4
-        Objective.text = "🎯 Go to the THEATRE (Deck 1, front of the ship)"
+        Objective.text = "🏁 RACE! Beat Zoom to the finish flag on the running track!"
     elif step == 5
-        Objective.text = "🎯 Go to GUEST SERVICES (Deck 1, the big lobby)"
+        Objective.text = "🎯 Go to the THEATRE (Deck 1, front of the ship)"
     elif step == 6
-        Objective.text = "🎯 Go to your cabin: 2124 (Deck 2, cabin hallway)"
+        Objective.text = "🎯 Guest Services (Deck 1 lobby). You'll need a PHOTO ID from the photographer"
     elif step == 7
-        Objective.text = "🎯 Ask the CAPTAIN for a pass (pool bar, Deck 3)"
+        Objective.text = "🎯 Go to your cabin, 2124 (Deck 2, the cabin hallway)"
     elif step == 8
+        Objective.text = "🎯 Find the CAPTAIN at the basketball court (Deck 3) and win her challenge"
+    elif step == 9
         Objective.text = "🎯 Go to the BRIDGE (Deck 3, the very front)"
     else
         Objective.text = "🎉 Found them!"
     end
-    Ducks.text = "🦆 Ducks: " + ducks + " / 10"
+    Ducks.text = "🦆 Ducks: " + ducks + " / 10     👮 Caught: " + caught
 end
 
 when start
     objective()
-    playMusic "happy", 0.3
+    playMusic "mystery", 0.3
     showMessage "🚢 You wake up on a beanbag in the Kids Club of the CORAL QUEEN…", 3.5
     wait 3.5
-    showMessage "…and your family is nowhere to be seen. Talk to Coach Tina! (E to talk)", 4
+    showMessage "…your family is GONE, Coach Tina is snoring, and the door is LOCKED.", 4
+    wait 4
+    showMessage "Look around! Press E on things. Kids' drawings might hide the door code…", 4
 end
 
-# every clue-giver sets "step" and sends "story"
+# every puzzle sets "step" and sends "story"
 when message "story"
     objective()
     playSound "powerup"
+end
+
+# 👮 a guard caught you: back to the Kids Club!
+lastCaught = -10
+when message "caught"
+    if time - lastCaught < 3 or found or busy
+        return
+    end
+    lastCaught = time
+    caught = caught + 1
+    objective()
+    fadeOut 0.4
+    Player.goTo KidsClubSpot.position
+    broadcast "guards reset"
+    wait 0.5
+    fadeIn 0.6
+    playMusic "mystery", 0.3
+    showMessage "👮 “No kids wandering around alone! Back to the Kids Club, young sailor!”", 3.5
+end
+
+when message "spotted"
+    if not busy
+        playMusic "chase", 0.35
+        showMessage "👮 A GUARD SAW YOU! Run, or hide! (bins, plants, curtains, laundry carts…)", 2.5
+    end
+end
+when message "guards calm"
+    playMusic "mystery", 0.3
 end
 
 # which deck am I on?
@@ -89,19 +123,12 @@ when message "duck"
     end
 end
 
-when message "phone found"
-    step = 4
-    objective()
-    playSound "beep"
-    showMessage "📱 Maya's phone has a message: “MOM: Magic show at the THEATRE! Meet us there!”", 4.5
-end
-
 splashT = -10
 when message "splash"
     if time - splashT > 6
         splashT = time
         playSound "splash"
-        showMessage "💦 SPLASH! The pool is lovely!", 1.5
+        showMessage "💦 SPLASH!", 1.2
     end
 end
 
@@ -114,20 +141,25 @@ end
 
 # 🎉 the bridge
 when message "reunion"
-    if step < 8 or found
+    if step < 9 or found
         return
     end
     found = yes
-    step = 9
+    step = 10
     objective()
+    broadcast "guards off"
     playSound "win"
+    playMusic "happy", 0.4
     burst "confetti"
     showMessage "👨‍👩‍👧 MOM, DAD and MAYA: “THERE YOU ARE!!!”", 3
     wait 3
-    Captain.say "Attention passengers: the missing kid has been FOUND! *HOOOONK*", 3
+    showMessage "📢 Captain: “Attention passengers: the missing kid has been FOUND!” *HOOOONK*", 3.5
     playSound "whoosh"
-    wait 3
+    wait 3.5
     badges = []
+    if caught == 0
+        badges.add("👻 Ghost (never caught)")
+    end
     if ducks >= 10
         badges.add("🦆 Duck Hunter")
     end
@@ -137,143 +169,347 @@ when message "reunion"
     if iceDone
         badges.add("🍦 Ice Cream Delivery")
     end
-    if photoDone
-        badges.add("📸 Say Cheese")
-    end
-    if dunkDone
-        badges.add("🏀 Slam Dunk")
-    end
     if slideDone
         badges.add("🛝 Slide Rider")
     end
     if clawPrize
         badges.add("🦈 Claw Master")
     end
-    if time < 600
-        badges.add("⚡ Speedy Sailor (under 10 min)")
+    if time < 900
+        badges.add("⚡ Speedy Sailor (under 15 min)")
     end
     if len(badges) == 0
         badges.add("none yet… explore more next time!")
     end
-    win "Reunited after " + floor(time / 60) + " min " + floor(time % 60) + " s! Ducks: " + ducks + "/10. Badges: " + badges.join(", ")
+    win "Reunited after " + floor(time / 60) + " min! Caught " + caught + " time(s). Ducks: " + ducks + "/10. Badges: " + badges.join(", ")
 end
 `;
 
-// --- the clue-givers (each one is a person you press E on)
-const TINA = `# 👩‍🏫 COACH TINA runs the Kids Club. She's your first clue.
+// 👮 every guard runs this: calm down during mini-games, go back to patrolling after
+const GUARD = `# 👮 SECURITY GUARD: kids alone get sent back to the Kids Club.
+# His AI Brain does the patrolling and chasing; this script just switches him on and off.
+when message "guards relax"
+    me.aiState "Relaxed"
+end
+when message "guards alert"
+    me.aiState "Patrol"
+end
+when message "guards reset"
+    me.goTo find(me.name + " Post").position
+    me.aiState "Patrol"
+end
+when message "guards off"
+    me.aiState "Relaxed"
+end
+`;
+
+const TINA = `# 😴 COACH TINA fell asleep. She mumbles hints.
 when interact
     if step == 0
-        say "Oh! You're awake! Your family dropped you off at 2… they said they'd be back at 4." for 3.5 seconds
-        say "It's almost 6! Your dad said something about getting PIZZA at the buffet." for 3.5 seconds
-        give "Kids Club Wristband"
+        say "Zzz… door code… colours of the rainbow… RED, then GREEN, then BLUE… zzz…" for 4 seconds
+    else
+        say pick(["Zzz… five more minutes…", "Zzz… no running by the pool… zzz…", "*SNORE*"]) for 2.5 seconds
+    end
+end
+`;
+const KIDSDOOR = `# 🔐 The Kids Club doors open when the keypad gets the right code (red, green, blue drawings).
+when message "kids code"
+    if step == 0
+        open KidsClubDoorA
+        open KidsClubDoorB
         step = 1
         broadcast "story"
-        showMessage "📝 CLUE: Dad went to the BUFFET (Deck 2, back of the ship). You got your Kids Club Wristband.", 4.5
-    else
-        say pick(["Good luck! You'll find them!", "Don't run by the pool!", "Come back for craft time later!"]) for 2.5 seconds
+        showMessage "🔓 You're out! The SIGN-OUT SHEET by the door says your family went to the BUFFET. Watch out for SECURITY GUARDS!", 5
     end
 end
 `;
-const MARCO = `# 👨‍🍳 CHEF MARCO runs the buffet.
+const CHEF = `# 👨‍🍳 CHEF MARCO and his runaway cat.
 when interact
     if step == 1
-        say "Your dad? Big sunglasses, LOUD flowery shirt? Ha! He took THREE pizzas." for 3.5 seconds
-        say "He asked me the way to MINI GOLF. That's up on the top deck, at the back." for 3.5 seconds
+        say "Your dad? Big flowery shirt? I'll tell you where he went… but first, HELP!" for 3.5 seconds
+        say "Captain Whiskers, the ship's cat, stole my BEST fish! Catch her! (Just run into her)" for 3.5 seconds
         step = 2
         broadcast "story"
-        showMessage "📝 CLUE: Dad went to MINI GOLF (Deck 3, back of the ship). Stairs and elevators are in the middle and ends of the ship.", 4.5
-    elif step < 1
-        say "Hungry, little one? Everything's free! Try the chocolate fountain!" for 3 seconds
+        broadcast "guards relax"
+        busy = yes
+        Whiskers.aiState "Flee"
+    elif step == 2
+        say "Go go go! She's fast!" for 2 seconds
+    elif step == 3
+        say "Your dad took three pizzas up to the POOL DECK. Deck 3! The stairs are in the big lobby." for 3.5 seconds
     else
-        say pick(["Mamma mia, so many hungry people today!", "Try the pizza. It's the best on the ocean!", "Keep looking! You'll find them!"]) for 2.5 seconds
+        say pick(["Mamma mia, what a day!", "Try the pizza, best on the ocean!", "That cat… one day I'll catch her myself."]) for 2.5 seconds
     end
 end
-`;
-const DEV = `# ⛳ DEV looks after the mini golf.
-when interact
+
+when message "cat caught"
     if step == 2
-        say "A family with a girl in purple headphones? They were here! The girl was SO upset." for 3.5 seconds
-        say "She dropped her phone somewhere near hole 9, then they all ran off. Can you find it?" for 3.5 seconds
-        MayaPhone.goTo PhoneSpot.position
+        Whiskers.aiState "Sit"
+        busy = no
+        broadcast "guards alert"
+        burst "confetti"
         step = 3
         broadcast "story"
-    elif step == 3
-        say "Hole 9 is right at the very back corner of the course!" for 3 seconds
-    else
-        say pick(["Hole 6 is IMPOSSIBLE. Nobody gets a hole-in-one.", "Keep your eye on the ball!", "Fore!"]) for 2.5 seconds
+        showMessage "🐱 GOT HER! Chef Marco: “Grazie! Your dad took three pizzas up to the POOL DECK (Deck 3)!”", 5
     end
 end
 `;
-const ZIPPO = `# 🎩 THE GREAT ZIPPO, magician of the Starlight Theatre.
+const RACE = `# 🏁 LIFEGUARD SAM runs the big race against ZOOM. Win it to get Maya's phone back.
+raceOn = no
+
 when interact
-    if step == 4
-        say "Your family? They were my volunteers! Then I made them… DISAPPEAR!" for 3.5 seconds
-        say "…just kidding! Ha! They noticed you were missing and ran to GUEST SERVICES in the big lobby." for 4 seconds
-        burst "sparkle"
+    if step == 3
+        say "Your sister Maya bet her PHONE that she could beat Zoom in a race… and lost!" for 3.5 seconds
+        say "Beat Zoom to the finish flag on the running track and I'll give it back. Ready?" for 3.5 seconds
+        startRace()
+    elif step == 4 and not raceOn
+        startRace()
+    elif step < 3
+        say pick(["No running by the pool!", "Walk, don't run!", "Splash someone and you're out! …OK, ONE splash."]) for 2.5 seconds
+    else
+        say "Nice race, champ!" for 2 seconds
+    end
+end
+
+function startRace()
+    step = 4
+    busy = yes
+    broadcast "story"
+    broadcast "guards relax"
+    Player.goTo RaceStartYou.position
+    Zoom.goTo RaceStartZoom.position
+    Zoom.aiState "Wait"
+    showMessage "🏁 3…", 1
+    wait 1
+    showMessage "🏁 2…", 1
+    wait 1
+    showMessage "🏁 1…", 1
+    wait 1
+    showMessage "🏁 GO!!! (hold SHIFT to sprint)", 1.5
+    playSound "beep"
+    Zoom.aiState "Race"
+    raceOn = yes
+end
+
+when message "race finish"
+    if raceOn
+        raceOn = no
+        busy = no
+        Zoom.aiState "Wait"
+        broadcast "guards alert"
+        burst "confetti"
+        playSound "win"
+        give "Maya's Phone"
         step = 5
         broadcast "story"
-        showMessage "📝 CLUE: They went to GUEST SERVICES (Deck 1, the big lobby in the middle of the ship).", 4.5
-    else
-        say pick(["Is THIS your card?", "Abracadabra!", "Every magician needs a rabbit. Mine is on vacation.", "The show starts at 7! Find a seat!"]) for 2.5 seconds
-        burst "sparkle"
+        showMessage "🏆 YOU WON! Maya's phone has a message: “MOM: Meet at the THEATRE, magic show!”", 5
+    end
+end
+
+when message "zoom finished"
+    if raceOn
+        raceOn = no
+        busy = no
+        broadcast "guards alert"
+        showMessage "😩 Zoom wins! Go back to Lifeguard Sam at the pool to try again.", 3.5
+        wait 2
+        Zoom.goTo RaceStartZoom.position
     end
 end
 `;
-const ADEYEMI = `# 🛎 MS. ADEYEMI at Guest Services knows where everyone's cabin is.
+const ZIPPO = `# 🎩 THE GREAT ZIPPO's shell game: watch the GOLD box, then pick the one hiding the coin!
+coinBox = 1
+picking = no
+shuffling = no
+
 when interact
-    if step == 5
-        if not has("Kids Club Wristband")
-            say "I need to see your Kids Club wristband first, sweetie." for 3 seconds
-            return
+    if step == 5 and not shuffling
+        if not picking
+            say "Your family? Win my trick and I'll tell you where they went!" for 3 seconds
         end
-        say "Your wristband says… cabin 2124! Your family went back there to wait for you." for 3.5 seconds
-        say "Here's a new key card. Cabins are on Deck 2, in the long hallway at the front." for 3.5 seconds
-        give "Cabin Key Card"
+        play()
+    elif step < 5
+        say pick(["Is THIS your card?", "Abracadabra!", "The show starts at 7!"]) for 2.5 seconds
+        burst "sparkle"
+    elif step > 5
+        say "They went to Guest Services, in the big lobby! Bring a photo ID!" for 3 seconds
+    end
+end
+
+function swapBoxes(a, b)
+    A = find("Box" + a)
+    Bx = find("Box" + b)
+    pa = A.position
+    pb = Bx.position
+    A.glideTo pa + (0, 0.9, 0), 0.12
+    A.glideTo pb + (0, 0.9, 0), 0.22
+    Bx.glideTo pa, 0.22
+    A.glideTo pb, 0.12
+end
+
+function play()
+    shuffling = yes
+    picking = no
+    coinBox = pick([1, 2, 3])
+    showMessage "🪙 Watch the GOLD box: the coin is under it!", 2
+    find("Box" + coinBox).color = "#ffd23f"
+    wait 1.8
+    find("Box" + coinBox).color = "#c0392b"
+    for i in range(1, 7)
+        a = pick([1, 2, 3])
+        b = pick([1, 2, 3])
+        if a != b
+            swapBoxes(a, b)
+        end
+    end
+    shuffling = no
+    picking = yes
+    showMessage "🎩 Which box has the coin? Press E on it!", 3
+end
+
+when message "pick box"
+    if not picking
+        return
+    end
+    picking = no
+    if pickedBox == coinBox
+        burst "sparkle"
+        playSound "win"
+        say "INCREDIBLE! Fine, fine: your family ran to GUEST SERVICES. Bring a photo ID!" for 3.5 seconds
         step = 6
         broadcast "story"
-        showMessage "📝 CLUE: Go to CABIN 2124 (Deck 2, the cabin hallway at the front). You got a key card!", 4.5
-    elif step < 5
-        say pick(["Welcome aboard the Coral Queen! How can I help?", "Lost something? Check the lost and found!", "Dinner is at 8 in the Grand Dining Room."]) for 3 seconds
     else
-        say "Cabin 2124, Deck 2! You can do it!" for 2.5 seconds
+        find("Box" + coinBox).color = "#ffd23f"
+        say "Ha! Wrong box! Talk to me to try again." for 2.5 seconds
+        find("Box" + coinBox).color = "#c0392b"
+    end
+end
+`;
+const BOX = `# 🎁 One of Zippo's boxes. "n" is which box this is.
+n = 1
+when interact
+    pickedBox = n
+    broadcast "pick box"
+end
+`;
+const PHOTO = `# 📸 SNAP the ship photographer. He can make you a PHOTO ID.
+when interact
+    playSound "blip"
+    burst "sparkle"
+    if step >= 6 and not has("Photo ID")
+        say "A photo ID? Coming right up! Say CHEESE! *FLASH*" for 3 seconds
+        give "Photo ID"
+        showMessage "🪪 You got a PHOTO ID! Show it at Guest Services.", 3
+    else
+        say pick(["Say CHEESE! *FLASH* Beautiful!", "Big smile! *FLASH* That's a keeper!"]) for 2.5 seconds
+    end
+end
+`;
+const ADEYEMI = `# 🛎 MS. ADEYEMI at Guest Services.
+when interact
+    if step == 6
+        if not has("Photo ID")
+            say "Your family was here! But I can't give out cabin keys without a PHOTO ID, sweetie." for 3.5 seconds
+            say "Snap the photographer can make you one. He's in the photo gallery, next to the arcade." for 3.5 seconds
+            return
+        end
+        say "Photo ID… yes, that's you! Your family is in cabin 2124. Here's a key card." for 3.5 seconds
+        give "Cabin Key Card"
+        step = 7
+        broadcast "story"
+        showMessage "🔑 Cabin Key Card! Cabin 2124 is on Deck 2, in the long hallway at the front.", 4
+    else
+        say pick(["Welcome aboard the Coral Queen!", "Lost something? We'll find it!", "Dinner is at 8 in the Grand Dining Room."]) for 3 seconds
     end
 end
 `;
 const NOTE = `# 📝 A note on the bed in cabin 2124.
 when interact
-    if step == 6
-        step = 7
-        broadcast "story"
-    end
-    showMessage "📝 “We went to the BRIDGE to ask the Captain to make an announcement! STAY HERE!!! Love, Mom” …but the bridge is crew-only. Maybe the CAPTAIN can help? (She's at the pool bar, Deck 3.)", 6
-end
-`;
-const CAPTAIN = `# 👩‍✈️ CAPTAIN RUIZ is taking a lemonade break at the pool bar.
-when interact
     if step == 7
-        say "You're the missing kid?! The whole crew is looking for you!" for 3 seconds
-        say "Here, take my Captain's Pass. Show it at the bridge, at the very FRONT of this deck." for 3.5 seconds
-        give "Captain's Pass"
         step = 8
         broadcast "story"
-        showMessage "📝 CLUE: Go to the BRIDGE (Deck 3, the very front of the ship). You got the Captain's Pass!", 4.5
-    elif step < 7
-        say pick(["Ahoy! Lovely day for sailing!", "Even captains need lemonade breaks.", "We'll be in port tomorrow morning!"]) for 2.5 seconds
+    end
+    showMessage "📝 “We've gone to the BRIDGE to ask for an announcement! STAY HERE!!! – Mom”  The bridge is crew-only… the CAPTAIN could let you in. She's at the basketball court (Deck 3)!", 6
+end
+`;
+const CAPTAIN = `# 👩‍✈️ CAPTAIN RUIZ challenges you: score 3 hoops in 45 seconds to win her pass.
+hoops = 0
+left = 0
+on = no
+
+when interact
+    if step == 8 and not on
+        say "You're the missing kid?! Ha! Beat my challenge and you get my Captain's Pass." for 3.5 seconds
+        say "3 hoops in 45 seconds! Pick up the ball (E), aim, and click to throw!" for 3 seconds
+        hoops = 0
+        left = 45
+        on = yes
+        busy = yes
+        broadcast "guards relax"
+        Basketball.goTo BallSpot.position
+        showMessage "🏀 GO! 3 hoops in 45 seconds!", 2
+    elif step < 8
+        say pick(["Ahoy! Fancy a game?", "Even captains need a break.", "We'll be in port tomorrow!"]) for 2.5 seconds
+    elif step > 8
+        say "The bridge is at the very FRONT of this deck. Go!" for 2.5 seconds
+    end
+end
+
+every 1 seconds
+    if on
+        left = left - 1
+        Objective.text = "🏀 Hoops: " + hoops + " / 3   ⏱ " + left
+        if left <= 0
+            on = no
+            busy = no
+            broadcast "guards alert"
+            broadcast "story"
+            showMessage "⏱ Time's up! Talk to the Captain to try again.", 3
+        end
+    end
+    # bring the ball back if it rolls away
+    if Basketball.distanceTo(BallSpot.position) > 16 or Basketball.y < 10
+        Basketball.goTo BallSpot.position
+    end
+end
+
+when message "hoop"
+    if on
+        hoops = hoops + 1
+        playSound "coin"
+        burst "confetti"
+        if hoops >= 3
+            on = no
+            busy = no
+            broadcast "guards alert"
+            give "Captain's Pass"
+            step = 9
+            broadcast "story"
+            showMessage "🏆 3 HOOPS! The Captain hands you her CAPTAIN'S PASS. Go to the BRIDGE (front of Deck 3)!", 5
+        else
+            showMessage "🏀 SWISH! " + hoops + " / 3", 1.5
+        end
+        wait 0.6
+        Basketball.goTo BallSpot.position
     else
-        say "The bridge is at the very front. Go, go, go!" for 2.5 seconds
+        showMessage "🏀 SWISH!", 1.5
     end
 end
 `;
-const BROOKS = `# 👮 OFFICER BROOKS guards the bridge door.
+const HOOP = `# 🏀 Trigger zone inside a rim.
+when touch "Basketball"
+    broadcast "hoop"
+end
+`;
+const BROOKS = `# 👮 OFFICER BROOKS guards the bridge door (he never chases anyone).
 when interact
     if has("Captain's Pass")
         say "The Captain's own pass?! Go right in. Someone's waiting for you…" for 3 seconds
     else
-        say pick(["Sorry, kid. The bridge is CREW ONLY.", "Only the Captain can let you in here.", "Nice try! Crew only."]) for 2.5 seconds
+        say pick(["Sorry, kid. The bridge is CREW ONLY.", "Only the Captain can let you in here."]) for 2.5 seconds
     end
 end
 `;
-// --- side quests
 const LEO = `# 🧸 LEO lost his teddy, Mr. Buttons. (side quest)
 when interact
     if teddyDone
@@ -285,7 +521,7 @@ when interact
         playSound "powerup"
         say "MR. BUTTONS!!! You found him! You're my HERO!" for 3 seconds
     else
-        say "*sniff* I lost Mr. Buttons… I was playing in the ARCADE (Deck 1, front half)…" for 3.5 seconds
+        say "*sniff* I lost Mr. Buttons… I was playing in the ARCADE…" for 3 seconds
     end
 end
 `;
@@ -300,40 +536,19 @@ when interact
         playSound "eat"
         say "For me?! Mmm… chocolate chip! You're a good kid." for 3 seconds
     else
-        say "Back in my day ice cream was a nickel… Could you bring me one? The ice cream bar is on the top deck." for 4 seconds
+        say "Could you bring an old man an ice cream? The ice cream bar is on the top deck." for 3.5 seconds
     end
 end
 `;
 const ICECREAM = `# 🍦 Free ice cream!
 when interact
     if has("Ice Cream Cone")
-        showMessage "You already have one! (Don't eat it, someone might want it…)", 2.5
+        showMessage "You already have one! (Someone might want it…)", 2.5
         return
     end
     give "Ice Cream Cone"
     playSound "pop"
     showMessage "🍦 One chocolate chip ice cream cone!", 2
-end
-`;
-const PHOTO = `# 📸 SNAP the ship photographer.
-when interact
-    playSound "blip"
-    burst "sparkle"
-    photoDone = yes
-    say pick(["Say CHEESE! *FLASH* Beautiful!", "Big smile! *FLASH* That's a keeper!", "Strike a pose! *FLASH* Magnificent!"]) for 2.5 seconds
-end
-`;
-const HOOP = `# 🏀 The hoop: get the basketball through it! (It's a trigger zone inside the rim.)
-when touch "Basketball"
-    if not dunkDone
-        dunkDone = yes
-        burst "confetti"
-        playSound "win"
-        showMessage "🏀 SWISH! Nothing but net!", 2.5
-    else
-        playSound "coin"
-        showMessage "🏀 Another one!", 1.5
-    end
 end
 `;
 const SLIDE = `# 🛝 The top of the water slide.
@@ -386,7 +601,7 @@ end
 `;
 const DIRECTORY = `# 🗺 A "You are here" ship map.
 when interact
-    showMessage "🗺 CORAL QUEEN · DECK 3 (top): Bridge at the FRONT · Running track · Ice cream · Pool & slide · Basketball · Mini golf at the BACK", 5
+    showMessage "🗺 DECK 3 (top): Bridge at the FRONT · Running track · Ice cream · Pool & slide · Basketball · Mini golf at the BACK", 5
     wait 5
     showMessage "🗺 DECK 2: Cabins at the FRONT · Spa · Library & Art · Kids Club · Buffet at the BACK", 4
     wait 4
@@ -397,18 +612,18 @@ end
 /* ================================================================ the ship */
 function cruiseShip() {
   const p = project('Lost on the Coral Queen');
-  const s = scene(p, 'The Coral Queen', { sky: 'sunset', fog: false, ambient: 0.8, gravity: -18, music: 'happy' });
+  const s = scene(p, 'The Coral Queen', { sky: 'sunset', fog: false, ambient: 0.8, gravity: -18, music: 'mystery' });
   const H = kit(p, s), B = H.B, S = H.S;
-  const S1 = (n, c) => S(n, c);
-  const rules = S1('Story', RULES);
-  const tinaS = S1('Coach Tina', TINA), marcoS = S1('Chef Marco', MARCO), devS = S1('Dev (mini golf)', DEV), zippoS = S1('The Great Zippo', ZIPPO), adeS = S1('Ms. Adeyemi', ADEYEMI), noteS = S1('Note on the bed', NOTE), capS = S1('Captain Ruiz', CAPTAIN), brooksS = S1('Officer Brooks', BROOKS);
-  const leoS = S1('Leo', LEO), joeS = S1('Grandpa Joe', GRANDPA), iceS = S1('Ice cream bar', ICECREAM), photoS = S1('Photographer', PHOTO), hoopS = S1('Hoop', HOOP), slideS = S1('Water slide', SLIDE), clawS = S1('Claw machine', CLAW), liftS = S1('Elevator', LIFT), dirS = S1('Ship map', DIRECTORY);
+  const rules = S('Story', RULES), guardS = S('Security guard', GUARD);
+  const tinaS = S('Coach Tina', TINA), kdoorS = S('Kids Club doors', KIDSDOOR), chefS = S('Chef Marco + cat', CHEF), raceS = S('Lifeguard Sam (race)', RACE), zippoS = S('The Great Zippo (shell game)', ZIPPO), boxS = S('Shell game box', BOX), photoS = S('Photographer', PHOTO), adeS = S('Ms. Adeyemi', ADEYEMI), noteS = S('Note on the bed', NOTE), capS = S('Captain Ruiz (basketball)', CAPTAIN), hoopS = S('Hoop', HOOP), brooksS = S('Officer Brooks', BROOKS);
+  const leoS = S('Leo', LEO), joeS = S('Grandpa Joe', GRANDPA), iceS = S('Ice cream bar', ICECREAM), slideS = S('Water slide', SLIDE), clawS = S('Claw machine', CLAW), liftS = S('Elevator', LIFT), dirS = S('Ship map', DIRECTORY);
   const deco = (name, pos, size, color, x) => B.box(name, pos, size, color, null, Object.assign({ noCol: true }, x || {}));
   const glass = (name, pos, size) => B.box(name, pos, size, '#bfe6ff', null, { mr: { opacity: 0.28, style: 'shiny' } });
-  // a tiny repeatable random so the ship is the same every time
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; const pick = a => a[Math.floor(rnd() * a.length)];
   const D1 = 0, D2 = 6, D3 = 12, HW = 18, L = 110;
+  const slim = o => { const c = o.components.find(c => c.type === 'Collider'); if (c && c.size) c.size = [0.5, c.size[1], 0.5]; return o; };
 
+  
   /* ---------- sea, hull, decks */
   B.light('Sun', [0, 80, 0], 'sun', '#ffd6a8', 1.15, 12, { rot: [28, -40, 0] });
   B.obj('Performance', [{ type: 'PerformanceBoost', maxLights: 4, drawDistance: 75, instancing: true, shadowDistance: 60, maxPixelRatio: 0 }]);
@@ -462,152 +677,188 @@ function cruiseShip() {
     B.obj('Ship Map', [MR('cube', '#1f3a8a'), COL(), { type: 'Interactable', prompt: '🗺 Ship map', range: 2.4 }, scr(dirS)], { position: [x + (x > 0 ? 1.75 : -1.75), y + 1.6, z + 2.2], scale: [0.1, 1.2, 1.4] });
   }
 
-  /* ---------- capsule people */
-  const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac', '#a0662f'], HAIR = ['#2b1b12', '#5a3825', '#d8b25a', '#1b1b1b', '#b5542b', '#9aa0a6', '#ffffff'];
-  const CLOTHES = ['#ff4f5a', '#5cc8ff', '#ffd23f', '#3ddc84', '#ff9d2e', '#b38cff', '#ff6fb5', '#2ec4b6', '#ffffff', '#1f3a8a', '#e76f51', '#8ecae6'];
-  const NAMES = ['Sandra', 'Raj', 'Mei', 'Carlos', 'Fatima', 'Olu', 'Hannah', 'Kenji', 'Priya', 'Tom', 'Aisha', 'Lars', 'Rosa', 'Diego', 'Yuki', 'Ben', 'Amara', 'Ivan', 'Nora', 'Sam', 'Leila', 'Marco', 'Ana', 'Felix', 'Zara', 'Omar', 'Greta', 'Hugo', 'Isla', 'Jamal', 'Kofi', 'Lucia', 'Mateo', 'Nina', 'Oscar', 'Pia', 'Quinn', 'Ravi', 'Sofia', 'Theo'];
-  let npcCount = 0;
+  
+  /* ---------- people (real characters) */
+  const KINDS = ['office', 'villager', 'teacher', 'principal'], KIDS = ['kid', 'girl'];
+  const CLOTHES = ['#ff4f5a', '#5cc8ff', '#ffd23f', '#3ddc84', '#ff9d2e', '#b38cff', '#ff6fb5', '#2ec4b6', '#ffffff', '#e76f51', '#8ecae6', '#f4a261'];
+  const NAMES = ['Sandra', 'Raj', 'Mei', 'Carlos', 'Fatima', 'Olu', 'Hannah', 'Kenji', 'Priya', 'Tom', 'Aisha', 'Lars', 'Rosa', 'Diego', 'Yuki', 'Ben', 'Amara', 'Ivan', 'Nora', 'Sam', 'Leila', 'Ana', 'Felix', 'Zara', 'Omar', 'Greta', 'Hugo', 'Isla', 'Jamal', 'Kofi', 'Lucia', 'Mateo', 'Nina', 'Oscar', 'Pia', 'Ravi', 'Sofia', 'Theo'];
+  const HINTS = ['Guest Services? That\'s the big lobby in the middle of Deck 1.', 'The pool is up on Deck 3. Best place on the ship!', 'Careful, the security guards send kids back to the Kids Club!', 'Lost? The ship maps by the elevators help a LOT.', 'The theatre is at the very FRONT of Deck 1.', 'The buffet is at the very BACK of Deck 2. Yum!', 'The big stairs in the lobby go all the way up!', 'I keep finding rubber ducks EVERYWHERE on this ship. Weird.', 'The cabins are in the long hallway at the front of Deck 2.', 'If a guard spots you, hide in a towel bin or behind a big plant!'];
+  let people = 0;
   const person = (name, pos, o) => {
-    o = o || {}; npcCount++;
-    const h = o.kid ? 0.62 : (o.h || 0.88 + rnd() * 0.16), color = o.color || pick(CLOTHES);
-    const comps = [MR('capsule', color, { style: 'toon' }), COL({ shape: 'capsule' })];
-    if (o.script) comps.push({ type: 'Interactable', prompt: o.prompt || ('Talk to ' + name), range: 3 }, scr(o.script));
-    else comps.push({ type: 'Talker', mode: 'lines', lines: (o.lines || ['Hi!']).join('\n'), order: 'random', face: true, prompt: 'Talk to ' + name, voice: true });
-    if (o.wander) comps.push({ type: 'AIBrain', start: 'Wander', smart: false, turnSpeed: 5, sight: 0, fov: 10, hearing: 0, eyeHeight: 0, states: [{ name: 'Wander', action: 'wander', target: '', speed: o.speed || 1.1, anim: 'auto', text: '', rules: [] }] });
-    const lie = o.lie;
-    const r = B.obj(name, comps, { position: [pos[0], pos[1] + (lie ? 0.55 : h), pos[2]], scale: [0.8, h, 0.8], rotation: lie ? [-90, o.yaw || 0, 0] : [0, o.yaw === undefined ? rnd() * 360 : o.yaw, 0] });
+    o = o || {}; people++;
+    const kid = !!o.kid, id = o.id || (kid ? pick(KIDS) : pick(KINDS));
+    const r = H.actor(id, name, o.color || pick(CLOTHES), [pos[0], pos[1] + (o.lie ? 0.3 : (kid ? 0.68 : 0.9)) + (o.sink || 0), pos[2]], o.yaw === undefined ? rnd() * 360 : o.yaw, kid ? { scale: 0.75 } : null);
+    if (o.lie) r.transform.rotation = [-90, o.yaw || 0, 0];
+    if (o.script) r.components.push({ type: 'Interactable', prompt: o.prompt || ('Talk to ' + name), range: 3 }, scr(o.script));
+    else r.components.push({ type: 'Talker', mode: 'lines', lines: (o.lines || ['Hi!']).join('\n'), order: 'random', face: !o.lie, prompt: 'Talk', voice: true });
+    if (o.wander) r.components.push({ type: 'AIBrain', start: 'Wander', smart: false, turnSpeed: 5, sight: 0, fov: 10, hearing: 0, eyeHeight: 0, states: [{ name: 'Wander', action: 'wander', target: '', speed: o.speed || 1.1, anim: 'auto', text: '', rules: [] }] });
     r.tag = o.tag || 'Person';
-    B.obj('Eye', [MR('sphere', '#ffffff', { style: 'toon' })], { position: [-0.2, 0.55, 0.42], scale: [0.2, 0.22, 0.12] }, r);
-    B.obj('Eye', [MR('sphere', '#ffffff', { style: 'toon' })], { position: [0.2, 0.55, 0.42], scale: [0.2, 0.22, 0.12] }, r);
-    B.obj('Pupil', [MR('sphere', '#1b1b1b')], { position: [-0.2, 0.53, 0.48], scale: [0.09, 0.1, 0.06] }, r);
-    B.obj('Pupil', [MR('sphere', '#1b1b1b')], { position: [0.2, 0.53, 0.48], scale: [0.09, 0.1, 0.06] }, r);
-    const hat = o.hat;
-    if (hat === 'chef') B.obj('Chef Hat', [MR('cylinder', '#ffffff')], { position: [0, 1.05, 0], scale: [0.8, 0.45, 0.8] }, r);
-    else if (hat === 'captain') { B.obj('Captain Hat', [MR('sphere', '#f4f4f4')], { position: [0, 0.8, 0], scale: [1.04, 0.45, 1.04] }, r); B.obj('Hat Badge', [MR('cube', '#ffd23f', { style: 'glow' })], { position: [0, 0.86, 0.48], scale: [0.2, 0.12, 0.05] }, r); B.obj('Hat Brim', [MR('cube', '#1b1b1b')], { position: [0, 0.8, 0.42], scale: [0.7, 0.05, 0.35] }, r); }
-    else if (hat === 'crew') B.obj('Crew Cap', [MR('sphere', '#1f3a8a')], { position: [0, 0.8, 0], scale: [1.04, 0.45, 1.04] }, r);
-    else if (hat === 'tophat') { B.obj('Top Hat', [MR('cylinder', '#1b1b1b')], { position: [0, 1.15, 0], scale: [0.6, 0.5, 0.6] }, r); B.obj('Hat Brim', [MR('cylinder', '#1b1b1b')], { position: [0, 0.92, 0], scale: [0.95, 0.04, 0.95] }, r); }
-    else if (hat === 'sun') { B.obj('Sun Hat', [MR('cylinder', '#f4e1a1')], { position: [0, 0.88, 0], scale: [1.4, 0.06, 1.4] }, r); B.obj('Sun Hat Top', [MR('sphere', '#f4e1a1')], { position: [0, 0.9, 0], scale: [0.9, 0.35, 0.9] }, r); }
-    else if (hat === 'headphones') { B.obj('Hair', [MR('sphere', o.hair || '#2b1b12')], { position: [0, 0.78, -0.02], scale: [1.02, 0.42, 1.02] }, r); B.obj('Headphones', [MR('torus', '#b38cff')], { position: [0, 0.7, 0], scale: [0.62, 0.62, 0.3], rotation: [0, 90, 0] }, r); }
-    else if (rnd() < 0.75) B.obj('Hair', [MR('sphere', o.hair || pick(HAIR))], { position: [0, 0.78, -0.02], scale: [1.02, 0.42, 1.02] }, r);
-    if (o.extra === 'glasses' || (!o.script && rnd() < 0.18)) B.obj('Sunglasses', [MR('cube', '#111111')], { position: [0, 0.56, 0.47], scale: [0.72, 0.16, 0.05] }, r);
-    if (o.extra === 'tie') B.obj('Tie', [MR('cube', '#c0392b')], { position: [0, -0.05, 0.47], scale: [0.12, 0.5, 0.04] }, r);
-    if (o.extra === 'lei') B.obj('Flower Necklace', [MR('torus', '#ff6fb5')], { position: [0, 0.22, 0], scale: [0.62, 0.62, 0.3], rotation: [90, 0, 0] }, r);
     return r;
   };
   const crowd = (n, area, y, lines, o) => { for (let i = 0; i < n; i++) person(pick(NAMES), [area[0] + rnd() * (area[1] - area[0]), y, area[2] + rnd() * (area[3] - area[2])], Object.assign({ lines: [pick(lines), pick(lines), pick(lines), pick(HINTS)] }, o || {})); };
-  const HINTS = ['Guest Services? That\'s the big lobby in the middle of Deck 1.', 'The pool is up on Deck 3. Best place on the ship!', 'The Kids Club is on Deck 2, toward the back.', 'Lost? The ship maps by the elevators help a LOT.', 'The Captain likes her lemonade at the pool bar, Deck 3.', 'The theatre is at the very FRONT of Deck 1.', 'The buffet is at the very BACK of Deck 2. Yum!', 'Mini golf is at the back of the top deck.', 'There\'s a magic show in the theatre tonight!', 'The stairs in the big lobby go all the way up!', 'I keep finding rubber ducks EVERYWHERE on this ship. Weird.', 'The cabins are in the long hallway at the front of Deck 2.'];
+  // hiding spots (guards can't see you inside)
+  const hide = (name, pos, size, color, prompt, shape) => B.obj(name, [MR(shape || 'cube', color, { style: 'toon' }), COL(), { type: 'HidingSpot', style: 'closet', view: [0, 0.3, 0], exit: [0, 0, size[2] / 2 + 0.9], prompt: prompt || 'Hide', heartbeat: true }], { position: pos, scale: size });
+
+  /* ---------- 👮 security guards: one per deck, with "Many floors" so they find their way upstairs too */
+  const guard = (name, pos, route) => {
+    const g = B.char('office', { as: 'monster', name, color: '#1f3a8a' }, pos, 0);
+    slim(g); g.tag = 'Guard';
+    Object.assign(g.components.find(c => c.type === 'AIBrain'), { start: 'Patrol', smart: true, unstick: true, floors: true, turnSpeed: 8, sight: 11, fov: 100, hearing: 5, eyeHeight: 0.6, states: [
+      { name: 'Patrol', action: 'patrol', target: route, speed: 1.9, anim: 'auto', text: '', rules: [{ when: 'sees', value: 0, then: 'broadcast', to: 'spotted' }, { when: 'sees', value: 0, then: 'goto', to: 'Chase' }, { when: 'hears', value: 0, then: 'goto', to: 'Search' }] },
+      { name: 'Chase', action: 'chase', target: 'Player', speed: 4.9, anim: 'auto', text: 'HEY! Kids can\'t wander around alone!', rules: [{ when: 'touching', value: 0, then: 'broadcast', to: 'caught' }, { when: 'hidden', value: 0, then: 'goto', to: 'Search' }, { when: 'lost', value: 4, then: 'goto', to: 'Search' }] },
+      { name: 'Search', action: 'investigate', target: '', speed: 2.4, anim: 'auto', text: 'Hmm… where did that kid go?', rules: [{ when: 'sees', value: 0, then: 'goto', to: 'Chase' }, { when: 'timer', value: 7, then: 'broadcast', to: 'guards calm' }, { when: 'timer', value: 7, then: 'goto', to: 'Patrol' }] },
+      { name: 'Relaxed', action: 'patrol', target: route, speed: 1.6, anim: 'auto', text: '', rules: [] }
+    ] });
+    g.components.push(scr(guardS));
+    H.spot(name + ' Post', pos);
+    return g;
+  };
+  const path = (name, pts) => B.obj(name, [{ type: 'Path', points: pts, smooth: false, closed: true, show: false }]);
+  path('Deck1Route', [[0, D1 + 1, -64], [0, D1 + 1, -24], [5, D1 + 1, -15], [5, D1 + 1, 14], [-7, D1 + 1, 14], [-7, D1 + 1, -15], [0, D1 + 1, -24]]);
+  path('Deck2Route', [[-4, D2 + 1, -16], [6, D2 + 1, -14], [6, D2 + 1, 14], [0, D2 + 1, 18], [0, D2 + 1, 60], [0, D2 + 1, 100], [0, D2 + 1, 60], [0, D2 + 1, 18], [-5, D2 + 1, 6]]);
+  path('Deck3Route', [[11, D3 + 1, -46], [11, D3 + 1, 8], [0, D3 + 1, 14], [-7, D3 + 1, 40], [6, D3 + 1, 74], [10, D3 + 1, 40], [11, D3 + 1, 8]]);
+  guard('Guard Gus', [0, D1 + 1.2, -60], 'Deck1Route');
+  guard('Guard Gail', [0, D2 + 1.2, 30], 'Deck2Route');
+  guard('Guard Gordo', [11, D3 + 1.2, -30], 'Deck3Route');
 
   /* ================= DECK 1: dining · shops · lobby · arcade/gallery · theatre ================= */
   const dividerX = (z, y0, color, gaps) => B.wall('Wall', 'x', -HW, HW, z, y0, 6, 0.3, color, gaps || [{ c: 0, w: 8, b: 0, h: 4 }]);
+  const neon = (name, pos, size, color) => { deco(name, pos, size, color, { mr: { style: 'glow' } }); };
   dividerX(-70, D1, '#e9dcc4'); dividerX(-20, D1, '#e9dcc4', [{ c: 0, w: 12, b: 0, h: 4.5 }]); dividerX(20, D1, '#e9dcc4', [{ c: -9, w: 6, b: 0, h: 4 }, { c: 9, w: 6, b: 0, h: 4 }]); dividerX(60, D1, '#4a2b3a', [{ c: 0, w: 8, b: 0, h: 4 }]);
   // Grand Dining Room
   deco('Dining Carpet', [0, 0.01, -90], [35, 0.02, 39], '#7a2335', { mr: { pattern: 'fabric' } });
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { const x = -12 + i * 8, z = -104 + j * 7.5; B.box('Dining Table', [x, 0.4, z], [1.8, 0.8, 1.8], '#ffffff', null, { shape: 'cylinder' }); for (const [dx, dz] of [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]]) deco('Chair', [x + dx, 0.45, z + dz], [0.5, 0.9, 0.5], '#b8860b'); deco('Candle', [x, 0.95, z], [0.1, 0.25, 0.1], '#ffd23f', { shape: 'cylinder', mr: { style: 'glow' } }); }
-  for (const z of [-100, -85]) deco('Chandelier', [0, 5.2, z], [1.6, 0.8, 1.6], '#fff2c4', { shape: 'sphere', mr: { style: 'glow' } });
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = -12 + i * 8, z = -104 + j * 9; B.box('Dining Table', [x, 0.4, z], [2, 0.8, 2], '#ffffff', null, { shape: 'cylinder' }); for (const [dx, dz] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) deco('Chair', [x + dx, 0.45, z + dz], [0.5, 0.9, 0.5], '#b8860b'); deco('Candle', [x, 0.95, z], [0.1, 0.25, 0.1], '#ffd23f', { shape: 'cylinder', mr: { style: 'glow' } }); }
+  for (const z of [-100, -82]) deco('Chandelier', [0, 5.2, z], [1.8, 0.9, 1.8], '#fff2c4', { shape: 'sphere', mr: { style: 'glow' } });
   B.light('Dining Light', [0, 4.5, -90], 'point', '#ffd9a0', 1.0, 22);
-  const DINE = ['This lobster is HUGE.', 'Have you tried the chocolate cake?', 'Third dessert. Don\'t judge me.', 'Waiter! More breadsticks please!', 'I love dressing up for dinner.', 'The soup is a bit salty, darling.', 'We\'re celebrating our anniversary! 30 years!', 'Is it rude to take pizza back to my cabin?'];
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) for (const [dx, dz, yaw] of [[1.4, 0, -90], [-1.4, 0, 90], [0, 1.4, 180], [0, -1.4, 0]]) if (rnd() < 0.3) person(pick(NAMES), [-12 + i * 8 + dx, 0.15, -104 + j * 7.5 + dz], { yaw, lines: [pick(DINE), pick(DINE), pick(HINTS)] });
-  for (let k = 0; k < 4; k++) person('Waiter', [-8 + k * 5, D1, -80 - k * 6], { wander: true, speed: 1.3, color: '#111111', extra: 'tie', lines: ['More water, madam?', 'Tonight\'s special: lobster!', 'Excuse me, coming through with soup!'] });
+  neon('Dining Sign', [0, 4.6, -70.3], [8, 0.8, 0.1], '#ffd23f');
+  const DINE = ['This lobster is HUGE.', 'Have you tried the chocolate cake?', 'Third dessert. Don\'t judge me.', 'Waiter! More breadsticks!', 'We\'re celebrating our anniversary! 30 years!'];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (rnd() < 0.55) person(pick(NAMES), [-12 + i * 8 + 1.5, -0.35, -104 + j * 9], { yaw: -90, lines: [pick(DINE), pick(DINE), pick(HINTS)] });
+  person('Waiter', [-4, D1, -84], { wander: true, speed: 1.3, color: '#111111', lines: ['More water, madam?', 'Tonight\'s special: lobster!', 'Excuse me, coming through with soup!'] });
   // Royal Promenade (shops)
   deco('Promenade Floor', [0, 0.01, -45], [16, 0.02, 49], '#d9c9a8', { mr: { pattern: 'tiles' } });
   B.wall('Shop Front', 'z', -70, -20, -8, D1, 6, 0.25, '#ffe8c2', [{ c: -61, w: 5, b: 0, h: 3.4 }, { c: -44.5, w: 5, b: 0, h: 3.4 }, { c: -28, w: 5, b: 0, h: 3.4 }]);
   B.wall('Shop Front', 'z', -70, -20, 8, D1, 6, 0.25, '#ffe8c2', [{ c: -61, w: 5, b: 0, h: 3.4 }, { c: -44.5, w: 5, b: 0, h: 3.4 }, { c: -28, w: 5, b: 0, h: 3.4 }]);
   for (const sx of [-1, 1]) for (const z of [-53, -36]) B.wall('Shop Wall', 'x', sx < 0 ? -HW : 8, sx < 0 ? -8 : HW, z, D1, 6, 0.25, '#ffe8c2');
-  const shops = [[-1, -61, 'Candy Shop', '#ff6fb5', ['Rainbow lollipops! Bigger than your HEAD!', 'Gummy sharks are buy one get one!', 'Careful, the sour ones are REALLY sour.']], [-1, -44.5, 'Souvenir Shop', '#5cc8ff', ['Coral Queen T-shirts! Only 20 coins!', 'Snow globes with a tiny ship inside!', 'Postcards! Send one home!']], [-1, -28, 'Surf Shop', '#2ec4b6', ['Sunscreen! You\'ll need it on Deck 3.', 'Flip-flops in every color!', 'Goggles for the pool? Good idea.']], [1, -61, 'Pizza Corner', '#ff9d2e', ['Slice of pepperoni? Fresh from the oven!', 'Your dad? Hmm, lots of dads come here…', 'The BUFFET upstairs has even MORE pizza.']], [1, -44.5, 'Pharmacy', '#3ddc84', ['Seasick? Try a ginger candy.', 'Band-aids, sunscreen, everything!', 'Feeling OK, kiddo?']], [1, -28, 'Jewelry Shop', '#ffd23f', ['Diamonds! Pearls! Don\'t touch the glass, please.', 'This necklace costs more than the ship. Kidding! Mostly.', 'Sparkle sparkle!']]];
+  const shops = [[-1, -61, 'Candy Shop', '#ff6fb5', ['Rainbow lollipops! Bigger than your HEAD!', 'Gummy sharks: buy one get one!']], [-1, -44.5, 'Souvenir Shop', '#5cc8ff', ['Coral Queen T-shirts! Only 20 coins!', 'Snow globes with a tiny ship inside!']], [-1, -28, 'Surf Shop', '#2ec4b6', ['Sunscreen! You\'ll need it on Deck 3.', 'Flip-flops in every color!']], [1, -61, 'Pizza Corner', '#ff9d2e', ['Slice of pepperoni? Fresh from the oven!', 'The BUFFET upstairs has even MORE pizza.']], [1, -44.5, 'Pharmacy', '#3ddc84', ['Seasick? Try a ginger candy.', 'Feeling OK, kiddo?']], [1, -28, 'Jewelry Shop', '#ffd23f', ['Diamonds! Pearls! Don\'t touch the glass, please.', 'Sparkle sparkle!']]];
   for (const [sx, z, name, color, lines] of shops) {
     const x = sx * 13;
     deco(name + ' Floor', [x, 0.015, z], [9.5, 0.02, 15], color, { mr: { pattern: 'tiles' } });
-    deco(name + ' Sign', [sx * 8.15, 4.3, z], [0.1, 0.8, 4.5], color, { mr: { style: 'glow' } });
+    neon(name + ' Sign', [sx * 8.15, 4.3, z], [0.1, 0.8, 4.5], color);
+    deco(name + ' Awning', [sx * 7.4, 3.7, z], [1.4, 0.1, 5.4], color, { mr: { pattern: 'stripes' }, rot: [0, 0, sx * -15] });
     B.box('Counter', [x + sx * 3, 0.55, z], [1, 1.1, 5], '#8a5a36');
     for (let k = 0; k < 3; k++) B.box('Shelf', [sx * 17.4, 1.2, z - 5 + k * 5], [0.6, 2.4, 3.6], '#c8b79c');
     for (let k = 0; k < 8; k++) deco('Goods', [sx * 17.0, 0.6 + (k % 3) * 0.7, z - 6 + k * 1.6], [0.3, 0.3, 0.3], pick(CLOTHES), { shape: k % 2 ? 'sphere' : 'cube' });
-    person('Shopkeeper', [x + sx * 4.2, D1, z], { yaw: sx < 0 ? 90 : -90, lines: lines.concat([pick(HINTS)]), extra: 'tie' });
-    crowd(2, [x - 3, x + 2, z - 5, z + 5], D1, ['Ooh, so many things to buy!', 'I\'m just looking.', 'Do you think this matches my sunglasses?', 'Honey, we do NOT need another snow globe.']);
+    person('Shopkeeper', [x + sx * 4.2, D1, z], { yaw: sx < 0 ? 90 : -90, lines: lines.concat([pick(HINTS)]), id: 'office' });
   }
-  for (let z = -66; z <= -24; z += 10) { B.box('Bench', [-5.5, 0.25, z], [0.8, 0.5, 2.4], '#8a5a36'); B.box('Planter', [5.5, 0.5, z], [1.2, 1.0, 1.2], '#6b4a2e'); deco('Plant', [5.5, 1.6, z], [1.4, 1.4, 1.4], '#2f8f4f', { shape: 'sphere' }); deco('Lamp Post', [-6.8, 2, z + 5], [0.15, 4, 0.15], '#333333', { shape: 'cylinder' }); deco('Lamp', [-6.8, 4.1, z + 5], [0.5, 0.5, 0.5], '#fff2c4', { shape: 'sphere', mr: { style: 'glow' } }); }
+  for (let z = -66; z <= -24; z += 10) { B.box('Bench', [-5.5, 0.25, z], [0.8, 0.5, 2.4], '#8a5a36'); hide('Big Plant', [5.5, 0.9, z], [1.4, 1.8, 1.4], '#2f8f4f', 'Hide behind the big plant', 'sphere'); deco('Planter', [5.5, 0.3, z], [1.2, 0.6, 1.2], '#6b4a2e'); deco('Lamp Post', [-6.8, 2, z + 5], [0.15, 4, 0.15], '#333333', { shape: 'cylinder' }); deco('Lamp', [-6.8, 4.1, z + 5], [0.5, 0.5, 0.5], '#fff2c4', { shape: 'sphere', mr: { style: 'glow' } }); }
   B.light('Promenade Light', [0, 5, -45], 'point', '#fff2d6', 0.9, 28);
-  crowd(14, [-6, 6, -68, -22], D1, ['What a beautiful ship!', 'Have you seen the pool? It\'s on the TOP deck!', 'I\'ve walked 10,000 steps today and I haven\'t left the ship.', 'Where is my husband? Oh well. Shopping time!', 'I won a teddy at the arcade yesterday!', 'Do you know what time the show starts?', 'Ice cream first, dinner later. That\'s the rule.', 'This ship is like a whole city on the ocean!'], { wander: true });
+  crowd(8, [-6, 6, -68, -22], D1, ['What a beautiful ship!', 'I\'ve walked 10,000 steps and I haven\'t left the ship.', 'Ice cream first, dinner later. That\'s the rule.', 'This ship is like a whole city on the ocean!', 'Do you know when the magic show starts?'], { wander: true });
   person('Leo', [3, D1, -40], { kid: true, color: '#9be564', script: leoS, prompt: 'Talk to Leo (he looks sad)', yaw: 200, tag: 'Kid' });
   // Atrium Lobby + Guest Services
   deco('Lobby Floor', [0, 0.012, 0], [35, 0.02, 39], '#f0e6d2', { mr: { pattern: 'tiles' } });
-  B.box('Guest Services Desk', [-13, 0.6, 0], [1.2, 1.2, 10], '#1f3a8a');
-  deco('Guest Services Sign', [-17.7, 3.6, 0], [0.1, 0.9, 6], '#ffd23f', { mr: { style: 'glow' } });
-  person('Ms. Adeyemi', [-15.5, D1, -1.5], { yaw: 90, script: adeS, color: '#1f3a8a', extra: 'tie', hair: '#1b1b1b' });
-  person('Desk Clerk', [-15.5, D1, 2.5], { yaw: 90, color: '#1f3a8a', extra: 'tie', lines: ['Welcome aboard! Ms. Adeyemi can help with lost things.', 'Your room key isn\'t working? Hmm.', 'Have a wonderful cruise!'] });
+  B.box('Guest Services Desk', [-13, 0.6, 0], [1.2, 1.2, 10], '#1f3a8a', null, { mr: { style: 'shiny' } });
+  neon('Guest Services Sign', [-17.7, 3.6, 0], [0.1, 0.9, 6], '#ffd23f');
+  person('Ms. Adeyemi', [-15.5, D1, -1.5], { yaw: 90, script: adeS, color: '#1f3a8a', id: 'teacher' });
+  person('Desk Clerk', [-15.5, D1, 2.5], { yaw: 90, color: '#1f3a8a', id: 'office', lines: ['Welcome aboard! Ms. Adeyemi can help with lost families.', 'Have a wonderful cruise!'] });
   B.box('Fountain', [0, 0.4, -10], [5, 0.8, 5], '#e8e2d6', null, { shape: 'cylinder' });
   deco('Fountain Water', [0, 0.82, -10], [4.4, 0.04, 4.4], '#7fd3ff', { shape: 'cylinder', mr: { style: 'glow' } });
   deco('Fountain Spray', [0, 1.6, -10], [0.6, 1.6, 0.6], '#bfe6ff', { shape: 'cylinder', mr: { opacity: 0.5 } });
   B.box('Grand Piano', [-4, 0.5, 12], [2.2, 1.0, 1.6], '#111111', null, { mr: { style: 'shiny' } });
-  person('Pianist', [-4, D1, 13.6], { yaw: 180, color: '#111111', extra: 'tie', lines: ['♪ La la laaa ♪ Any requests?', 'I only know 3 songs. This is all of them at once.', '♪ Under the seaaa ♪… oops, wrong song.'] });
+  person('Pianist', [-4, D1, 13.6], { yaw: 180, color: '#111111', id: 'office', lines: ['♪ La la laaa ♪ Any requests?', 'I only know 3 songs. This is all of them at once.'] });
+  for (const [x, z] of [[-8, -16], [8, -16], [-8, 16], [8, 16]]) { hide('Lobby Palm Pot', [x, 0.5, z], [1.3, 1.0, 1.3], '#c8b79c', 'Hide behind the palm', 'cylinder'); deco('Palm Trunk', [x, 2, z], [0.3, 2.4, 0.3], '#8a5a36', { shape: 'cylinder' }); deco('Palm Leaves', [x, 3.4, z], [2.6, 0.8, 2.6], '#2f8f4f', { shape: 'sphere' }); }
   deco('Atrium Chandelier', [0, 5.1, 0], [3, 1.2, 3], '#fff2c4', { shape: 'sphere', mr: { style: 'glow' } });
   B.light('Lobby Light', [0, 4.5, 0], 'point', '#fff2d6', 1.0, 26);
-  crowd(10, [-9, 8, -18, 18], D1, ['This lobby is fancier than my house!', 'I\'m waiting for my wife. She\'s been "almost ready" for an hour.', 'The fountain is so pretty!', 'Did you hear the piano? Lovely!', 'We\'re going snorkeling tomorrow!'], { wander: true });
+  crowd(5, [-9, 8, -18, 18], D1, ['This lobby is fancier than my house!', 'The fountain is so pretty!', 'We\'re going snorkeling tomorrow!'], { wander: true });
   // Arcade (x 0..18) and Photo Gallery (x -18..0), z 20..60
   B.wall('Wall', 'z', 20, 60, 0, D1, 6, 0.3, '#2b2440', [{ c: 40, w: 4, b: 0, h: 3.4 }]);
   deco('Arcade Floor', [9, 0.015, 40], [17.6, 0.02, 39], '#2b2440', { mr: { pattern: 'stripes' } });
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 7; j++) { const x = 4 + i * 5, z = 24 + j * 5; B.box('Arcade Game', [x, 1.0, z], [1.2, 2.0, 1.0], pick(['#ff4f5a', '#5cc8ff', '#ffd23f', '#b38cff']), null, { mr: { style: 'shiny' } }); deco('Arcade Screen', [x, 1.35, z + 0.51], [0.9, 0.6, 0.02], pick(['#3ddc84', '#ff6fb5', '#5cc8ff']), { mr: { style: 'glow' } }); }
+  neon('Arcade Sign', [9, 4.6, 20.3], [7, 0.9, 0.1], '#b38cff');
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 6; j++) { const x = 4 + i * 5, z = 25 + j * 5.5; B.box('Arcade Game', [x, 1.0, z], [1.2, 2.0, 1.0], pick(['#ff4f5a', '#5cc8ff', '#ffd23f', '#b38cff']), null, { mr: { style: 'shiny' } }); deco('Arcade Screen', [x, 1.35, z + 0.51], [0.9, 0.6, 0.02], pick(['#3ddc84', '#ff6fb5', '#5cc8ff']), { mr: { style: 'glow' } }); }
   B.obj('Claw Machine', [MR('cube', '#ff6fb5', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: '🕹 Play the claw machine', range: 2.6 }, scr(clawS)], { position: [16.5, 1.1, 57], scale: [1.6, 2.2, 1.6] });
-  H.item('Mr. Buttons', 'sphere', '#a0662f', [14, 0.25, 41.2], [0.4, 0.45, 0.35], '', 'A worn little teddy bear. Someone must really miss him.');
+  H.item('Mr. Buttons', 'sphere', '#a0662f', [14, 0.25, 41.5], [0.4, 0.45, 0.35], '', 'A worn little teddy bear. Someone must really miss him.');
   B.light('Arcade Glow', [9, 4, 40], 'point', '#b38cff', 1.2, 22);
-  crowd(10, [2, 17, 22, 58], D1, ['NEW HIGH SCORE!!!', 'I\'ve spent all my tokens on the claw machine…', 'Bet you can\'t beat me at air hockey!', 'This game is RIGGED.', 'One more go. Just one more.'], { kid: true });
+  crowd(5, [2, 17, 22, 58], D1, ['NEW HIGH SCORE!!!', 'I\'ve spent ALL my tokens on the claw machine…', 'This game is RIGGED.', 'One more go. Just one more.'], { kid: true });
   deco('Gallery Floor', [-9, 0.015, 40], [17.6, 0.02, 39], '#efe7da', { mr: { pattern: 'planks' } });
   for (let j = 0; j < 7; j++) for (const x of [-17.7, -0.3]) deco('Photo Frame', [x, 2.6, 23 + j * 5.5], [0.06, 1.6, 2.2], pick(CLOTHES));
-  person('Snap', [-9, D1, 30], { yaw: 0, script: photoS, prompt: '📸 Get your photo taken', color: '#ff9d2e', hat: 'crew' });
-  crowd(6, [-16, -2, 22, 58], D1, ['Look, that\'s us at the waterfall!', 'Ugh, my eyes were closed in that one.', 'Photos cost 10 coins each?! Robbery!'], { wander: true });
-  person('Grandpa Joe', [-14, D1, 52], { yaw: 90, script: joeS, prompt: 'Talk to Grandpa Joe', color: '#8ecae6', hair: '#ffffff', extra: 'glasses' });
-  // Starlight Theatre
+  person('Snap', [-9, D1, 30], { yaw: 0, script: photoS, prompt: '📸 Talk to Snap the photographer', color: '#ff9d2e', id: 'villager' });
+  person('Grandpa Joe', [-14, D1, 52], { yaw: 90, script: joeS, prompt: 'Talk to Grandpa Joe', color: '#8ecae6', id: 'principal' });
+  crowd(3, [-16, -2, 22, 58], D1, ['Look, that\'s us at the waterfall!', 'Ugh, my eyes were closed in that one.'], { wander: true });
+  // Starlight Theatre + the shell game
   deco('Theatre Carpet', [0, 0.012, 85], [35, 0.02, 49], '#5a1f3a', { mr: { pattern: 'fabric' } });
   for (let r = 0; r < 9; r++) for (const sx of [-1, 1]) B.box('Theatre Seats', [sx * 8, 0.45, 64 + r * 3.2], [12, 0.9, 1.0], '#b5172f', null, { mr: { pattern: 'fabric' } });
   B.box('Stage', [0, 0.6, 102], [30, 1.2, 14], '#3a2a1e', null, { mr: { pattern: 'planks' } });
   B.box('Stage Steps', [0, 0.3, 94.4], [4, 0.6, 1.2], '#3a2a1e');
-  deco('Curtain', [-11, 3.6, 108.8], [12, 4.8, 0.3], '#b5172f', { mr: { pattern: 'fabric' } }); deco('Curtain', [11, 3.6, 108.8], [12, 4.8, 0.3], '#b5172f', { mr: { pattern: 'fabric' } });
+  hide('Stage Curtain', [-11, 3.0, 108.6], [12, 6, 0.6], '#b5172f', 'Hide behind the curtain');
+  deco('Curtain', [11, 3.6, 108.8], [12, 4.8, 0.3], '#b5172f', { mr: { pattern: 'fabric' } });
+  neon('Theatre Sign', [0, 4.6, 60.3], [8, 0.9, 0.1], '#ff6fb5');
   B.light('Spotlight', [0, 5, 100], 'point', '#ffe9a8', 1.5, 18);
-  person('The Great Zippo', [0, 1.2, 101], { yaw: 180, script: zippoS, prompt: 'Talk to The Great Zippo', color: '#6c3ea8', hat: 'tophat' });
-  const SHOW = ['When does the show start?!', 'I hope he saws someone in half!', 'Shh! The magician is coming out!', 'Last night he pulled a FISH out of a hat.', 'Can you see? I can\'t see.', 'Popcorn? In a theatre on a SHIP? Amazing.'];
-  for (let r = 0; r < 9; r++) for (let c = 0; c < 6; c++) if (rnd() < 0.4) { const sx = c < 3 ? -1 : 1; person(pick(NAMES), [sx * (3 + (c % 3) * 4.2 + rnd()), 0.35, 64 + r * 3.2], { yaw: 180, lines: [pick(SHOW), pick(SHOW), pick(HINTS)] }); }
+  person('The Great Zippo', [0, 1.2, 103.5], { yaw: 180, script: zippoS, prompt: 'Talk to The Great Zippo', color: '#6c3ea8', id: 'principal' });
+  B.box('Magic Table', [0, 1.6, 100.2], [5, 0.8, 1.4], '#2b1b3a');
+  for (let k = 1; k <= 3; k++) B.obj('Box' + k, [MR('cube', '#c0392b', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: '🎁 Pick box ' + k, range: 3 }, { type: 'Script', script: boxS.id, vars: { n: k } }], { position: [-2.4 + (k - 1) * 2.4, 2.35, 100.2], scale: [0.8, 0.7, 0.8] });
+  const SHOW = ['When does the show start?!', 'I hope he saws someone in half!', 'Shh! The magician is coming out!', 'Last night he pulled a FISH out of a hat.'];
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 6; c++) if (rnd() < 0.2) { const sx = c < 3 ? -1 : 1; person(pick(NAMES), [sx * (3 + (c % 3) * 4.2 + rnd()), -0.25, 64 + r * 3.2], { yaw: 180, lines: [pick(SHOW), pick(SHOW), pick(HINTS)] }); }
 
   /* ================= DECK 2: buffet · kids club · library/art · spa · cabins ================= */
-  dividerX(-70, D2, '#ffe0b2'); dividerX(-40, D2, '#ffd6ff', [{ c: 0, w: 6, b: 0, h: 4 }]); dividerX(-20, D2, '#e3f3f7', [{ c: -9, w: 5, b: 0, h: 4 }, { c: 9, w: 5, b: 0, h: 4 }]); dividerX(20, D2, '#d8cbb5', [{ c: 0, w: 4, b: 0, h: 3.4 }]);
-  // Windjammer Buffet
+  // Kids Club has locking doors at both ends
+  B.wall('Wall', 'x', -HW, HW, -70, D2, 6, 0.3, '#ffe0b2', [{ c: 0, w: 3, b: 0, h: 3 }]);
+  B.wall('Wall', 'x', -HW, HW, -40, D2, 6, 0.3, '#ffd6ff', [{ c: 0, w: 3, b: 0, h: 3 }]);
+  dividerX(-20, D2, '#e3f3f7', [{ c: -9, w: 5, b: 0, h: 4 }, { c: 9, w: 5, b: 0, h: 4 }]); dividerX(20, D2, '#d8cbb5', [{ c: 0, w: 4, b: 0, h: 3.4 }]);
+  const kdoor = (name, z) => B.obj(name, [MR('cube', '#ff6fb5', { style: 'shiny' }), COL(), { type: 'Door', kind: 'sink', slide: 3.2, seconds: 0.8, locked: true, key: '', lockedText: '🔒 Locked! Kids can\'t leave the Kids Club alone. (There\'s a keypad on the wall…)', sound: 'unlock' }], { position: [0, D2 + 1.5, z], scale: [3, 3, 0.15] });
+  kdoor('KidsClubDoorA', -40); kdoor('KidsClubDoorB', -70);
+  B.obj('Kids Club Keypad', [MR('cube', '#2b2b30', { style: 'shiny' }), COL(), { type: 'Keypad', code: '385', style: 'modern', title: 'Kids Club door', success: 'message', target: '', message: 'kids code', attempts: 0, failText: 'Wrong code! (Look at the kids\' drawings…)', prompt: '🔢 Type the door code' }, scr(kdoorS)], { position: [2.3, D2 + 1.5, -40.3], scale: [0.5, 0.7, 0.1] });
+  // Windjammer Buffet + Captain Whiskers the cat
   deco('Buffet Floor', [0, D2 + 0.012, -90], [35, 0.02, 39], '#e0c9a6', { mr: { pattern: 'tiles' } });
+  neon('Buffet Sign', [0, D2 + 4.6, -70.4], [8, 0.8, 0.1], '#ff9d2e');
   for (const z of [-106, -101]) { B.box('Food Counter', [0, D2 + 0.5, z], [22, 1.0, 1.6], '#c0c0c8', null, { mr: { style: 'shiny' } }); for (let k = 0; k < 14; k++) deco('Food', [-10 + k * 1.55, D2 + 1.12, z], [0.9, 0.22, 0.9], pick(['#ff9d2e', '#ffd23f', '#3ddc84', '#ff4f5a', '#a0662f', '#ffffff']), { shape: 'cylinder' }); }
   deco('Chocolate Fountain', [12, D2 + 1.4, -104], [0.8, 1.4, 0.8], '#5a2d14', { shape: 'cylinder' });
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = -12 + i * 8, z = -94 + j * 7; B.box('Buffet Table', [x, D2 + 0.4, z], [2.6, 0.8, 1.4], '#ffffff'); }
-  person('Chef Marco', [0, D2, -108.4], { yaw: 0, script: marcoS, prompt: 'Talk to Chef Marco', color: '#ffffff', hat: 'chef' });
-  crowd(16, [-14, 14, -98, -74], D2, ['Is that a CHOCOLATE FOUNTAIN?!', 'I\'ve had 4 plates. Going for 5.', 'Pizza AND sushi AND tacos? Best. Buffet. Ever.', 'Kids, one dessert each! …OK, two.', 'They have 9 kinds of ice cream here.', 'I saw a man with THREE pizzas earlier. Legend.']);
+  person('Chef Marco', [0, D2, -108.4], { yaw: 0, script: chefS, prompt: 'Talk to Chef Marco', color: '#ffffff', id: 'villager' });
+  crowd(7, [-14, 14, -98, -74], D2, ['Is that a CHOCOLATE FOUNTAIN?!', 'I\'ve had 4 plates. Going for 5.', 'They have 9 kinds of ice cream here.', 'I saw a man with THREE pizzas earlier. Legend.']);
   B.light('Buffet Light', [0, D2 + 4.5, -90], 'point', '#fff2d6', 1.0, 24);
+  const cat = B.char('cat', { as: 'monster', name: 'Whiskers', color: '#ff9d2e' }, [6, D2 + 0.6, -92], 0);
+  cat.tag = 'Cat';
+  Object.assign(cat.components.find(c => c.type === 'AIBrain'), { start: 'Nap', smart: true, unstick: true, floors: true, turnSpeed: 10, sight: 0, fov: 10, hearing: 0, eyeHeight: 0.2, states: [
+    { name: 'Nap', action: 'idle', target: '', speed: 0, anim: 'auto', text: '', rules: [] },
+    { name: 'Flee', action: 'flee', target: '', speed: 5.6, anim: 'auto', text: 'MEOW! 🐟', rules: [{ when: 'touching', value: 0, then: 'broadcast', to: 'cat caught' }] },
+    { name: 'Sit', action: 'idle', target: '', speed: 0, anim: 'auto', text: 'purrrr…', rules: [] }] });
   // Kids Club (you start here)
   deco('Kids Club Floor', [0, D2 + 0.012, -55], [35, 0.02, 29], '#7ec8ff', { mr: { pattern: 'tiles' } });
+  neon('Kids Club Sign', [0, D2 + 4.6, -40.4], [7, 1, 0.1], '#ff6fb5');
   B.box('Ball Pit Wall', [-11, D2 + 0.4, -63], [6, 0.8, 0.3], '#ffd23f'); B.box('Ball Pit Wall', [-11, D2 + 0.4, -57], [6, 0.8, 0.3], '#ffd23f'); B.box('Ball Pit Wall', [-14, D2 + 0.4, -60], [0.3, 0.8, 6], '#ffd23f'); B.box('Ball Pit Wall', [-8, D2 + 0.4, -60], [0.3, 0.8, 6], '#ffd23f');
-  for (let k = 0; k < 40; k++) deco('Ball', [-13.4 + (k % 8) * 0.7, D2 + 0.25 + Math.floor(k / 32) * 0.3, -62.4 + Math.floor((k % 32) / 8) * 1.4 + (k % 2) * 0.5], [0.4, 0.4, 0.4], pick(['#ff4f5a', '#5cc8ff', '#ffd23f', '#3ddc84']), { shape: 'sphere' });
-  B.box('Play Slide', [12, D2 + 1, -60], [1.4, 2, 5], '#ff6fb5', null, { shape: 'ramp', rot: [0, 180, 0] });
+  for (let k = 0; k < 32; k++) deco('Ball', [-13.4 + (k % 8) * 0.7, D2 + 0.25, -62.4 + Math.floor(k / 8) * 1.4 + (k % 2) * 0.5], [0.4, 0.4, 0.4], pick(['#ff4f5a', '#5cc8ff', '#ffd23f', '#3ddc84']), { shape: 'sphere' });
+  B.box('Play Slide', [12, D2 + 1, -60], [1.4, 2, 5], '#ff6fb5', null, { shape: 'ramp' });
   B.box('Craft Table', [3, D2 + 0.35, -48], [3, 0.7, 1.4], '#ffffff');
-  for (let k = 0; k < 6; k++) deco('Toy Block', [8 + (k % 3) * 0.7, D2 + 0.25 + Math.floor(k / 3) * 0.5, -46], [0.5, 0.5, 0.5], pick(['#ff4f5a', '#5cc8ff', '#ffd23f']));
   deco('Beanbag', [-2, D2 + 0.3, -52], [1.4, 0.6, 1.4], '#ff9d2e', { shape: 'sphere' });
-  deco('Kids Club Sign', [0, D2 + 4.6, -40.4], [7, 1, 0.1], '#ff6fb5', { mr: { style: 'glow' } });
-  person('Coach Tina', [2.5, D2, -54], { yaw: 200, script: tinaS, prompt: 'Talk to Coach Tina', color: '#ff6fb5', hat: 'crew' });
-  crowd(8, [-14, 14, -68, -42], D2, ['Wanna play tag? You\'re IT!', 'I\'m building the tallest tower EVER.', 'My mom said I can stay up till 10!', 'The ball pit ate my shoe.', 'Coach Tina is the BEST.', 'I made a pirate hat out of paper!'], { kid: true, wander: true, speed: 1.6 });
+  // the three drawings hide the code (red, green, blue → 3 8 5)
+  const drawing = (name, pos, color, text) => B.obj(name, [MR('cube', color), COL(), { type: 'Popup', title: '🖍 ' + name, text, style: 'paper', prompt: 'Look at the drawing' }], { position: pos, scale: [0.05, 0.9, 1.2] });
+  drawing('Red Drawing', [-17.7, D2 + 2, -46], '#ff4f5a', 'A RED boat with 3 sails. ⛵⛵⛵\n"by Ollie, age 6"');
+  drawing('Blue Drawing', [17.7, D2 + 2, -50], '#5cc8ff', 'A BLUE fish blowing 5 bubbles. 🫧🫧🫧🫧🫧\n"by Priya, age 7"');
+  drawing('Green Drawing', [-17.7, D2 + 2, -64], '#3ddc84', 'A GREEN turtle with 8 spots on its shell. 🐢\n"by Max, age 5"');
+  B.obj('Rainbow Poster', [MR('cube', '#ffd23f'), COL(), { type: 'Popup', title: '🌈 Kids Club Rules', text: '1. Share the toys!\n2. No running!\n3. The door code goes in RAINBOW ORDER: 🔴 then 🟢 then 🔵\n4. Have FUN!', style: 'paper', prompt: 'Read the poster' }], { position: [-3, D2 + 2.2, -40.4], scale: [2.2, 1.4, 0.05] });
+  B.obj('Sign-out Sheet', [MR('cube', '#ffffff'), COL(), { type: 'Popup', title: '📋 Kids Club sign-out sheet', text: '2:00 PM  Dropped off by Mom & Dad (cabin 2124)\nNote from Dad: “Back by 4! We\'re going to get pizza at the BUFFET!”', style: 'paper', prompt: 'Read the sign-out sheet' }], { position: [-2.3, D2 + 1.2, -40.6], scale: [0.6, 0.8, 0.05] });
+  person('Coach Tina', [2.5, D2 + 0.15, -54], { lie: true, yaw: 0, script: tinaS, prompt: 'Wake up Coach Tina?', color: '#ff6fb5', id: 'teacher' });
+  deco('Tina Mat', [2.5, D2 + 0.05, -54], [1.2, 0.1, 2.2], '#3ddc84');
+  crowd(5, [-14, 14, -66, -44], D2, ['Wanna play tag? You\'re IT!', 'I\'m building the tallest tower EVER.', 'The ball pit ate my shoe.', 'Coach Tina is SNORING. Hehe.', 'The code? Something about a rainbow…'], { kid: true, wander: true, speed: 1.4 });
   B.light('Kids Light', [0, D2 + 4.5, -55], 'point', '#fff2d6', 1.0, 22);
+  H.spot('KidsClubSpot', [-4, D2 + 1.1, -48]);
   // Library + Art Gallery
   B.wall('Wall', 'z', -40, -20, 0, D2, 6, 0.3, '#d8cbb5', [{ c: -30, w: 3, b: 0, h: 3.2 }]);
   deco('Library Floor', [-9, D2 + 0.012, -30], [17.6, 0.02, 19.6], '#7a4a2e', { mr: { pattern: 'planks' } });
   for (let k = 0; k < 4; k++) B.box('Bookshelf', [-17.5, D2 + 1.3, -37 + k * 4.5], [0.6, 2.6, 3.6], '#5a3d26');
   for (let k = 0; k < 3; k++) B.box('Reading Chair', [-9, D2 + 0.4, -36 + k * 6], [1.2, 0.8, 1.2], '#8a2d3c', null, { mr: { pattern: 'fabric' } });
-  crowd(5, [-16, -2, -38, -22], D2, ['Shh! This is a library.', 'I\'m reading about the Titanic. Probably a bad idea.', 'This book has a treasure map in it! …oh, it\'s a menu.'], { yaw: 90 });
+  crowd(2, [-16, -2, -38, -22], D2, ['Shh! This is a library.', 'I\'m reading about the Titanic. Probably a bad idea.'], { yaw: 90 });
   deco('Art Floor', [9, D2 + 0.012, -30], [17.6, 0.02, 19.6], '#f4f4f4');
   for (let k = 0; k < 4; k++) deco('Painting', [17.7, D2 + 2.6, -37 + k * 4.5], [0.06, 1.8, 2.6], pick(CLOTHES));
   for (let k = 0; k < 3; k++) B.box('Statue', [8, D2 + 1, -36 + k * 6], [0.8, 2, 0.8], '#e8e2d6', null, { shape: k === 1 ? 'sphere' : 'cylinder' });
-  crowd(5, [3, 16, -38, -22], D2, ['Is it art if a dolphin painted it?', 'I could paint that. Probably.', 'This one is called "Blue Square #4". Very deep.'], { wander: true });
+  crowd(2, [3, 16, -38, -22], D2, ['Is it art if a dolphin painted it?', 'This one is called "Blue Square #4". Very deep.'], { wander: true });
   // Spa + upper atrium
   deco('Spa Floor', [-12, D2 + 0.012, 14], [11.6, 0.02, 11.6], '#cfeee8', { mr: { pattern: 'tiles' } });
-  for (let k = 0; k < 3; k++) B.box('Massage Table', [-15.5, D2 + 0.4, 10 + k * 3.5], [2, 0.8, 1], '#ffffff');
-  for (let k = 0; k < 3; k++) person('Spa Guest', [-15.5, D2 + 0.25, 10 + k * 3.5], { lie: true, yaw: 90, lines: ['Ahhhh… so… relaxing…', 'Zzz… five more minutes…', 'Please don\'t talk to me, I\'m being pampered.'] });
-  person('Spa Host', [-9, D2, 14], { color: '#2ec4b6', lines: ['Welcome to the Sea Breeze Spa. Shhh…', 'Cucumber water? It\'s free!', 'The massage room is fully booked, sorry!'] });
-  crowd(8, [-8, 9, -18, 18], D2, ['These stairs go up to the POOL!', 'I\'m taking the elevator. My legs hurt.', 'Have you seen the art gallery? Fancy!', 'We\'re in cabin 2131! Nice view!'], { wander: true });
-  // Cabin hallway (z 20..110): 2 rows of cabins, yours is 2124
+  for (let k = 0; k < 2; k++) { B.box('Massage Table', [-15.5, D2 + 0.4, 10 + k * 3.5], [2, 0.8, 1], '#ffffff'); person('Spa Guest', [-15.5, D2 + 0.5, 10 + k * 3.5], { lie: true, yaw: 90, lines: ['Ahhhh… so… relaxing…', 'Zzz… five more minutes…'] }); }
+  person('Spa Host', [-9, D2, 14], { color: '#2ec4b6', lines: ['Welcome to the Sea Breeze Spa. Shhh…', 'Cucumber water? It\'s free!'] });
+  crowd(3, [-8, 9, -18, 18], D2, ['These stairs go up to the POOL!', 'I\'m taking the elevator. My legs hurt.'], { wander: true });
+  // Cabin hallway (z 20..110): yours is 2124
   deco('Cabin Hall Carpet', [0, D2 + 0.012, 65], [4, 0.02, 90], '#1f3a8a', { mr: { pattern: 'fabric' } });
-  const cab = 4.5, myIndex = 11;
-  const doorsL = [], doorsR = [];
+  const cab = 4.5, myIndex = 11, doorsL = [], doorsR = [];
   for (let i = 0; i < 19; i++) { const zc = 22.5 + i * cab + cab / 2 - 0.25; doorsL.push({ c: zc, w: 1.3, b: 0, h: 2.4 }); doorsR.push({ c: zc, w: 1.3, b: 0, h: 2.4 }); }
   B.wall('Cabin Wall', 'z', 20, L, -2, D2, 6, 0.25, '#efe3cf', doorsL);
   B.wall('Cabin Wall', 'z', 20, L, 2, D2, 6, 0.25, '#efe3cf', doorsR);
@@ -621,7 +872,7 @@ function cruiseShip() {
       deco('Door Number', [sx * 1.9, D2 + 2.0, zc], [0.04, 0.2, 0.4], '#ffd23f', { mr: { style: 'glow' } });
     }
   }
-  // your cabin (2124): right side, cabin 11
+  for (const z of [40, 75, 98]) hide('Laundry Cart', [-1.2, D2 + 0.6, z], [0.9, 1.2, 1.6], '#ffffff', 'Hide in the laundry cart');
   const myZ = 22.5 + myIndex * cab, myC = myZ + cab / 2 - 0.25;
   B.obj('Cabin 2124 Door', [MR('cube', '#ffd23f', { pattern: 'planks' }), COL(), { type: 'Door', kind: 'sink', slide: 2.6, seconds: 0.7, locked: true, key: 'Cabin Key Card', consumeKey: false, lockedText: 'Cabin 2124. YOUR cabin! But it\'s locked… (Guest Services can make a new key card)', sound: 'unlock' }], { position: [2, D2 + 1.2, myC], scale: [0.12, 2.4, 1.3] });
   deco('Door Number', [1.9, D2 + 2.0, myC], [0.04, 0.2, 0.4], '#3ddc84', { mr: { style: 'glow' } });
@@ -629,101 +880,115 @@ function cruiseShip() {
   B.box('Suitcase', [6, D2 + 0.35, myZ + 0.6], [0.9, 0.7, 0.5], '#ff4f5a');
   B.obj('Note', [MR('cube', '#fff6e0'), COL(), { type: 'Interactable', prompt: '📝 Read the note', range: 2.6 }, scr(noteS)], { position: [11, D2 + 0.74, myC], scale: [0.4, 0.03, 0.3] });
   B.light('Cabin Lamp', [12, D2 + 2.5, myC], 'point', '#ffe3a1', 0.8, 8);
-  crowd(7, [-1.4, 1.4, 24, 106], D2, ['Room service! Pardon me!', 'Which way is 2117? I always get lost.', 'Our cabin has a balcony! Fancy!', 'Have you seen my sunglasses? They\'re on my head? Oh.', 'Late night snacks: the best part of cruising.'], { wander: true, speed: 0.9 });
+  crowd(3, [-1.4, 1.4, 24, 106], D2, ['Room service! Pardon me!', 'Which way is 2117? I always get lost.', 'Our cabin has a balcony! Fancy!'], { wander: true, speed: 0.9 });
   B.light('Hall Light', [0, D2 + 4.5, 60], 'point', '#fff2d6', 0.9, 30);
 
   /* ================= DECK 3 (outside): golf · basketball · pool · ice cream · track · bridge ================= */
   deco('Deck 3 Boards', [0, D3 + 0.01, 0], [35.6, 0.02, 219], '#c9a77c', { mr: { pattern: 'planks' } });
+  // lifeboats hanging over the sides, life rings on the railings
+  for (const sx of [-1, 1]) for (let k = 0; k < 6; k++) { const z = -90 + k * 30; deco('Lifeboat', [sx * 20.2, D3 - 1.6, z], [2.2, 1.4, 7], '#ff7a1a', { shape: 'capsule', rot: [90, 0, 0] }); deco('Lifeboat Cover', [sx * 20.2, D3 - 0.9, z], [1.9, 0.3, 6], '#f4f4f4'); deco('Davit', [sx * 18.9, D3 + 0.5, z], [0.15, 3, 0.15], '#ffffff', { shape: 'cylinder' }); deco('Life Ring', [sx * 17.8, D3 + 1.1, z + 15], [0.8, 0.8, 0.8], '#ff4f5a', { shape: 'torus', rot: [0, 90, 0] }); }
   // mini golf
   deco('Golf Turf', [0, D3 + 0.02, -95], [34, 0.03, 28], '#3a9d4a', { mr: { pattern: 'grass' } });
   for (let k = 0; k < 9; k++) {
     const x = -13 + (k % 3) * 13, z = -105 + Math.floor(k / 3) * 9;
-    deco('Golf Hole ' + (k + 1), [x, D3 + 0.04, z], [0.3, 0.02, 0.3], '#111111', { shape: 'cylinder' });
+    deco('Golf Hole', [x, D3 + 0.04, z], [0.3, 0.02, 0.3], '#111111', { shape: 'cylinder' });
     deco('Flag Pole', [x, D3 + 0.8, z], [0.05, 1.6, 0.05], '#ffffff', { shape: 'cylinder' });
     deco('Flag', [x + 0.25, D3 + 1.45, z], [0.5, 0.3, 0.02], pick(['#ff4f5a', '#ffd23f', '#5cc8ff']));
     B.box('Golf Bumper', [x - 2.5, D3 + 0.15, z], [0.2, 0.3, 4], '#ffffff'); B.box('Golf Bumper', [x + 2.5, D3 + 0.15, z], [0.2, 0.3, 4], '#ffffff');
-    if (k === 5) B.box('Windmill', [x, D3 + 1.5, z - 1.5], [1.4, 3, 1.4], '#ff4f5a');
+    if (k === 5) { B.box('Windmill', [x, D3 + 1.5, z - 1.5], [1.4, 3, 1.4], '#ff4f5a'); deco('Windmill Blades', [x, D3 + 3, z - 0.7], [3, 0.3, 0.1], '#ffffff', { rot: [0, 0, 45] }); }
   }
-  H.spot('PhoneSpot', [13, D3 + 0.25, -86.5]);
-  H.item('MayaPhone', 'cube', '#b38cff', [0, -80, 0], [0.32, 0.05, 0.6], 'phone found', 'Maya\'s phone, with purple sparkly case.');
-  person('Dev', [-16, D3, -82], { yaw: 120, script: devS, prompt: 'Talk to Dev (mini golf)', color: '#3ddc84', hat: 'crew' });
-  crowd(7, [-15, 15, -108, -84], D3, ['HOLE IN ONE!!! …no wait, it bounced out.', 'This windmill hole is IMPOSSIBLE.', 'I\'m winning! Don\'t tell my dad.', 'Who knew mini golf on a SHIP was a thing?'], { wander: true, speed: 0.8 });
-  // basketball
+  crowd(4, [-15, 15, -108, -84], D3, ['HOLE IN ONE!!! …no wait, it bounced out.', 'This windmill hole is IMPOSSIBLE.', 'Who knew mini golf on a SHIP was a thing?'], { wander: true, speed: 0.8 });
+  // basketball court + the Captain's challenge
   deco('Court', [0, D3 + 0.02, -68], [22, 0.03, 16], '#e07a3f', { mr: { pattern: 'planks' } });
-  for (const sx of [-1, 1]) { glass('Court Fence', [sx * 11.2, D3 + 1.6, -68], [0.08, 3.2, 16]); }
-  for (const sz of [-1, 1]) { const z = -68 + sz * 7.2; deco('Hoop Pole', [0, D3 + 1.7, z + sz * 0.6], [0.15, 3.4, 0.15], '#333333', { shape: 'cylinder' }); B.box('Backboard', [0, D3 + 3.3, z + sz * 0.3], [1.8, 1.1, 0.08], '#ffffff'); deco('Rim', [0, D3 + 3.0, z - sz * 0.05], [0.7, 0.05, 0.7], '#ff4f00', { shape: 'torus' }); B.obj('Hoop Zone', [COL({ isTrigger: true }), scr(hoopS)], { position: [0, D3 + 2.85, z - sz * 0.05], scale: [0.6, 0.3, 0.6] }); }
-  B.obj('Basketball', [MR('sphere', '#e8691f'), COL({ shape: 'sphere' }), { type: 'Rigidbody', mass: 0.6, bounciness: 0.7, friction: 0.5 }, { type: 'Carryable', throwForce: 11, hold: 1.4 }], { position: [2, D3 + 0.4, -66], scale: [0.5, 0.5, 0.5] });
-  crowd(4, [-9, 9, -74, -62], D3, ['Pass it! PASS IT!', 'I\'ve got mad skills, kid.', 'Wanna shoot some hoops? Grab the ball!'], { wander: true, speed: 1.6 });
+  deco('Court Line', [0, D3 + 0.04, -68], [22, 0.01, 0.1], '#ffffff');
+  for (const sx of [-1, 1]) glass('Court Fence', [sx * 11.2, D3 + 1.6, -68], [0.08, 3.2, 16]);
+  for (const sz of [-1, 1]) { const z = -68 + sz * 7.2; deco('Hoop Pole', [0, D3 + 1.5, z + sz * 0.6], [0.15, 3, 0.15], '#333333', { shape: 'cylinder' }); B.box('Backboard', [0, D3 + 3.0, z + sz * 0.3], [1.8, 1.1, 0.08], '#ffffff'); deco('Rim', [0, D3 + 2.6, z - sz * 0.15], [0.8, 0.06, 0.8], '#ff4f00', { shape: 'torus' }); B.obj('Hoop Zone', [COL({ isTrigger: true }), scr(hoopS)], { position: [0, D3 + 2.45, z - sz * 0.15], scale: [0.9, 0.4, 0.9] }); }
+  B.obj('Basketball', [MR('sphere', '#e8691f'), COL({ shape: 'sphere' }), { type: 'Rigidbody', mass: 0.6, bounciness: 0.7, friction: 0.5 }, { type: 'Carryable', throwForce: 10, hold: 1.4 }], { position: [0, D3 + 0.4, -66], scale: [0.5, 0.5, 0.5] });
+  H.spot('BallSpot', [0, D3 + 0.5, -64]);
+  person('Captain', [9, D3, -64], { yaw: -90, script: capS, prompt: 'Talk to Captain Ruiz', color: '#ffffff', id: 'principal' });
   // pool zone
   B.box('Pool Edge', [0, D3 + 0.3, -42], [17, 0.6, 0.6], '#ffffff'); B.box('Pool Edge', [0, D3 + 0.3, -18], [17, 0.6, 0.6], '#ffffff');
   B.box('Pool Edge', [-8.2, D3 + 0.3, -30], [0.6, 0.6, 24], '#ffffff'); B.box('Pool Edge', [8.2, D3 + 0.3, -30], [0.6, 0.6, 24], '#ffffff');
   deco('Pool Water', [0, D3 + 0.45, -30], [15.8, 0.04, 23.4], '#38b6ff', { mr: { style: 'glow', opacity: 0.75 } });
   B.obj('Splash Zone', [COL({ isTrigger: true }), { type: 'Script', script: H.zoneS.id, vars: { message: 'splash' } }], { position: [0, D3 + 0.8, -30], scale: [15.6, 1.4, 23] });
-  for (const [x, z] of [[-13, -38], [13, -38]]) { B.box('Hot Tub', [x, D3 + 0.35, z], [3.4, 0.7, 3.4], '#ffffff', null, { shape: 'cylinder' }); deco('Hot Tub Water', [x, D3 + 0.72, z], [3, 0.04, 3], '#7fe0ff', { shape: 'cylinder', mr: { style: 'glow' } }); person('Hot Tub Guest', [x + 0.8, D3 - 0.3, z], { lines: ['Ahhh. This is the life.', 'Bubbles! So many bubbles!', 'I\'m never getting out.'] }); }
-  for (let k = 0; k < 7; k++) for (const sx of [-1, 1]) { const x = sx * 12.5, z = -30 + k * 3.6 - 2; B.box('Lounger', [x, D3 + 0.25, z], [2.2, 0.5, 0.9], '#ffffff'); }
-  for (let k = 0; k < 7; k++) { const sx = k % 2 ? -1 : 1, z = -30 + k * 3.6 - 2; person('Sunbather', [sx * 12.5, D3 + 0.25, z], { lie: true, yaw: sx * 90, extra: 'glasses', lines: ['Zzz… perfect tan…', 'Could you move? You\'re blocking my sun.', 'I\'ve been lying here since breakfast.', 'Sunscreen? Never heard of it. OUCH.'] }); }
-  crowd(10, [-6, 6, -40, -20], D3 - 0.6, ['Cannonball!!!', 'The water is SO warm!', 'Marco! …Polo!', 'Can\'t catch me!', 'Last one to the slide is a rotten egg!'], { kid: true, wander: true, speed: 1.4 });
-  person('Lifeguard Sam', [-8.9, D3, -30], { yaw: 90, color: '#ff4f5a', hat: 'crew', lines: ['No running by the pool!', 'Walk, don\'t run!', 'The slide is over there. Wheee!', 'Splash someone and you\'re out of the pool! …OK, ONE splash.'] });
-  // water slide tower
+  for (let k = 0; k < 9; k++) for (const z of [-42.5, -17.5]) deco('String Light', [-8 + k * 2, D3 + 4 - Math.abs(k - 4) * 0.15, z], [0.22, 0.22, 0.22], ['#ffd23f', '#ff6fb5', '#5cc8ff'][k % 3], { shape: 'sphere', mr: { style: 'glow' } });
+  for (const [x, z] of [[-8.2, -42], [8.2, -42], [-8.2, -18], [8.2, -18]]) deco('Light Pole', [x, D3 + 2, z], [0.12, 4, 0.12], '#ffffff', { shape: 'cylinder' });
+  for (const [x, z] of [[-13, -38], [13, -38]]) { B.box('Hot Tub', [x, D3 + 0.35, z], [3.4, 0.7, 3.4], '#ffffff', null, { shape: 'cylinder' }); deco('Hot Tub Water', [x, D3 + 0.72, z], [3, 0.04, 3], '#7fe0ff', { shape: 'cylinder', mr: { style: 'glow' } }); person('Hot Tub Guest', [x + 0.8, D3 - 0.6, z], { lines: ['Ahhh. This is the life.', 'Bubbles! So many bubbles!'] }); }
+  for (let k = 0; k < 6; k++) for (const sx of [-1, 1]) { const x = sx * 12.5, z = -30 + k * 3.6 - 2; B.box('Lounger', [x, D3 + 0.25, z], [2.2, 0.5, 0.9], '#ffffff'); if (k % 2 === 0) { deco('Umbrella Pole', [sx * 14.2, D3 + 1.2, z + 1.8], [0.08, 2.4, 0.08], '#ffffff', { shape: 'cylinder' }); deco('Umbrella', [sx * 14.2, D3 + 2.5, z + 1.8], [2.6, 0.6, 2.6], sx < 0 ? '#ff4f5a' : '#5cc8ff', { shape: 'cone' }); } }
+  for (let k = 0; k < 4; k++) { const sx = k % 2 ? -1 : 1, z = -30 + k * 3.6 - 2; person('Sunbather', [sx * 12.5, D3 + 0.5, z], { lie: true, yaw: sx * 90, lines: ['Zzz… perfect tan…', 'Could you move? You\'re blocking my sun.', 'Sunscreen? Never heard of it. OUCH.'] }); }
+  for (const [x, z] of [[-10.5, -16], [10.5, -44]]) hide('Towel Bin', [x, D3 + 0.7, z], [1.4, 1.4, 1.4], '#2ec4b6', 'Hide in the towel bin', 'cylinder');
+  crowd(4, [-6, 6, -40, -20], D3 - 0.75, ['Cannonball!!!', 'The water is SO warm!', 'Marco! …Polo!'], { kid: true, wander: true, speed: 1.3 });
+  // the race: Lifeguard Sam and Zoom
+  person('Lifeguard Sam', [-8.9, D3, -14], { yaw: 180, script: raceS, prompt: 'Talk to Lifeguard Sam', color: '#ff4f5a', id: 'villager' });
+  const zoom = B.char('kid', { as: 'monster', name: 'Zoom', color: '#ffd23f' }, [-4.5, D3 + 1.0, -12], 0);
+  zoom.transform.scale = [0.8, 0.8, 0.8]; slim(zoom); zoom.tag = 'Kid';
+  Object.assign(zoom.components.find(c => c.type === 'AIBrain'), { start: 'Wait', smart: true, unstick: true, floors: true, turnSpeed: 10, sight: 0, fov: 10, hearing: 0, eyeHeight: 0.4, states: [
+    { name: 'Wait', action: 'idle', target: '', speed: 0, anim: 'auto', text: 'Bet you can\'t beat me!', rules: [] },
+    { name: 'Race', action: 'goto', target: 'RaceFinish', speed: 6.4, anim: 'auto', text: 'NYOOOOM!', rules: [{ when: 'arrived', value: 0, then: 'broadcast', to: 'zoom finished' }] }] });
+  H.spot('RaceStartYou', [-7.5, D3 + 1.1, -12]); H.spot('RaceStartZoom', [-4.5, D3 + 1.1, -12]); H.spot('RaceFinish', [-6, D3 + 1, 64]);
+  B.obj('Finish Line', [COL({ isTrigger: true }), { type: 'Script', script: H.zoneS.id, vars: { message: 'race finish' } }], { position: [-6, D3 + 1, 64], scale: [8, 2.5, 1.2] });
+  deco('Finish Banner', [-6, D3 + 3, 64], [8, 0.6, 0.1], '#ffffff', { mr: { pattern: 'checker' } }); deco('Finish Pole', [-10, D3 + 1.6, 64], [0.12, 3.2, 0.12], '#333333', { shape: 'cylinder' }); deco('Finish Pole', [-2, D3 + 1.6, 64], [0.12, 3.2, 0.12], '#333333', { shape: 'cylinder' });
+  deco('Start Line', [-6, D3 + 0.04, -11], [6, 0.01, 0.2], '#ffffff');
+  // water slide
   B.box('Slide Tower', [-15, D3 + 3, -48], [3, 6, 3], '#2ec4b6');
   B.box('Slide Tower Stairs', [-15, D3 + 3, -55.5], [2.4, 6, 12], '#ffd23f', null, { shape: 'ramp' });
   deco('Slide Tube', [-11, D3 + 3.2, -44], [1.2, 1.2, 12], '#ff9d2e', { shape: 'cylinder', rot: [60, 45, 0] });
   B.obj('Slide Start', [MR('cube', '#ff6fb5', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: '🛝 Ride the slide!', range: 2.4 }, scr(slideS)], { position: [-14.2, D3 + 6.4, -46.7], scale: [1.2, 0.8, 0.4] });
   H.spot('SlideEnd', [-5, D3 + 1.2, -38]);
-  // pool bar with the Captain
+  // pool bar
   B.box('Pool Bar', [15, D3 + 0.6, -6], [2, 1.2, 8], '#8a5a36', null, { mr: { pattern: 'planks' } });
-  deco('Bar Roof', [15, D3 + 3.4, -6], [4, 0.2, 10], '#ffd23f');
-  person('Bartender', [17, D3, -4], { yaw: -90, color: '#ffffff', extra: 'tie', lines: ['Lemonade? Smoothie? Coconut with a tiny umbrella?', 'The Captain only drinks pink lemonade. Fun fact!', 'Tips are appreciated! …it\'s a joke, you\'re 10.'] });
-  person('Captain', [12.6, D3, -7], { yaw: 90, script: capS, prompt: 'Talk to Captain Ruiz', color: '#ffffff', hat: 'captain' });
-  crowd(5, [9, 13, -12, 2], D3, ['This smoothie is AMAZING.', 'Is that really the Captain over there?!', 'Two more days at sea. I could live here.'], { yaw: -90 });
+  deco('Bar Roof', [15, D3 + 3.4, -6], [4, 0.2, 10], '#ffd23f', { mr: { pattern: 'stripes' } });
+  person('Bartender', [17, D3, -4], { yaw: -90, color: '#ffffff', id: 'office', lines: ['Lemonade? Smoothie? Coconut with a tiny umbrella?', 'The Captain loves basketball. She\'s always at the court!'] });
+  crowd(3, [9, 13, -12, 2], D3, ['This smoothie is AMAZING.', 'Two more days at sea. I could live here.'], { yaw: -90 });
   // ice cream bar + funnel + sun deck
   B.obj('Ice Cream Bar', [MR('cube', '#ffb3d1', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: '🍦 Get a free ice cream', range: 2.8 }, scr(iceS)], { position: [-14, D3 + 0.6, 22], scale: [2, 1.2, 6] });
-  deco('Ice Cream Roof', [-14, D3 + 3.4, 22], [4, 0.2, 8], '#ff6fb5');
+  deco('Ice Cream Roof', [-14, D3 + 3.4, 22], [4, 0.2, 8], '#ff6fb5', { mr: { pattern: 'stripes' } });
   deco('Giant Cone', [-14, D3 + 4.8, 22], [1, 2.2, 1], '#e8b26a', { shape: 'cone', rot: [180, 0, 0] }); deco('Giant Scoop', [-14, D3 + 6.2, 22], [1.4, 1.4, 1.4], '#ffb3d1', { shape: 'sphere' });
-  person('Ice Cream Server', [-16.5, D3, 22], { yaw: 90, color: '#ffb3d1', lines: ['Chocolate chip is today\'s special!', 'Free ice cream! Best job ever!', 'Brain freeze warning!'] });
+  person('Ice Cream Server', [-16.5, D3, 22], { yaw: 90, color: '#ffb3d1', id: 'villager', lines: ['Chocolate chip is today\'s special!', 'Free ice cream! Best job ever!'] });
   B.box('Funnel', [0, D3 + 6, 32], [7, 12, 7], '#c0392b', null, { shape: 'cylinder' });
   deco('Funnel Stripe', [0, D3 + 10, 32], [7.1, 1.2, 7.1], '#ffffff', { shape: 'cylinder' });
   deco('Funnel Top', [0, D3 + 12.2, 32], [7.2, 0.4, 7.2], '#111111', { shape: 'cylinder' });
-  crowd(12, [-10, 16, 10, 46], D3, ['Look! DOLPHINS! …oh, it\'s a wave.', 'The sunset is beautiful from up here.', 'That funnel is taller than my house!', 'Is the ice cream really free? FREE?!', 'I saw a whale this morning! Swear!', 'Best. Vacation. EVER.'], { wander: true, extra: 'lei' });
+  deco('Mast', [0, D3 + 9, 78], [0.3, 18, 0.3], '#ffffff', { shape: 'cylinder' });
+  for (let k = 0; k < 8; k++) deco('Flag', [0, D3 + 17 - k * 1.8, 78 - (k + 1) * 3.2], [0.6, 0.6, 0.04], ['#ff4f5a', '#ffd23f', '#3ddc84', '#5cc8ff'][k % 4], { rot: [0, 0, 45] });
+  crowd(6, [-10, 16, 8, 46], D3, ['Look! DOLPHINS! …oh, it\'s a wave.', 'The sunset is beautiful from up here.', 'That funnel is taller than my house!', 'I saw a whale this morning! Swear!', 'Best. Vacation. EVER.'], { wander: true });
   // running track + park
   deco('Track', [0, D3 + 0.03, 62], [30, 0.02, 30], '#c0392b');
   deco('Track Grass', [0, D3 + 0.04, 62], [24, 0.02, 24], '#3a9d4a', { mr: { pattern: 'grass' } });
-  for (let k = 0; k < 6; k++) { const x = -8 + (k % 3) * 8, z = 55 + Math.floor(k / 3) * 12; B.box('Planter', [x, D3 + 0.5, z], [1.4, 1.0, 1.4], '#6b4a2e'); deco('Tree', [x, D3 + 2.4, z], [2.4, 2.8, 2.4], '#2f8f4f', { shape: 'sphere' }); }
-  for (let k = 0; k < 6; k++) person('Jogger', [-13 + rnd() * 2, D3, 50 + k * 4], { wander: true, speed: 2.4, lines: ['*huff* *puff* Lap 12!', 'Can\'t stop! Burning off the buffet!', 'Morning jogs at sea are the BEST.'] });
-  crowd(5, [-10, 10, 50, 74], D3, ['What a view!', 'Is that an island over there?', 'I could stay up here all day.'], { hat: 'sun' });
+  for (let k = 0; k < 4; k++) { const x = k % 2 ? 8 : 2, z = 54 + Math.floor(k / 2) * 14; B.box('Planter', [x, D3 + 0.5, z], [1.4, 1.0, 1.4], '#6b4a2e'); deco('Tree', [x, D3 + 2.4, z], [2.4, 2.8, 2.4], '#2f8f4f', { shape: 'sphere' }); }
+  for (let k = 0; k < 3; k++) person('Jogger', [10 + rnd() * 2, D3, 50 + k * 6], { wander: true, speed: 2.2, lines: ['*huff* *puff* Lap 12!', 'Burning off the buffet!'] });
   // the bridge (front)
   deco('Bridge Floor', [0, D3 + 0.02, 96], [35, 0.03, 28], '#2b3a55');
   B.wall('Bridge Wall', 'x', -HW, HW, 82, D3, 4, 0.3, '#ffffff', [{ c: 0, w: 2.4, b: 0, h: 2.8 }, { c: -10, w: 6, b: 1.1, h: 2 }, { c: 10, w: 6, b: 1.1, h: 2 }]);
   glass('Bridge Window', [-10, D3 + 2.1, 82], [6, 2, 0.06]); glass('Bridge Window', [10, D3 + 2.1, 82], [6, 2, 0.06]);
   B.box('Bridge Roof', [0, D3 + 4.15, 96], [36, 0.3, 28.4], '#ffffff');
   B.obj('Bridge Door', [MR('cube', '#1f3a8a', { style: 'shiny' }), COL(), { type: 'Door', kind: 'sink', slide: 3, seconds: 0.8, locked: true, key: 'Captain\'s Pass', consumeKey: false, lockedText: '🔒 BRIDGE · CREW ONLY. (Only the Captain can let you in.)', sound: 'unlock' }], { position: [0, D3 + 1.4, 82], scale: [2.4, 2.8, 0.15] });
-  person('Officer Brooks', [2.2, D3, 80.6], { yaw: 180, script: brooksS, prompt: 'Talk to Officer Brooks', color: '#1f3a8a', hat: 'crew', extra: 'glasses' });
+  person('Officer Brooks', [2.2, D3, 80.6], { yaw: 180, script: brooksS, prompt: 'Talk to Officer Brooks', color: '#1f3a8a', id: 'office' });
   B.box('Ship Wheel Stand', [0, D3 + 0.6, 104], [1, 1.2, 0.6], '#5a3d26'); deco('Ship Wheel', [0, D3 + 1.5, 103.6], [1.4, 1.4, 0.15], '#8a5a36', { shape: 'torus' });
   for (let k = 0; k < 4; k++) { B.box('Control Panel', [-12 + k * 8, D3 + 0.6, 106], [5, 1.2, 1.2], '#2b2b30'); deco('Panel Lights', [-12 + k * 8, D3 + 1.22, 106], [4.4, 0.04, 1], pick(['#3ddc84', '#5cc8ff', '#ff4f5a']), { mr: { style: 'glow' } }); }
   glass('Bridge Front Window', [0, D3 + 2.6, 109.4], [34, 2.4, 0.06]);
-  person('Mom', [-2, D3, 98], { yaw: 180, color: '#b38cff', hair: '#5a3825', lines: ['We\'ve been looking EVERYWHERE for you!'] });
-  person('Dad', [0, D3, 99], { yaw: 180, color: '#ff9d2e', extra: 'glasses', hair: '#2b1b12', lines: ['There\'s our little sailor!'] });
-  person('Maya', [2, D3, 98], { yaw: 180, color: '#5cc8ff', hat: 'headphones', hair: '#2b1b12', h: 0.8, lines: ['FINALLY! Do you have my phone?!'] });
-  person('First Officer', [8, D3, 104], { yaw: 0, color: '#ffffff', hat: 'crew', lines: ['Steady as she goes!', 'All systems normal, Captain!'] });
+  person('Mom', [-2, D3, 98], { yaw: 180, color: '#b38cff', id: 'teacher', lines: ['We\'ve been looking EVERYWHERE for you!'] });
+  person('Dad', [0, D3, 99], { yaw: 180, color: '#ff9d2e', id: 'office', lines: ['There\'s our little sailor!'] });
+  person('Maya', [2, D3, 98], { yaw: 180, color: '#5cc8ff', id: 'girl', lines: ['FINALLY! …did you get my phone back?!'] });
+  person('First Officer', [8, D3, 104], { yaw: 0, color: '#ffffff', id: 'office', lines: ['Steady as she goes!'] });
   B.obj('Reunion Zone', [COL({ isTrigger: true }), { type: 'Script', script: H.zoneS.id, vars: { message: 'reunion' } }], { position: [0, D3 + 1, 92], scale: [30, 3, 18] });
   B.light('Bridge Light', [0, D3 + 3.5, 96], 'point', '#e8f4ff', 1.0, 20);
 
   /* ---------- 10 hidden rubber ducks */
   [[-16.5, D1 + 0.2, -108], [16.8, D1 + 1.25, -44], [0, D1 + 1.55, -10], [-17, D1 + 0.2, 58], [13, D1 + 1.42, 106],
-    [-13, D2 + 0.9, -60], [-17.3, D2 + 2.75, -28], [0.8, D2 + 0.2, 109.2], [-16, D3 + 6.2, -48], [8, D3 + 1.15, 67]]
+    [-13, D2 + 0.9, -60], [-17.3, D2 + 2.75, -28], [0.8, D2 + 0.2, 109.2], [-16, D3 + 6.2, -48], [8, D3 + 1.15, 68]]
     .forEach(q => H.item('Rubber Duck', 'sphere', '#ffd23f', q, [0.32, 0.3, 0.32], 'duck', 'A little yellow rubber duck. Somebody hides these all over the ship!'));
 
   /* ---------- HUD, rules, player */
   B.ui('Objective', '🎯 …', 'top-left', { fontSize: 19 });
   B.ui('DeckText', '📍 Deck 2', 'top', { fontSize: 20 });
-  B.ui('Ducks', '🦆 Ducks: 0 / 10', 'top-right', { fontSize: 18, offsetY: 62 });
-  B.ui('Help', 'WASD walk · Shift run · Space jump · E talk / use · Elevators & stairs connect the decks', 'bottom-left', { fontSize: 15, color: '#d9e6ff' });
+  B.ui('Ducks', '🦆 Ducks: 0 / 10', 'top-right', { fontSize: 17, offsetY: 62 });
+  B.ui('Help', 'WASD walk · Shift run · Space jump · E talk / use / hide · Click: throw · Elevators & stairs connect the decks', 'bottom-left', { fontSize: 15, color: '#d9e6ff' });
   H.rules(rules);
-  H.player([0, D2 + 1.1, -52], 180, { walkSpeed: 4.4, runSpeed: 8, jumpHeight: 1.2 });
+  H.player([-4, D2 + 1.1, -52], 180, { walkSpeed: 4.4, runSpeed: 8, jumpHeight: 1.2 });
   p.game = THEME('#2ec4b6', '#0f2a3a');
-  p.notes = 'People on board: ' + npcCount;
+  p.notes = 'People on board: ' + people;
   return p;
 }
 
-TP.list.push({ id: 'cruise', name: 'Lost on the Coral Queen', tag: 'Adventure · Mystery', blurb: 'You fall asleep in the Kids Club of a GIANT cruise ship… and wake up with your family gone. Explore 3 huge decks (shops, theatre, arcade, buffet, cabins, pool, water slide, mini golf, basketball, the bridge), talk to 100+ passengers and crew, follow 8 clues and find them. Side quests, 10 hidden rubber ducks and badges. Every rule is a script.', build: cruiseShip });
+TP.list.push({ id: 'cruise', name: 'Lost on the Coral Queen', tag: 'Adventure · Stealth', blurb: 'You fall asleep in the Kids Club of a GIANT cruise ship… and wake up with your family gone. Crack the Kids Club door code, dodge the security guards on every deck (hide in towel bins and laundry carts!), catch the ship\'s runaway cat, win a race, beat a magician\'s shell game and the Captain\'s basketball challenge, and follow the clues to find your family. Shops, theatre, arcade, buffet, pool, water slide, mini golf, 10 hidden rubber ducks and badges. Every rule is a script.', build: cruiseShip });
 })();

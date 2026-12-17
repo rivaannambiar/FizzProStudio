@@ -527,8 +527,10 @@ function FizzKitModule(Fizz) {
    * Navigation grid + A* pathfinding (for smart chasing)
    * ================================================================= */
   class NavGrid {
-    constructor(rt) { this.rt = rt; this.cell = 0.5; }
+    constructor(rt, level) { this.rt = rt; this.cell = 0.5; this.level = level; }
     build() {
+      // level: the floor height this grid is for (AI Brain "Many floors"); without one, the ground floor as always
+      const lo = this.level === undefined ? 0.4 : this.level + 0.4, hi = this.level === undefined ? 1.9 : this.level + 1.9;
       const rt = this.rt;
       const blockers = [];
       let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
@@ -537,7 +539,7 @@ function FizzKitModule(Fizz) {
         if (o.kitEntries && o.kitEntries.some(e => e.c.type === 'AIBrain' || e.c.type === 'Vehicle')) continue;
         rt.updateOBB(o);
         const bb = o.aabb;
-        if (bb.max.y < 0.4 || bb.min.y > 1.9) { minX = Math.min(minX, bb.min.x); minZ = Math.min(minZ, bb.min.z); maxX = Math.max(maxX, bb.max.x); maxZ = Math.max(maxZ, bb.max.z); continue; }
+        if (bb.max.y < lo || bb.min.y > hi) { minX = Math.min(minX, bb.min.x); minZ = Math.min(minZ, bb.min.z); maxX = Math.max(maxX, bb.max.x); maxZ = Math.max(maxZ, bb.max.z); continue; }
         blockers.push(o);
         minX = Math.min(minX, bb.min.x); minZ = Math.min(minZ, bb.min.z); maxX = Math.max(maxX, bb.max.x); maxZ = Math.max(maxZ, bb.max.z);
       }
@@ -644,11 +646,19 @@ function FizzKitModule(Fizz) {
       return pts;
     }
   }
-  K.nav = function (rt) {
+  K.nav = function (rt, level) {
     const k = rt.kit;
+    if (level !== undefined) {
+      const key = Math.round(level), all = k.navs || (k.navs = {});
+      let g = all[key];
+      if (!g || (g.gen !== (k.navGen || 0) && rt.time - g.t > 1)) { g = g || new NavGrid(rt, key); g.build(); g.t = rt.time; g.gen = k.navGen || 0; all[key] = g; }
+      return g;
+    }
     if (!k.nav || (k.navDirty && rt.time - k.navTime > 1)) { k.nav = k.nav || new NavGrid(rt); k.nav.build(); k.navDirty = false; k.navTime = rt.time; }
     return k.nav;
   };
+  /** which floor an agent walks on (only for AI Brains with "Many floors" on; otherwise undefined = the ground floor grid) */
+  K.navLevel = function (rt, o) { if (!o.navFloors) return undefined; const p = rt.posOf(o), hh = o.shapeInfo && o.shapeInfo.half ? o.shapeInfo.half.y : 0.9; return Math.round(p.y - hh); };
   /** Walk an object toward a point, around walls when smart is on. Returns true when it has arrived. */
   K.moveAgent = function (rt, o, st, target, speed, opts) {
     opts = opts || {};
@@ -670,7 +680,7 @@ function FizzKitModule(Fizz) {
         st.ustT = (st.ustT || 0) + dt;
         if (st.ustT > 0.5) {
           const q = st.ustP, far = q ? Math.hypot(q.x - p.x, q.z - p.z) : 9;
-          if (far < 0.12 && rt.time > (st.rawUntil || 0)) { try { st.path = K.nav(rt).find(p, tp, true); } catch (e) { st.path = null; } st.pathGoal = tp; st.rawUntil = rt.time + 2.5; st.pathT = 2.5; }
+          if (far < 0.12 && rt.time > (st.rawUntil || 0)) { try { st.path = K.nav(rt, K.navLevel(rt, o)).find(p, tp, true); } catch (e) { st.path = null; } st.pathGoal = tp; st.rawUntil = rt.time + 2.5; st.pathT = 2.5; }
           st.ustT = 0; st.ustP = { x: p.x, z: p.z };
         }
       }
@@ -679,7 +689,7 @@ function FizzKitModule(Fizz) {
         const k = rt.kit; if (k._navT !== rt.time) { k._navT = rt.time; k._navN = 0; }
         if (k._navN < 4 || !st.path) {
           k._navN++;
-          try { st.path = K.nav(rt).find(p, tp); } catch (e) { st.path = null; }
+          try { st.path = K.nav(rt, K.navLevel(rt, o)).find(p, tp); } catch (e) { st.path = null; }
           st.pathGoal = tp; st.pathT = 0.5 + Math.random() * 0.3;
         } else st.pathT = 0.02;
       }
@@ -738,10 +748,11 @@ function FizzKitModule(Fizz) {
       { k: 'hearing', label: 'Hears (m)', type: 'number', step: 1, min: 0 },
       { k: 'turnSpeed', label: 'Turn speed', type: 'number', step: 1, min: 1 },
       { k: 'unstick', label: 'Get unstuck on corners', type: 'bool' },
+      { k: 'floors', label: 'Many floors', type: 'bool', text: 'Finds its way on upper floors too (for buildings and ships with several levels)' },
       { k: 'climb', label: 'Climbs slopes', type: 'select', options: () => [['', 'No (walks around them)'], ['slopes', 'Ramps and stairs (up to about 70°)'], ['steep', 'Very steep slopes too (about 85°)']] },
       { k: 'states', label: 'Steps', type: 'list', item: 'aiState', add: () => ({ name: 'New step', action: 'idle', target: '', speed: 2, anim: 'auto', text: '', rules: [] }) }
     ],
-    init(rt, o, c, st) { st.inbox = []; st.lastSeen = -99; st.state = null; st.t = 0; if (c.unstick) o.unstick = true; if (c.climb) { o.climb = true; o.aiClimb = true; if (c.climb === 'steep') o.climbSteep = true; } },
+    init(rt, o, c, st) { st.inbox = []; st.lastSeen = -99; st.state = null; st.t = 0; if (c.unstick) o.unstick = true; if (c.floors) o.navFloors = true; if (c.climb) { o.climb = true; o.aiClimb = true; if (c.climb === 'steep') o.climbSteep = true; } },
     update(rt, o, c, st, dt) {
       const states = c.states || [];
       if (!states.length) return;
@@ -1252,7 +1263,7 @@ function FizzKitModule(Fizz) {
         const step = dt / Math.max(0.05, +c.seconds || 0.7);
         st.amt = st.target > st.amt ? Math.min(st.target, st.amt + step) : Math.max(st.target, st.amt - step);
         apply(rt, o, c, st);
-        if (st.amt === st.target) rt.kit.navDirty = true;
+        if (st.amt === st.target) { rt.kit.navDirty = true; rt.kit.navGen = (rt.kit.navGen || 0) + 1; }
       }
     },
     interact(rt, o, c, st) { if (st.locked) tryUnlock(rt, o, c, st); else K.doorSet(rt, { o, c, st }, st.target < 1); },
@@ -1302,7 +1313,7 @@ function FizzKitModule(Fizz) {
     }
     st.target = t; st.openT = 0;
     if (c.sound) Fizz.Audio.play(c.sound, 0.8);
-    rt.kit.navDirty = true;
+    rt.kit.navDirty = true; rt.kit.navGen = (rt.kit.navGen || 0) + 1;
   };
   K.hook('message', (rt, m) => { for (const ent of rt.kit.entries) if (ent.c.type === 'Door' && ent.c.openBy === 'message' && L.sameText(ent.c.message, m)) { ent.st.locked = false; K.doorSet(rt, ent, ent.st.target < 1); } });
 

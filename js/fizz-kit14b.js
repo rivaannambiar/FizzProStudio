@@ -563,7 +563,9 @@ function FizzKit14bModule(Fizz) {
       const cp = rt.camera.getWorldPosition(new THREE.Vector3()), dd = +c.drawDistance || 0, sd = +c.shadowDistance || 0;
       for (const x of rt.objects) {
         if (x.destroyed || x === rt.player || x.instanced || !x.node.userData.mesh || x.node.userData.mesh.userData.fzMergedAway) continue; // merged into scenery: must stay hidden (it used to be drawn twice)
-        const d = x.node.getWorldPosition(new THREE.Vector3()).distanceTo(cp);
+        // distance to the object's nearest edge, not its middle (a 200 m floor must not vanish when you stand at one end)
+        if (x.k14rad === undefined) { try { const b = new THREE.Box3().setFromObject(x.node.userData.mesh), sz = b.getSize(new THREE.Vector3()); x.k14rad = isFinite(sz.x) ? sz.length() / 2 : 0; } catch (e) { x.k14rad = 0; } }
+        const d = Math.max(0, x.node.getWorldPosition(new THREE.Vector3()).distanceTo(cp) - (x.dynamic ? 0 : x.k14rad));
         const far = dd > 0 && d > dd; if (dd > 0 && x.k14far !== far) { x.k14far = far; x.node.userData.mesh.visible = !far; }
         if (sd > 0) { const m = x.node.userData.mesh, cast = d < sd; if (m.k14cast !== cast) { m.k14cast = cast; m.traverse(n => { if (n.isMesh) { if (n.userData.k14cast0 === undefined) n.userData.k14cast0 = n.castShadow; n.castShadow = cast && n.userData.k14cast0 !== false; } }); } }
       }
