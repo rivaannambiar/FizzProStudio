@@ -184,7 +184,8 @@ function FizzKit15Module(Fizz) {
     const main = left.filter(s => !s.extra), list = main.length ? main : left, head = list[0];
     const pool = want === 'lose' ? left : list.filter(s => s.goal === head.goal && s.why === head.why && s.o.name === head.o.name);
     let best = pool[0], bd = Infinity;
-    for (const s of pool) { const q = rt.posOf(s.o); const d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 3; if (d < bd) { bd = d; best = s; } }
+    const ch = K3.world ? K3.world(rt).chasers.filter(h => !h.destroyed).map(h => rt.posOf(h)) : [];
+    for (const s of pool) { const q = rt.posOf(s.o); let d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 3; if (want !== 'lose') for (const c of ch) { const cd = Math.hypot(c.x - q.x, c.z - q.z); if (cd < 9 && Math.abs(c.y - q.y) < 2) d += (9 - cd) * 6; } if (d < bd) { bd = d; best = s; } }
     if (P.lastWhy !== best.o.id + best.goal) { P.lastWhy = best.o.id + best.goal; if (K3.log) K3.log(rt, '🧠 Read the code: "' + best.o.name + '" ' + best.why); }
     return { o: best.o, goal: best.goal === 'touch' ? 'goal' : best.goal === 'keypad' ? 'use' : best.goal, code: best.code, step: best };
   };
@@ -201,6 +202,9 @@ function FizzKit15Module(Fizz) {
   K3.parkour = function (rt, P, p, feet, tp, c) {
     const jh = (c && c.jumpHeight) || 1.6, grounded = !c || c.grounded, runSpd = (c && c.runSpeed) || 9;
     if (tp.y - feet < 0.9 && !(P.pk && P.pk.route && P.pk.i > 0)) { P.pk = null; return null; }
+    if ((!P.pk || P.pk.target !== P.target) && !grounded) return null; // plan from the ground, not mid-jump
+    // stuck on the same step for 6 s? plan again
+    if (P.pk && P.pk.route && grounded) { if (P.pk.lastI !== P.pk.i) { P.pk.lastI = P.pk.i; P.pk.iT = rt.time; } else if (rt.time - (P.pk.iT || rt.time) > 6) P.pk = null; }
     if (!P.pk || P.pk.target !== P.target || (grounded && rt.time - P.pk.t > 8 && !P.pk.box)) P.pk = buildParkour(rt, p, feet, tp, jh, P.target, (c && c.runSpeed) || 9, Math.abs((rt.world && rt.world.gravity.y) || 18));
     const pk = P.pk, route = pk && pk.route; if (!route || !route.length) return pk && pk.support ? pushBox(rt, P, p, feet, jh, pk, c) : null;
     // which stone am I standing on? (only decided while on the ground, so a jump doesn't skip a stone)
@@ -357,6 +361,48 @@ function FizzKit15Module(Fizz) {
     if (K3.log) K3.log(rt, '🧗 Parkour plan: ' + route.map(s => s.o.name).join(' → '));
     return out;
   }
+
+  /* ---------- 🏃 escape brain: see who's really chasing, then run somewhere smart (not into a wall) */
+  const chasingState = (rt, h) => { const e = K.entry(h, 'AIBrain'); if (!e || !e.st || !e.st.state) return false; return /chase|attack|hunt|catch/i.test((e.st.state.name || '') + ' ' + (e.st.state.action || '')); };
+  K3.escape = function (rt, P, p, tp, dist, chasers) {
+    P.thLast = P.thLast || new Map();
+    const th = [];
+    for (const h of chasers) {
+      if (h.destroyed || !visible(h)) continue;
+      const q = rt.posOf(h); if (Math.abs(q.y - p.y) > 1.6) continue; // up on a ledge / another floor: it can't grab us
+      const d = Math.hypot(q.x - p.x, q.z - p.z); if (d > 16) continue;
+      const last = P.thLast.get(h); let vx = 0, vz = 0;
+      if (last && rt.time - last.t > 0.05) { vx = (q.x - last.x) / (rt.time - last.t); vz = (q.z - last.z) / (rt.time - last.t); }
+      if (!last || rt.time - last.t > 0.3) P.thLast.set(h, { x: q.x, z: q.z, t: rt.time });
+      const closing = (vx * (p.x - q.x) + vz * (p.z - q.z)) / (d || 1);
+      th.push({ h, q, d, chasing: d < 4.5 || closing > 0.8 || chasingState(rt, h) });
+    }
+    if (!th.length) return null;
+    th.sort((a, b) => a.d - b.d); const T0 = th[0];
+    if (!T0.chasing && T0.d > 3.5) return null;
+    if (T0.d > (T0.chasing ? 11 : 3.5)) return null;
+    // grab-and-go: the goal is right here and further from the enemy than we are
+    const tq = Math.hypot(tp.x - T0.q.x, tp.z - T0.q.z);
+    if (dist < 3.5 && tq > dist + 1) return null;
+    // otherwise pick the best open spot to run to: far from enemies, not through walls, a bit towards the goal
+    let g = null; try { g = K.nav(rt, undefined, true); } catch (e) { g = null; }
+    const cur = g ? g.nearestFree(g.idx(p.x, p.z)) : -1;
+    let best = null, bs = -1e9;
+    for (let i = 0; i < 20; i++) {
+      const a = i / 20 * Math.PI * 2;
+      for (const r of [3.5, 7, 11]) {
+        const cx = p.x + Math.cos(a) * r, cz = p.z + Math.sin(a) * r;
+        if (g) { const ci = g.idx(cx, cz); if (!g.free(ci) || (cur >= 0 && !g.line(cur, ci))) continue; }
+        let sc = 0; for (const t of th) { const dd = Math.hypot(cx - t.q.x, cz - t.q.z); sc += Math.min(14, dd) * (t.chasing ? 1.6 : 0.4); if (dd < t.d) sc -= 20; }
+        sc -= Math.hypot(cx - tp.x, cz - tp.z) * 0.22;
+        // don't run past the enemy's side
+        const ex = T0.q.x - p.x, ez = T0.q.z - p.z, dot = ((cx - p.x) * ex + (cz - p.z) * ez) / ((r * T0.d) || 1); sc -= Math.max(0, dot) * 10;
+        sc += r * 0.15;
+        if (sc > bs) { bs = sc; best = { x: cx, z: cz }; }
+      }
+    }
+    return best ? { x: best.x, z: best.z, threat: T0.h, d: T0.d } : null;
+  };
 
   /* ---------- 🎯 your own monkey goals:  when monkey "get the best grade" … end */
   K3.goals = function (rt) {

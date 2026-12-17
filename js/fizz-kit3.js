@@ -681,6 +681,7 @@ function FizzKit3Module(Fizz) {
   function tagsOf(o) { const d = o.data || {}; return [d.tag, ...(d.tags || [])].filter(Boolean).join(' '); }
   function visibleObj(o) { return o && !o.destroyed && o.node && o.node.visible !== false && o.visibleFlag !== false; }
   /** What's in the world that a tester might care about. Cached for half a second. */
+  K3.world = rt => world(rt);
   function world(rt) {
     const k = rt.k3; if (k.worldCache && rt.time - k.worldCache.t < 0.5) return k.worldCache;
     const bots = new Set((k.bots || []).map(b => b.o));
@@ -850,12 +851,20 @@ function FizzKit3Module(Fizz) {
     if (P.doorT <= 0 && K.doorSet) { P.doorT = 0.25; for (const e of world(rt).doors) { const ds = e.st || {}; if (ds.open || ds.locked || ds.target === 1) continue; const q = rt.posOf(e.o); if (Math.hypot(q.x - p.x, q.z - p.z) < 2.2 + sizeOf(e.o) / 2 && Math.abs(q.y - p.y) < 2.5) { try { K.doorSet(rt, e, true); log(rt, `🚪 Test Monkey opened "${e.o.name}"`); } catch (er) { /* door without anim */ } } } }
     let wp = aim; if (P.st.path && P.st.path.length) { while (P.st.path.length > 1 && Math.hypot(P.st.path[0].x - p.x, P.st.path[0].z - p.z) < 0.6) P.st.path.shift(); wp = P.st.path[0]; }
     let dx = wp.x - p.x, dz = wp.z - p.z; let d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
-    let jump = false, run = dist > 9, speed = 1;
+    // hurry: a speedrunner sprints everywhere (it slows down for parkour, edges and the last step)
+    let jump = false, run = P.mode === 'explore' ? dist > 9 : true, speed = 1;
+    // 🏃 is something really coming for us? then run to the best open spot (not into a wall)
+    const esc = P.mode !== 'lose' && K3.escape ? K3.escape(rt, P, p, tp, dist, world(rt).chasers) : null;
+    if (esc) {
+      let fx = esc.x - p.x, fz = esc.z - p.z; const fl = Math.hypot(fx, fz) || 1; dx = fx / fl; dz = fz / fl; run = true;
+      if (!P.fleeLog || rt.time - P.fleeLog > 4) { P.fleeLog = rt.time; P.dodges++; log(rt, `🏃 Test Monkey: "${esc.threat.name}" is after it (${esc.d.toFixed(1)} m), escaping`); }
+      P.t += dt; // running away doesn't use up the time for this goal
+    }
     // avoid danger: hazards push it away, enemies and chasers make it run
     // mid-parkour, high up, or about to grab the goal: don't let dodging push it off a ledge
-    if (P.mode !== 'lose' && !(pkr && pkr.near) && !(dist < 3 && Math.abs(tp.y - p.y) < 2.5) && !(c && feet > 1.2 && (!P.pk || P.pk.route))) {
+    if (!esc && P.mode !== 'lose' && !(pkr && pkr.near) && !(dist < 3 && Math.abs(tp.y - p.y) < 2.5) && !(c && feet > 1.2 && (!P.pk || P.pk.route))) {
       const W = world(rt); let ax = 0, az = 0, threat = null;
-      for (const h of W.hazards) { if (h === tgt) continue; const q = rt.posOf(h); const hx = p.x - q.x, hz = p.z - q.z; const hd = Math.hypot(hx, hz) - sizeOf(h) / 2; const R = W.chasers.includes(h) ? 7 : 3.2; if (hd < R && Math.abs(q.y - p.y) < 3) { const wgt = (R - Math.max(0, hd)) / R * (W.chasers.includes(h) ? 3 : 2); ax += hx / (Math.hypot(hx, hz) || 1) * wgt; az += hz / (Math.hypot(hx, hz) || 1) * wgt; if (W.chasers.includes(h) && hd < 6) threat = h; } }
+      for (const h of W.hazards) { if (h === tgt) continue; const q = rt.posOf(h); const hx = p.x - q.x, hz = p.z - q.z; const hd = Math.hypot(hx, hz) - sizeOf(h) / 2; const R = W.chasers.includes(h) ? 3.5 : 3.2; if (hd < R && Math.abs(q.y - p.y) < 3) { const wgt = (R - Math.max(0, hd)) / R * (W.chasers.includes(h) ? 3 : 2); ax += hx / (Math.hypot(hx, hz) || 1) * wgt; az += hz / (Math.hypot(hx, hz) || 1) * wgt; if (W.chasers.includes(h) && hd < 6) threat = h; } }
       for (const b of k.bots) { if (b.role !== 'breaker' || b.o.destroyed) continue; const q = rt.posOf(b.o); const hx = p.x - q.x, hz = p.z - q.z, hd = Math.hypot(hx, hz); if (hd < 2.2) { ax += hx / (hd || 1) * 1.2; az += hz / (hd || 1) * 1.2; } }
       if (ax || az) { dx += ax; dz += az; d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; if (!P.avoiding) { P.avoiding = true; P.dodges++; } } else P.avoiding = false;
       if (threat) { run = true; if (!P.fleeLog || rt.time - P.fleeLog > 4) { P.fleeLog = rt.time; log(rt, `🏃 Test Monkey is running away from "${threat.name}"`); } }
@@ -873,10 +882,9 @@ function FizzKit3Module(Fizz) {
     }
     if (P.last) { const moved = Math.hypot(p.x - P.last.x, p.z - P.last.z); P.still = moved < 0.6 * dt ? P.still + dt : Math.max(0, P.still - dt); if (P.still > 0.5) { jump = true; P.still = 0; P.stuckN++; if (P.stuckN > 6) { P.t = 0; P.stuckN = 0; } } }
     // something chasing nearby? sprint (unless it's mid-parkour)
-    if (P.mode !== 'lose' && !(pkr && pkr.near)) { for (const h of world(rt).chasers) { if (h.destroyed) continue; const q = rt.posOf(h); if (Math.hypot(q.x - p.x, q.z - p.z) < 20) { run = true; break; } } }
-    if (pkr && pkr.near) { if (pkr.jump) jump = true; run = !!pkr.run; if (pkr.slow) speed = 0.4; }
+    if (pkr && pkr.near && !esc) { if (pkr.jump) jump = true; run = !!pkr.run; if (pkr.slow) speed = 0.4; }
     else if (tp.y - feet > 1 && dist < 4) jump = true;
-    if (dist < 3 && !touchGoal) run = false;
+    if (dist < 2.2 && !touchGoal && !esc) run = false;
     if (jump && c && c.grounded) P.jumps++;
     P.last = { x: p.x, z: p.z };
     rt.autoMove = { x: dx * speed, z: dz * speed, jump, run };
