@@ -740,7 +740,7 @@ function angryNeighbour() {
   B.wall('Brick Left', 'z', -38, -14, -16, 0, H, T, C0, [{ c: -20, w: 1.6, h: 1.2, b: 1 }], brick);
   B.wall('Brick Right', 'z', -38, -14, 16, 0, H, T, C0, [{ c: -18, w: 1.4, h: 2.4, b: 0 }, { c: -34.5, w: 1.4, h: 1.2, b: 1 }], brick);
   door('Front Door', [0, 1.2, -14], [1.4, 2.4, 0.1], { locked: false });
-  B.box('Porch', [0, 0.15, -12.6], [5, 0.3, 2.6], '#8a6338'); B.box('Porch Roof', [0, 2.95, -12.8], [5, 0.15, 2.4], '#6e3b2f');
+  B.box('Porch', [0, 0.15, -12.6], [5, 0.3, 2.6], '#8a6338'); B.box('Porch Step', [0, 0.15, -10.7], [5, 0.3, 1.2], '#8a6338', null, { shape: 'ramp', rot: [0, 180, 0] }); B.box('Porch Roof', [0, 2.95, -12.8], [5, 0.15, 2.4], '#6e3b2f');
   const win = (n, pos, size) => { B.obj('Window Glass ' + n, [MR('cube', '#9fd8ff', { opacity: 0.35 }), COL(), { type: 'Breakable', strength: 5, pieces: 10, sound: 'crackle', loud: 3, message: 'window ' + n + ' broke' }], { position: pos, scale: size }); B.obj('BoardSpot' + n, [], { position: pos }); B.box('Board' + n, [pos[0], -60 - n * 3, pos[2]], [size[0] + 0.2, size[1] + 0.2, 0.12], '#8a6338', null, { mr: { pattern: 'planks' } }); };
   win(1, [-9.5, 1.6, -14], [2, 1.2, 0.05]); win(2, [9.5, 1.6, -14], [2, 1.2, 0.05]);
   zone('at neighbour', [0, 1.5, -26], [30, 2.5, 22]);
@@ -983,7 +983,7 @@ function angryNeighbour() {
   B.box('Top Roof', [5, L4 + 3.1, -34.5], [8.6, 0.2, 7.6], '#7c4333');
   B.box('Top Spire', [5, L4 + 4.6, -34.5], [6, 2.8, 6], '#7c4333', null, { shape: 'cone', noCol: true });
   B.box('Weather Vane', [5, L4 + 6.4, -34.5], [0.08, 1, 0.08], '#333', null, { noCol: true });
-  B.obj('TopSpot', [], { position: [3.5, L4 + 1.2, -33.5] }); B.obj('BoltTopSpot', [], { position: [2.4, L4 + 0.3, -36.8] }); B.obj('GrimsbyTopSpot', [], { position: [4.2, L4 + 0.4, -32.2] });
+  B.obj('TopSpot', [], { position: [3.5, L4 + 1.2, -33.5] }); B.obj('BoltTopSpot', [], { position: [2.4, L4 + 0.3, -36.8] }); B.obj('GrimsbyTopSpot', [], { position: [4.2, L4 + 1.3, -32.2] });
   B.obj('Star Lamp', [MR('cylinder', '#ffd23f', { style: 'shiny', glow: 1 }), COL(), { type: 'Interactable', prompt: 'Switch on the star lamp', range: 2.6 }, scr(beaconS)], { position: [2.5, L4 + 0.8, -34.5], scale: [1, 1.6, 1] });
   B.light('Top Light', [4, L4 + 2.4, -34.5], 'point', '#ffcf6a', 1.4, 9);
   B.box('Chimney', [-12.5, L3 + 1, -20], [1.2, 2, 1.2], '#a8574a', null, { mr: { pattern: 'bricks' } });
@@ -1022,11 +1022,11 @@ function angryNeighbour() {
   // traps he copies where he catches you
   B.obj('Bear Trap', [MR('cylinder', '#7f8c8d', { style: 'shiny' }), { type: 'Trap', radius: 0.8, seconds: 2.5, loud: 3, message: 'trapped', rearm: 10 }], { position: [0, -50, 0], scale: [0.9, 0.12, 0.9] });
   // ===== MR. GRIMSBY =====
-  B.obj('NeighbourHome', [], { position: [-11, 0.4, -19] });
-  B.obj('NeighbourRoute', [{ type: 'Path', points: [[-10, 0.4, -17], [0, 0.4, -18], [1.5, 0.4, -33], [-5.5, 0.4, -34.5], [1.5, 0.4, -33], [1.5, 0.4, -20], [0, 0.4, -15], [0, 0.4, -10], [8, 0.4, -10], [0, 0.4, -10], [0, 0.4, -15], [-9, 0.4, -22], [-9, 0.4, -27.5], [-9, 0.4, -22]], smooth: false, closed: true, show: false }]);
-  const nb = B.char('janitor', { as: 'monster', name: 'Neighbour', color: '#5b7bd5' }, [-11, 0.4, -19], 90);
+  B.obj('NeighbourHome', [], { position: [-11, 1.3, -19] });
+  B.obj('NeighbourRoute', [{ type: 'Path', points: [[-10, 0.4, -17], [0, 0.4, -18], [1.5, 0.4, -33], [-3.9, 0.4, -34.5], [1.5, 0.4, -33], [1.5, 0.4, -20], [0, 0.4, -15], [0, 0.4, -10], [8, 0.4, -10], [0, 0.4, -10], [0, 0.4, -15], [-9, 0.4, -22], [-9, 0.4, -27.5], [-9, 0.4, -22]], smooth: false, closed: true, show: false }]);
+  const nb = B.char('janitor', { as: 'monster', name: 'Neighbour', color: '#5b7bd5' }, [-11, 1.3, -19], 90);
   nb.tag = 'Enemy';
-  Object.assign(nb.components.find(c => c.type === 'AIBrain'), { start: 'WatchTV', smart: true, turnSpeed: 9, sight: 13, fov: 110, hearing: 12, eyeHeight: 0.6, states: [
+  Object.assign(nb.components.find(c => c.type === 'AIBrain'), { start: 'WatchTV', smart: true, unstick: true, doors: true, turnSpeed: 9, sight: 13, fov: 110, hearing: 12, eyeHeight: 0.6, states: [
     { name: 'Patrol', action: 'patrol', target: 'NeighbourRoute', speed: 2.2, anim: 'auto', text: '', rules: [{ when: 'sees', value: 0, then: 'goto', to: 'Chase' }, { when: 'hears', value: 0, then: 'goto', to: 'Search' }, { when: 'timer', value: 45, then: 'goto', to: 'GoTV' }] },
     { name: 'GoTV', action: 'goto', target: 'TVSpot', speed: 2.4, anim: 'auto', text: 'Time for my show…', rules: [{ when: 'sees', value: 0, then: 'goto', to: 'Chase' }, { when: 'arrived', value: 0, then: 'goto', to: 'WatchTV' }, { when: 'timer', value: 25, then: 'goto', to: 'WatchTV' }] },
     { name: 'WatchTV', action: 'idle', target: '', speed: 0, anim: 'sit', text: '', rules: [{ when: 'sees', value: 0, then: 'goto', to: 'Chase' }, { when: 'hears', value: 0, then: 'goto', to: 'Search' }, { when: 'timer', value: 30, then: 'goto', to: 'Patrol' }] },

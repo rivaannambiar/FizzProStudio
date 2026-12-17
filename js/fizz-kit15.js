@@ -1,0 +1,483 @@
+/*!
+ * Fizz Studio — kit 15:
+ *  - 🐒 Smarter Test Monkey: reads the game's scripts to work out what WINS the game (and what has to happen first),
+ *    then plans the steps; climbs up to high places with a stepping-stone parkour planner.
+ *  - 📺 Livestream mode (just for fun): a fake stream overlay with viewers, a chat that reacts to what you do,
+ *    a webcam or avatar facecam, and makeChatSay / chatSay from code. Uses the game's own AI key if it has one.
+ */
+(function (root) {
+'use strict';
+root.Fizz = root.Fizz || {};
+(root.Fizz.__modules = root.Fizz.__modules || []).push({ name: 'kit15', fn: FizzKit15Module });
+FizzKit15Module(root.Fizz);
+})(typeof window !== 'undefined' ? window : globalThis);
+
+function FizzKit15Module(Fizz) {
+  'use strict';
+  const K = Fizz.Kit, L = Fizz.Lang;
+  if (!K || !L || K.k15) return; K.k15 = true;
+  const T = () => Fizz.THREE || (Fizz.libs && Fizz.libs.THREE) || window.THREE;
+  const K3 = Fizz.Kit3 || (Fizz.Kit3 = {});
+
+  /* =====================================================================
+   * 🐒 THE MONKEY BRAIN: read the scripts, find the way to WIN
+   * ===================================================================== */
+  /** every handler in every script on every object: { o, trig, arg, body, vars } */
+  function handlers(rt) {
+    const out = [], fns = new Map();
+    for (const o of rt.objects) {
+      if (o.destroyed || !o.data) continue;
+      for (const c of o.data.components || []) {
+        if (c.type !== 'Script') continue;
+        const sc = (rt.project.scripts || []).find(x => x.id === c.script); if (!sc) continue;
+        const lines = String(sc.code || '').split('\n'), vars = {};
+        let cur = null;
+        for (const raw of lines) {
+          const line = raw.replace(/#.*$/, '');
+          if (!cur) {
+            const m = line.match(/^(when|every|function)\s+(.*)$/);
+            if (m) { cur = { o, kind: m[1], head: m[2].trim(), body: [] }; continue; }
+            const v = line.match(/^(?:global\s+)?(\w+)\s*=\s*"([^"]*)"\s*$/); if (v) vars[v[1]] = v[2];
+            continue;
+          }
+          if (/^end\s*$/.test(line)) { finish(cur); cur = null; continue; }
+          cur.body.push(line);
+        }
+        if (cur) finish(cur);
+        for (const k of Object.keys(c.vars || {})) if (typeof c.vars[k] === 'string') vars[k] = c.vars[k];
+        function finish(h) {
+          h.vars = vars; h.text = h.body.join('\n');
+          if (h.kind === 'function') { const fm = h.head.match(/^(\w+)/); if (fm) fns.set(fm[1].toLowerCase(), h); return; }
+          let trig = 'other', arg = '';
+          const hd = h.head;
+          let m;
+          if ((m = hd.match(/^touch\s+"([^"]+)"/i))) { trig = 'touch'; arg = m[1]; }
+          else if (/^(interact|used|use)\b/i.test(hd)) trig = 'interact';
+          else if ((m = hd.match(/^message\s+"([^"]+)"/i))) { trig = 'message'; arg = m[1]; }
+          else if (/^(clicked|tapped|click|tap)\b/i.test(hd)) trig = 'tap';
+          else if (/^start\b/i.test(hd)) trig = 'start';
+          else if (h.kind === 'every') trig = 'every';
+          h.trig = trig; h.arg = arg; out.push(h);
+        }
+      }
+    }
+    // pull function bodies into the handlers that call them (one level deep is plenty)
+    for (const h of out) { let extra = ''; for (const [name, f] of fns) if (f.o === h.o && new RegExp('\\b' + name + '\\s*\\(', 'i').test(h.text)) extra += '\n' + f.text; h.full = h.text + extra; }
+    return out;
+  }
+  const wins = h => /^\s*win\b/m.test(h.full);
+  const broadcastsOf = h => { const out = []; for (const m of h.full.matchAll(/broadcast\s+(?:"([^"]+)"|(\w+))/g)) { const v = m[1] || h.vars[m[2]]; if (v) out.push(v.toLowerCase()); } return out; };
+  const assignsOf = h => { const out = new Set(); for (const m of h.full.matchAll(/^\s*(\w+)\s*(?:=\s*\1\s*[+-]|\+=|-=)/gm)) out.add(m[1].toLowerCase()); for (const m of h.full.matchAll(/^\s*(\w+)\s*=\s*(yes|true|no|false)\b/gm)) out.add(m[1].toLowerCase()); return out; };
+  const conditionVars = h => { const out = new Set(); for (const m of h.full.matchAll(/^\s*(?:if|elif|while)\s+(.*)$/gm)) for (const w of m[1].matchAll(/\b([a-zA-Z_]\w*)\b/g)) out.add(w[1].toLowerCase()); for (const k of ['and', 'or', 'not', 'is', 'yes', 'no', 'true', 'false', 'nothing', 'player', 'time', 'has', 'count', 'distanceto', 'touching']) out.delete(k); return out; };
+  const visible = o => o && !o.destroyed && o.node && o.node.visible !== false && o.visibleFlag !== false;
+
+  /** Work out the steps to win: [{ o, goal: 'item'|'use'|'touch'|'keypad'|'tap'|'door', code, why }] */
+  K3.plan = function (rt) {
+    const k = rt.k3 = rt.k3 || {};
+    if (k.planCache && rt.time - k.planCache.t < 2) return k.planCache.steps;
+    const H = handlers(rt), steps = [], seen = new Set();
+    const comps = []; for (const e of rt.kit.entries) if (visible(e.o)) comps.push(e);
+    const add = (o, goal, why, x) => { if (!o || !visible(o)) return; const key = goal + ':' + o.id; if (seen.has(key)) return; seen.add(key); steps.push(Object.assign({ o, goal, why }, x || {})); };
+    const itemNamed = name => comps.find(e => e.c.type === 'Item' && L.sameText(e.c.name || e.o.name, name));
+    const satisfyItem = (name, depth, why) => { const it = itemNamed(name); if (it) add(it.o, 'item', why || 'needs the ' + name); };
+    const satisfyMessage = (msg, depth) => {
+      if (depth > 7) return; msg = msg.toLowerCase();
+      // 1. parts that send this message
+      for (const e of comps) {
+        const m = String(e.c.message || '').toLowerCase(); if (!m || m !== msg) continue;
+        const t = e.c.type;
+        if (t === 'Item') add(e.o, 'item', 'sends "' + msg + '"');
+        else if (t === 'ItemLock') { satisfyItem(e.c.item, depth + 1, 'the ' + e.o.name + ' needs it'); add(e.o, 'use', 'sends "' + msg + '"'); }
+        else if (t === 'Keypad') add(e.o, 'keypad', 'sends "' + msg + '"', { code: String(e.c.code || '') });
+        else if (e.spec && e.spec.interact) add(e.o, 'use', 'sends "' + msg + '"');
+        else add(e.o, 'touch', 'sends "' + msg + '"');
+      }
+      // 2. scripts that broadcast it
+      for (const h of H) if (broadcastsOf(h).includes(msg)) satisfyHandler(h, depth + 1);
+    };
+    const satisfyVars = (vars, depth, self) => {
+      for (const h of H) { if (h === self) continue; const a = assignsOf(h); for (const v of vars) if (a.has(v)) { satisfyHandler(h, depth + 1); break; } }
+    };
+    const busy = new Set();
+    function satisfyHandler(h, depth) {
+      if (depth > 7 || busy.has(h)) return; busy.add(h);
+      // first the things this script checks ("if has('Key')", "if pages >= 7", "if step == 3"), so they're done before it
+      for (const m of h.full.matchAll(/has\(\s*"([^"]+)"\s*\)/g)) satisfyItem(m[1], depth + 1);
+      if (h.trig !== 'start' && h.trig !== 'every') { const cv = conditionVars(h); if (cv.size) satisfyVars(cv, depth + 1, h); }
+      if (h.trig === 'touch' && /player/i.test(h.arg)) add(h.o, 'touch', 'its script does something when you touch it');
+      else if (h.trig === 'interact') add(h.o, 'use', 'its script runs when you press E');
+      else if (h.trig === 'tap') add(h.o, 'tap', 'its script runs when you tap it');
+      else if (h.trig === 'message') satisfyMessage(h.arg, depth);
+      else if (h.trig === 'start' || h.trig === 'every') satisfyVars(conditionVars(h), depth, h);
+      busy.delete(h);
+    }
+    // things in the way: a gate/door/wall near the goal whose script moves, hides or destroys it ("when message "open gate" → glideTo …")
+    const OPENS = /^\s*(glideTo|moveTo|slideTo|destroy|hide|fadeOut|open|disable|setVisible|setComponent|move)\b|\.(visible|solid|y)\s*=|collider\s*(off|=\s*(no|false))/m;
+    const winners = H.filter(wins);
+    for (const h of winners) {
+      const wp = rt.posOf(h.o);
+      for (const g of H) {
+        if (g === h || g.trig === 'touch' || !OPENS.test(g.full) || wins(g)) continue;
+        const gp = rt.posOf(g.o), near = Math.hypot(gp.x - wp.x, gp.z - wp.z) < 25, named = /gate|door|barrier|wall|bars|block|lock|fence|exit|vault/i.test(g.o.name || '');
+        if (near && named && g.o !== h.o) { if (K3.log && !k.planLogged) K3.log(rt, '🧠 "' + g.o.name + '" is in the way of "' + h.o.name + '": working out how to open it'); satisfyHandler(g, 1); }
+      }
+      satisfyHandler(h, 0);
+    }
+    k.planLogged = true;
+    // locked doors whose key is lying around: get the key, open the door
+    for (const e of comps) {
+      if (e.c.type !== 'Door' || !e.st || !e.st.locked) continue;
+      if (e.c.key && itemNamed(e.c.key)) { satisfyItem(e.c.key, 1, 'opens the ' + e.o.name); add(e.o, 'door', 'locked with the ' + e.c.key); continue; }
+      const pad = comps.find(x => x.c.type === 'Keypad' && /door/i.test(x.c.success || '') && L.sameText(x.c.target || '', e.o.name));
+      if (pad) add(pad.o, 'keypad', 'unlocks the ' + e.o.name + ' (code ' + pad.c.code + ')', { code: String(pad.c.code || '') });
+    }
+    k.planCache = { t: rt.time, steps };
+    return steps;
+  };
+  /** which planned step to do next (nearest one that isn't done yet) */
+  K3.planPick = function (rt, P, p) {
+    const steps = K3.plan(rt); if (!steps.length) return null;
+    P.done = P.done || new Set();
+    const now = rt.time, fresh = o => !P.tried.has(o) || now - P.tried.get(o) > 20;
+    // items first (they unlock things), then the rest in plan order
+    const left = steps.filter(s => visible(s.o) && !P.done.has(s.goal + ':' + s.o.id) && fresh(s.o) && !(s.goal === 'door' && (() => { const d = K.entry(s.o, 'Door'); return d && d.st && (d.st.open || d.st.target === 1); })()));
+    if (!left.length) return null;
+    const firstKind = left.find(s => s.goal === 'item') ? 'item' : null;
+    const pool = firstKind ? left.filter(s => s.goal === 'item') : [left[0]];
+    let best = pool[0], bd = Infinity;
+    for (const s of pool) { const q = rt.posOf(s.o); const d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 3; if (d < bd) { bd = d; best = s; } }
+    if (P.lastWhy !== best.o.id + best.goal) { P.lastWhy = best.o.id + best.goal; if (K3.log) K3.log(rt, '🧠 Read the code: "' + best.o.name + '" ' + best.why); }
+    return { o: best.o, goal: best.goal === 'touch' ? 'goal' : best.goal === 'keypad' ? 'use' : best.goal, code: best.code, step: best };
+  };
+
+  /* ---------- 🧗 parkour: hop from box to box to reach high places */
+  const inXZ = (S, x, z, m) => x > S.min.x - m && x < S.max.x + m && z > S.min.z - m && z < S.max.z + m;
+  K3.parkour = function (rt, P, p, feet, tp, c) {
+    const jh = (c && c.jumpHeight) || 1.6, grounded = !c || c.grounded;
+    if (tp.y - feet < 0.9 && !(P.pk && P.pk.route && P.pk.i > 0)) { P.pk = null; return null; }
+    if (!P.pk || P.pk.target !== P.target || (grounded && rt.time - P.pk.t > 8)) P.pk = buildParkour(rt, p, feet, tp, jh, P.target);
+    const pk = P.pk, route = pk && pk.route; if (!route || !route.length) return pk && pk.support ? pushBox(rt, P, p, feet, jh, pk, c) : null;
+    // which stone am I standing on? (only decided while on the ground, so a jump doesn't skip a stone)
+    if (grounded) {
+      let on = -1, onRamp = -1;
+      for (let k = route.length - 1; k >= 0; k--) {
+        const S = route[k];
+        if (S.ramp) { if (inXZ(S, p.x, p.z, 0.2) && feet > S.bottom + 0.15) { if (feet > S.top - 0.5) { on = k; break; } onRamp = k; } continue; }
+        if (Math.abs(feet - S.top) < 0.35 && inXZ(S, p.x, p.z, 0.35)) { on = k; break; }
+      }
+      const was = pk.i || 0;
+      pk.i = on >= 0 ? on + 1 : onRamp >= 0 ? onRamp : feet < route[0].bottom + 0.4 ? 0 : was;
+      pk.onRamp = on < 0 && onRamp >= 0;
+      if (on < 0 && onRamp < 0 && was > 0 && feet < route[0].bottom + 0.4) { pk.falls = (pk.falls || 0) + 1; if (pk.falls > 4) { P.pk = null; P.t = 0; return null; } }
+    }
+    const i = pk.i || 0;
+    if (i >= route.length) return null; // on the last stone: walk to the target
+    const N = route[i];
+    if (P.pkLog !== N.o.id + ':' + i) { P.pkLog = N.o.id + ':' + i; if (K3.log) K3.log(rt, (N.ramp ? '🧗 Parkour: walking up "' : '🧗 Parkour: jumping onto "') + N.o.name + '" (' + (i + 1) + '/' + route.length + ')'); }
+    if (N.ramp) {
+      // line up with the low end, then run up to the high end
+      const R = N.ramp, dx = R.high.x - R.low.x, dz = R.high.z - R.low.z, L2 = Math.hypot(dx, dz) || 1, ux = dx / L2, uz = dz / L2;
+      const rx = p.x - R.low.x, rz = p.z - R.low.z, along = rx * ux + rz * uz, side = Math.abs(rx * uz - rz * ux);
+      const lined = pk.onRamp || (side < R.halfW * 0.7 && along > -2.5);
+      const aim = lined ? { x: R.high.x + ux * 0.6, z: R.high.z + uz * 0.6 } : { x: R.low.x - ux * 1.2, z: R.low.z - uz * 1.2 };
+      return { wp: new L.Vec(aim.x, p.y, aim.z), jump: grounded && lined && !pk.onRamp && N.bottom > feet + 0.3 && along > -1, run: true, near: lined || i > 0 || Math.hypot(aim.x - p.x, aim.z - p.z) < 3 };
+    }
+    const cx = (N.min.x + N.max.x) / 2, cz = (N.min.z + N.max.z) / 2, w = N.max.x - N.min.x, d = N.max.z - N.min.z;
+    // aim for the middle of small stones, a spot 0.7 m inside big ones
+    const ins = Math.min(0.7, w / 2, d / 2);
+    const wx = w < 2.6 ? cx : Math.min(Math.max(p.x, N.min.x + ins), N.max.x - ins), wz = d < 2.6 ? cz : Math.min(Math.max(p.z, N.min.z + ins), N.max.z - ins);
+    const gap = Math.hypot(Math.max(N.min.x - p.x, 0, p.x - N.max.x), Math.max(N.min.z - p.z, 0, p.z - N.max.z));
+    const up = N.top - feet, jump = grounded && up > 0.15 && gap < (up > jh * 0.7 ? 0.7 : 1.0);
+    return { wp: new L.Vec(wx, p.y, wz), jump, run: gap > 1.6 || (up > 0.2 && gap > 0.6), near: gap < 3 || i > 0 };
+  };
+  /** 📦 no way up? push a box next to the tall thing, then climb box → top */
+  function pushBox(rt, P, p, feet, jh, pk, c) {
+    const sup = pk.support, reach = jh - 0.12, need = sup.top - feet;
+    if (!pk.box) {
+      if (pk.noBox) return null;
+      let best = null, bd = Infinity;
+      for (const o of rt.objects) {
+        if (o.destroyed || o.isPlayer || !o.body || !o.dynamic || !o.shapeInfo || o.shapeInfo.kind === 'sphere' || o.isTrigger || !visible(o)) continue;
+        if (o.kitEntries && o.kitEntries.some(e => /AIBrain|Chaser|Item/.test(e.c.type))) continue;
+        rt.updateOBB(o); const b = o.aabb, h = b.max.y - b.min.y, w = Math.min(b.max.x - b.min.x, b.max.z - b.min.z);
+        if (h > reach || need - h > reach || w < 0.6 || w > 3) continue;
+        const q = rt.posOf(o), d = Math.hypot(q.x - (sup.min.x + sup.max.x) / 2, q.z - (sup.min.z + sup.max.z) / 2);
+        if (d < bd && d < 90) { bd = d; best = o; }
+      }
+      if (!best) { pk.noBox = true; if (K3.log) K3.log(rt, '🤷 No box to push near "' + sup.o.name + '"'); return null; }
+      pk.box = best; pk.pushT = rt.time; if (K3.log) K3.log(rt, '📦 Pushing "' + best.name + '" over to "' + sup.o.name + '" to climb up');
+    }
+    const box = pk.box; if (box.destroyed) { pk.box = null; return null; }
+    rt.updateOBB(box); const bb = box.aabb, B = rt.posOf(box), half = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;
+    // the spot: right against the tall thing, on the side nearest the box
+    const cx = Math.min(Math.max(B.x, sup.min.x), sup.max.x), cz = Math.min(Math.max(B.z, sup.min.z), sup.max.z);
+    let ox = B.x - cx, oz = B.z - cz; if (Math.abs(ox) > Math.abs(oz)) { ox = Math.sign(ox); oz = 0; } else { oz = Math.sign(oz) || 1; ox = 0; }
+    const G = { x: ox ? (ox > 0 ? sup.max.x : sup.min.x) + ox * (half + 0.05) : Math.min(Math.max(B.x, sup.min.x + half), sup.max.x - half), z: oz ? (oz > 0 ? sup.max.z : sup.min.z) + oz * (half + 0.05) : Math.min(Math.max(B.z, sup.min.z + half), sup.max.z - half) };
+    const left = Math.hypot(G.x - B.x, G.z - B.z);
+    if (left < 0.45 || rt.time - pk.pushT > 70) { if (K3.log) K3.log(rt, left < 0.45 ? '📦 Box in place, climbing!' : '😓 Gave up pushing'); P.pk = null; if (left >= 0.45) { P.t = 0; } return null; }
+    // which way should the box go next? (around walls, using the floor map)
+    pk.bpT = (pk.bpT || 0) - 1 / 60;
+    if (!pk.bpath || pk.bpT <= 0) { try { pk.bpath = K.nav(rt, undefined, true).find(B, new L.Vec(G.x, B.y, G.z)); } catch (e) { pk.bpath = null; } pk.bpT = 1; }
+    let nx = G.x, nz = G.z; if (pk.bpath && pk.bpath.length) { while (pk.bpath.length > 1 && Math.hypot(pk.bpath[0].x - B.x, pk.bpath[0].z - B.z) < 1) pk.bpath.shift(); nx = pk.bpath[0].x; nz = pk.bpath[0].z; }
+    let ux = nx - B.x, uz = nz - B.z; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+    const bx = B.x - ux * (half + 0.75), bz = B.z - uz * (half + 0.75), toBehind = Math.hypot(bx - p.x, bz - p.z);
+    const dotAhead = ((p.x - B.x) * ux + (p.z - B.z) * uz);
+    if (toBehind > 0.6 && !(dotAhead < -half && Math.abs((p.x - B.x) * uz - (p.z - B.z) * ux) < half * 0.8)) {
+      // walk round to the back of the box (go wide so we don't shove it the wrong way)
+      const sx = p.x - B.x, sz = p.z - B.z, sideSign = (sx * uz - sz * ux) >= 0 ? 1 : -1;
+      const wide = dotAhead > -half ? { x: B.x - uz * sideSign * (half + 1.3) - ux * (half + 0.4), z: B.z + ux * sideSign * (half + 1.3) - uz * (half + 0.4) } : { x: bx, z: bz };
+      return { wp: new L.Vec(wide.x, p.y, wide.z), jump: false, run: toBehind > 4, near: toBehind < 6 };
+    }
+    return { wp: new L.Vec(B.x + ux * 3, p.y, B.z + uz * 3), jump: false, run: false, near: true };
+  }
+  function buildParkour(rt, p, feet, tp, jh, target) {
+    const out = { t: rt.time, target, route: null, i: 0 };
+    const THREE = T(), lo = feet - 0.5, hi = tp.y + 1.2, minX = Math.min(p.x, tp.x) - 25, maxX = Math.max(p.x, tp.x) + 25, minZ = Math.min(p.z, tp.z) - 25, maxZ = Math.max(p.z, tp.z) + 25;
+    const S = [];
+    for (const o of rt.objects) {
+      if (o.destroyed || o.isPlayer || !o.body || o.isTrigger || !o.shapeInfo || o === target || !visible(o)) continue;
+      if (o.kitEntries && o.kitEntries.some(e => /AIBrain|Chaser|Damage|Hazard/.test(e.c.type))) continue;
+      rt.updateOBB(o); const b = o.aabb; if (!b) continue;
+      const top = b.max.y; if (top < lo || top > hi) continue;
+      if (b.max.x < minX || b.min.x > maxX || b.max.z < minZ || b.min.z > maxZ) continue;
+      const w = b.max.x - b.min.x, d = b.max.z - b.min.z;
+      if (w < 0.45 || d < 0.45 || w > 30 || d > 30) continue;
+      const st = { o, top, bottom: b.min.y, min: { x: b.min.x, z: b.min.z }, max: { x: b.max.x, z: b.max.z } };
+      if (o.shapeInfo.kind === 'ramp' && THREE) {
+        // the ramp's high end is its local +z side
+        const q = new THREE.Quaternion(); o.node.getWorldQuaternion(q); const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(q); dir.y = 0; const dl = Math.hypot(dir.x, dir.z) || 1; dir.x /= dl; dir.z /= dl;
+        const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, hd = Math.abs(dir.x) * w / 2 + Math.abs(dir.z) * d / 2, hw = Math.abs(dir.z) * w / 2 + Math.abs(dir.x) * d / 2;
+        st.ramp = { low: { x: cx - dir.x * hd, z: cz - dir.z * hd }, high: { x: cx + dir.x * hd, z: cz + dir.z * hd }, halfW: hw };
+      } else st.bottom = top;
+      S.push(st);
+      if (S.length > 500) break;
+    }
+    // only climb when the target is really up high (sits on something tall, or floats out of reach)
+    const support = S.find(st => !st.ramp && inXZ(st, tp.x, tp.z, 0.2) && st.top <= tp.y + 0.2 && st.top > feet + 0.6);
+    if (!support && tp.y - feet < 1.75) return out;
+    out.support = support || null; out.feet = feet;
+    const boxGap = (a, x, z) => Math.hypot(Math.max(a.min.x - x, 0, x - a.max.x), Math.max(a.min.z - z, 0, z - a.max.z));
+    const gapOf = (a, b) => Math.hypot(Math.max(b.min.x - a.max.x, 0, a.min.x - b.max.x), Math.max(b.min.z - a.max.z, 0, a.min.z - b.max.z));
+    const reach = jh - 0.12, far = 2.4;
+    // can you get from stone a (or the floor) onto stone b?
+    const link = (a, b) => {
+      if (b.ramp) { // walk onto its low end
+        if (b.bottom - (a ? a.top : feet) > reach) return false;
+        if (!a) return true;
+        const from = a.ramp ? a.ramp.high : null;
+        return from ? Math.hypot(from.x - b.ramp.low.x, from.z - b.ramp.low.z) < far + 1 : boxGap(a, b.ramp.low.x, b.ramp.low.z) < far;
+      }
+      const up = b.top - (a ? a.top : feet); if (up > reach || up < -3) return false; if (!a) return up > 0.2;
+      return a.ramp ? boxGap(b, a.ramp.high.x, a.ramp.high.z) < far : gapOf(a, b) < far;
+    };
+    // goal stones: the target sits on it, or you can jump from it to the target
+    const tq = { min: { x: tp.x - 0.3, z: tp.z - 0.3 }, max: { x: tp.x + 0.3, z: tp.z + 0.3 } };
+    const isGoal = s => (gapOf(s, tq) < 0.4 && tp.y - s.top < 2.2 && tp.y - s.top > -0.6) || (gapOf(s, tq) < 1.6 && tp.y - s.top < jh + 0.4 && tp.y - s.top > -1.5) || (s.ramp && Math.hypot(s.ramp.high.x - tp.x, s.ramp.high.z - tp.z) < 1.8 && tp.y - s.top < jh);
+    // breadth-first search from the floor you're standing on
+    const prev = new Map(), q = [];
+    for (const s of S) if (link(null, s)) { prev.set(s, null); q.push(s); }
+    let goal = null;
+    while (q.length) { const a = q.shift(); if (isGoal(a)) { goal = a; break; } for (const b of S) { if (prev.has(b) || !link(a, b)) continue; prev.set(b, a); q.push(b); } }
+    if (!goal) { if (K3.log && support) K3.log(rt, '🤔 Can\'t jump up onto "' + support.o.name + '": looking for a box to push over'); return out; }
+    const route = []; for (let s = goal; s; s = prev.get(s)) route.unshift(s);
+    out.route = route;
+    if (K3.log) K3.log(rt, '🧗 Parkour plan: ' + route.map(s => s.o.name).join(' → '));
+    return out;
+  }
+
+  /* =====================================================================
+   * 📺 LIVESTREAM MODE (just for fun)
+   * ===================================================================== */
+  const LS = 'fizz.live';
+  const liveCfg = () => { try { return Object.assign({ on: false, cam: 'avatar', name: 'You', ai: true }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { on: false, cam: 'avatar', name: 'You', ai: true }; } };
+  const saveCfg = c => { try { localStorage.setItem(LS, JSON.stringify(c)); } catch (e) { /* private mode */ } };
+  K.liveSettings = liveCfg; K.saveLiveSettings = saveCfg;
+  const NAMES = ['Vortrox92', 'PixelPanda', 'noodle_king', 'xXBlockyXx', 'CaptainCrunchy', 'zoomzoom7', 'lil_potato', 'GamerGran', 'SirLaggalot', 'wobbleface', 'Tacocat_44', 'MegaMango', 'BananaBoss', 'frostbyte', 'NotABot', 'sneaky_pete', 'Captain_Bean', 'MooseOnTheLoose', 'quackers', 'TurboTurtle', 'glitchy_gus', 'sockmonster', 'DinoNuggie', 'pancake_pilot', 'yeet_master', 'cloud9', 'BigChungo', 'skrrt_skrrt', 'mint_chip', 'robo_raccoon'];
+  const COLORS = ['#ff6b6b', '#ffd23f', '#5cc8ff', '#3ddc84', '#ff9d2e', '#b38cff', '#ff6fb5', '#2ec4b6'];
+  const POOL = {
+    idle: ['hi chat', 'first!!', 'yooo', 'W stream', 'whats this game called', 'the graphics are crazy', 'hello from Brazil 🇧🇷', 'i love this streamer', 'lets gooo', 'is this a new game?', 'bro is cooking', 'what are we doing today', 'can you say hi to me', 'chat is so fast today', 'no way', '😂😂😂', '🔥🔥🔥', 'lol', 'POGGERS', 'this is peak'],
+    still: ['bro is AFK??', 'hello??', 'did he fall asleep', 'MOVE 😭', 'is the stream frozen', 'go go go', 'chat he is thinking', 'loading…'],
+    run: ['SPEED', 'zoom zoom', 'bro is sprinting 💨', 'run forrest run', 'so fast'],
+    jump: ['jump jump jump', 'parkour!!', 'bro thinks hes a frog 🐸', 'nice jump', 'BUNNY HOP'],
+    fall: ['💀💀💀', 'he fell lmao', 'ouch', 'gravity said no', 'RIP knees'],
+    chase: ['RUN RUN RUN', 'BEHIND YOU!!!', 'HE\'S RIGHT THERE', 'bro is getting chased 😱', 'HIDE', 'LOOK BEHIND YOU', 'NOOOO', 'he\'s gonna get you', 'GO GO GO GO'],
+    caught: ['F', 'F in chat', 'RIP 💀', 'nooooo', 'L', 'he got you 😭', 'unlucky', 'skill issue 😂', 'press F'],
+    lose: ['GG 💀', 'try again!!', 'F', 'so close', 'run it back'],
+    win: ['GG!!!', 'W W W W', 'LETS GOOOO', 'CLUTCH', 'HE DID IT', '🏆🏆🏆', 'insane', 'GOAT', 'gg ez'],
+    item: ['ooh what\'s that', 'nice loot', 'he got it!', 'W item', 'what does it do??'],
+    near: ['look at the %', 'press E on the %!', 'what\'s that % for', 'go to the %', 'the % is sus 🤨'],
+    msg: ['what was that??', 'did you hear that', 'huh?', 'chat what happened', '👀'],
+    hint: ['chat says: %', 'bro just %', 'we gotta %', '% LETS GO'],
+    sub: ['just subscribed! 🎉', 'subscribed for 3 months!', 'is now a member! ⭐'],
+    tip: ['donated 5 coins: "do a flip"', 'donated 10 coins: "say hi to my mom"', 'donated 2 coins: "jump 10 times"', 'donated 50 coins: "W streamer"']
+  };
+  const rnd = a => a[Math.floor(Math.random() * a.length)];
+  function liveCss() {
+    if (document.getElementById('fz15css')) return; const st = document.createElement('style'); st.id = 'fz15css';
+    st.textContent = `.fz15{position:absolute;right:10px;top:110px;width:270px;bottom:120px;z-index:60;pointer-events:none;display:flex;flex-direction:column;gap:6px;font:700 13px "Nunito",sans-serif}
+.fz15 .bar{display:flex;gap:6px;align-items:center;background:#000a;color:#fff;border-radius:10px;padding:6px 10px}.fz15 .live{background:#e53935;color:#fff;border-radius:6px;padding:1px 7px;font-weight:900;animation:fz15p 1.2s infinite}
+@keyframes fz15p{50%{opacity:.6}}.fz15 .chat{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;background:linear-gradient(#0000 30%,#0008);border-radius:10px;padding:8px}
+.fz15 .m{color:#fff;text-shadow:0 1px 2px #000;line-height:1.25;word-wrap:break-word;animation:fz15in .2s}.fz15 .m b{margin-right:4px}.fz15 .m.al{background:#7c4dffcc;border-radius:8px;padding:4px 6px}
+@keyframes fz15in{from{transform:translateX(20px);opacity:0}}.fz15cam{position:absolute;left:12px;bottom:90px;width:200px;height:150px;border-radius:14px;overflow:hidden;border:3px solid #e53935;z-index:60;background:#222;pointer-events:none;display:flex;align-items:center;justify-content:center}
+.fz15cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}.fz15cam .face{font-size:84px;transition:transform .2s}.fz15cam .tag{position:absolute;left:6px;bottom:6px;background:#000a;color:#fff;font:800 12px "Nunito",sans-serif;border-radius:6px;padding:2px 6px}
+.fz15 .goal{height:8px;background:#ffffff33;border-radius:5px;overflow:hidden}.fz15 .goal i{display:block;height:100%;background:linear-gradient(90deg,#ff6fb5,#ffd23f);width:0}`;
+    document.head.appendChild(st);
+  }
+  /** turn the stream overlay on or off for this game */
+  K.live = function (rt, on) {
+    const k = rt.k15 = rt.k15 || {};
+    if (!on) { if (k.el) k.el.remove(); if (k.cam) k.cam.remove(); if (k.stream) k.stream.getTracks().forEach(t => t.stop()); k.on = false; k.el = k.cam = k.stream = null; return; }
+    if (k.on || !rt.kit || !rt.kit.ui) return; k.on = true; liveCss();
+    const cfg = liveCfg(); k.cfg = cfg;
+    k.viewers = 80 + Math.floor(Math.random() * 400); k.subs = 0; k.queue = []; k.t = 0; k.start = rt.time; k.flood = null; k.seenNear = new Set(); k.lastEvt = {};
+    const el = document.createElement('div'); el.className = 'fz15';
+    el.innerHTML = '<div class="bar"><span class="live">● LIVE</span><span class="vw">👁 0</span><span class="tm" style="margin-left:auto">0:00</span></div><div class="bar" style="flex-direction:column;align-items:stretch;gap:3px"><span class="gl">🎯 Follower goal</span><div class="goal"><i></i></div></div><div class="chat"></div>';
+    rt.kit.ui.appendChild(el); k.el = el; k.chat = el.querySelector('.chat');
+    if (cfg.cam !== 'none') {
+      const cam = document.createElement('div'); cam.className = 'fz15cam'; cam.innerHTML = '<div class="face">😀</div><div class="tag">🎥 ' + (cfg.name || 'You') + '</div>'; rt.kit.ui.appendChild(cam); k.cam = cam; k.face = cam.querySelector('.face');
+      if (cfg.cam === 'webcam' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 }, audio: false }).then(s => { if (!k.on) { s.getTracks().forEach(t => t.stop()); return; } k.stream = s; const v = document.createElement('video'); v.autoplay = true; v.muted = true; v.playsInline = true; v.srcObject = s; k.face.replaceWith(v); k.face = null; }).catch(() => { push(rt, { who: 'Fizz', text: '(no webcam: showing your avatar instead)', al: true }); });
+      }
+    }
+    push(rt, { who: rnd(NAMES), text: 'first!!' }); push(rt, { who: rnd(NAMES), text: 'hi ' + (cfg.name || 'streamer') + '!!' });
+  };
+  function push(rt, m) {
+    const k = rt.k15; if (!k || !k.chat) return;
+    const d = document.createElement('div'); d.className = 'm' + (m.al ? ' al' : '');
+    const b = document.createElement('b'); b.textContent = m.who + ':'; b.style.color = m.color || COLORS[Math.abs(hash(m.who)) % COLORS.length];
+    d.appendChild(b); d.appendChild(document.createTextNode(' ' + m.text)); k.chat.appendChild(d);
+    while (k.chat.children.length > 14) k.chat.firstChild.remove();
+  }
+  function hash(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return h; }
+  /** chat-ify a line: random caps, emoji, repeats, little typos (so 20 people saying it doesn't look copy-pasted) */
+  function vary(s) {
+    let t = String(s); const r = Math.random();
+    if (r < 0.15) t = t.toUpperCase(); else if (r < 0.25) t = t.toLowerCase();
+    if (Math.random() < 0.2) t += ' ' + rnd(['!!', '!!!', '😱', '😂', '💀', '🔥', '👀', 'lol']);
+    if (Math.random() < 0.08) t = t + ' ' + t;
+    if (Math.random() < 0.08 && t.length > 4) { const i = 1 + Math.floor(Math.random() * (t.length - 2)); t = t.slice(0, i) + t[i + 1] + t[i] + t.slice(i + 2); }
+    return t;
+  }
+  /** "makeChatSay a, b, c": for a few seconds most of chat says these (with little changes) */
+  K.chatFlood = function (rt, lines, secs) {
+    const k = rt.k15; if (!k || !k.on) return;
+    const lst = lines.map(x => L.toText(x)).filter(Boolean); if (!lst.length) return;
+    k.flood = { lines: lst, until: rt.time + (secs || 4) }; k.viewers += 5 + Math.floor(Math.random() * 20);
+  };
+  K.chatSay = function (rt, text, who) { const k = rt.k15; if (!k || !k.on) return; push(rt, { who: who ? L.toText(who) : rnd(NAMES), text: L.toText(text) }); };
+  function say(rt, pool, rep) { const k = rt.k15; const t = rnd(POOL[pool] || POOL.idle); push(rt, { who: rnd(NAMES), text: vary(rep ? t.replace('%', rep) : t) }); k.lastPool = pool; }
+  function event(rt, kind, rep, n) { const k = rt.k15; if (!k || !k.on) return; if (rt.time - (k.lastEvt[kind] || -99) < (kind === 'chase' ? 6 : 3)) return; k.lastEvt[kind] = rt.time; k.burst = { pool: kind, rep, left: n || 3 + Math.floor(Math.random() * 4) }; k.viewers += kind === 'win' ? 300 : kind === 'chase' ? 40 : 8; if (k.face) k.face.textContent = { chase: '😱', caught: '😭', lose: '😭', win: '🤩', fall: '😵', item: '😮', jump: '😆', near: '🤔', msg: '😳' }[kind] || '😀'; }
+  K.liveEvent = (rt, kind, rep) => event(rt, kind, rep);
+
+  K.hook('start', rt => {
+    if (!rt.kit || !rt.kit.ui || rt.opts.isEditorView) return;
+    const cfg = liveCfg(); if (cfg.on) K.live(rt, true);
+    // listen for game events
+    if (!rt.vm || rt._k15wrap) return; rt._k15wrap = true;
+    const bc = rt.vm.broadcast.bind(rt.vm);
+    rt.vm.broadcast = function (m, ...a) { const k = rt.k15; if (k && k.on && Math.random() < 0.35 && !/^(guards|story|spotted|duck|hoop)/i.test(String(m))) event(rt, 'msg'); if (k && k.on && /caught/i.test(String(m))) event(rt, 'caught'); if (k && k.on && /spotted|chase/i.test(String(m))) event(rt, 'chase'); return bc(m, ...a); };
+    const end = rt.endGame.bind(rt);
+    rt.endGame = function (won, text) { if (rt.k15 && rt.k15.on) { event(rt, won ? 'win' : 'lose'); for (let i = 0; i < 6; i++) setTimeout(() => say(rt, won ? 'win' : 'lose'), i * 250); } return end(won, text); };
+  });
+  K.hook('dispose', rt => { if (rt.k15) K.live(rt, false); });
+  K.hook('post', (rt, dt) => {
+    const k = rt.k15; if (!k || !k.on || !rt.player || rt.player.destroyed) return;
+    const pl = rt.player, c = pl.ctrl, p = rt.posOf(pl);
+    // what is the streamer doing?
+    k.sense = (k.sense || 0) - dt;
+    if (k.sense <= 0) {
+      k.sense = 0.5;
+      const v = pl.body ? Math.hypot(pl.body.velocity.x, pl.body.velocity.z) : 0;
+      k.stillT = v < 0.3 ? (k.stillT || 0) + 0.5 : 0;
+      if (k.stillT > 12) { event(rt, 'still'); k.stillT = 0; }
+      if (c && v > (c.walkSpeed || 4) * 1.2 && Math.random() < 0.15) event(rt, 'run');
+      if (k.lastY !== undefined && k.lastY - p.y > 4 && c && c.grounded) event(rt, 'fall');
+      if (c && c.grounded) k.lastY = p.y;
+      if (c && !c.grounded && Math.random() < 0.1) event(rt, 'jump');
+      // enemies close by and coming for you
+      for (const e of rt.kit.entries) { if (e.c.type !== 'AIBrain' || !e.st || !e.st.state || e.off) continue; if (/chase/i.test(e.st.state.action || '') || /chase/i.test(e.st.state.name || '')) { const q = rt.posOf(e.o); if (Math.hypot(q.x - p.x, q.z - p.z) < 14) { event(rt, 'chase'); break; } } }
+      // interesting things nearby
+      for (const e of rt.kit.entries) { if (!e.spec || !e.spec.interact || k.seenNear.has(e.o.id) || e.o.destroyed) continue; const q = rt.posOf(e.o); if (Math.hypot(q.x - p.x, q.z - p.z, q.y - p.y) < 3.5) { k.seenNear.add(e.o.id); if (Math.random() < 0.5) event(rt, 'near', e.o.name, 2); break; } }
+      // items in the bag
+      const inv = K.inv ? K.inv(rt) : null, n = inv ? inv.items.reduce((s, x) => s + (x.count || 1), 0) : 0;
+      if (k.items !== undefined && n > k.items) event(rt, 'item');
+      k.items = n;
+    }
+    // viewers drift, followers trickle in
+    k.vt = (k.vt || 0) - dt;
+    if (k.vt <= 0) {
+      k.vt = 1.5; k.viewers = Math.max(12, Math.round(k.viewers * (0.985 + Math.random() * 0.03) + (Math.random() < 0.5 ? 1 : -1) * Math.random() * 4));
+      const vw = k.el.querySelector('.vw'), tm = k.el.querySelector('.tm'), s = Math.floor(rt.time - k.start);
+      vw.textContent = '👁 ' + k.viewers.toLocaleString(); tm.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      if (Math.random() < 0.05) { k.subs++; push(rt, { who: rnd(NAMES), text: rnd(POOL.sub), al: true }); }
+      else if (Math.random() < 0.02) push(rt, { who: rnd(NAMES), text: rnd(POOL.tip), al: true });
+      const goal = 10 + Math.floor(k.subs / 10) * 10; k.el.querySelector('.gl').textContent = '🎯 Follower goal: ' + k.subs + ' / ' + goal; k.el.querySelector('.goal i').style.width = Math.min(100, k.subs / goal * 100) + '%';
+    }
+    // the chat itself
+    k.t -= dt;
+    if (k.t <= 0) {
+      const busy = k.flood && rt.time < k.flood.until;
+      k.t = busy ? 0.12 + Math.random() * 0.15 : k.burst ? 0.25 + Math.random() * 0.3 : 0.9 + Math.random() * 1.6;
+      if (busy && Math.random() < 0.85) push(rt, { who: rnd(NAMES), text: vary(rnd(k.flood.lines)) });
+      else if (k.queue.length) push(rt, { who: rnd(NAMES), text: k.queue.shift() });
+      else if (k.burst && k.burst.left > 0) { say(rt, k.burst.pool, k.burst.rep); if (--k.burst.left <= 0) k.burst = null; }
+      else {
+        // sometimes repeat what the game's objective says
+        const obj = rt.objects.find(o => o.ui && /objective|goal/i.test(o.name || '') && o.uiEl);
+        if (obj && Math.random() < 0.08) { const t = (obj.uiEl.textContent || '').replace(/^[^a-zA-Z]+/, '').split(/[,.!:;]/)[0].toLowerCase().trim().slice(0, 34); if (t.length > 3) push(rt, { who: rnd(NAMES), text: rnd(POOL.hint).replace('%', t) }); else say(rt, 'idle'); } else say(rt, 'idle');
+        if (k.face && Math.random() < 0.2) k.face.textContent = rnd(['😀', '😄', '🙂', '😎', '🤪']);
+      }
+    }
+    // smarter chat with the game's own AI key (Project settings › Web & AI), every 20 s
+    if (k.cfg && k.cfg.ai && K.apiKey && K.askAI && rt.project.api) {
+      const key = K.apiKey(rt, rt.project.api.aiKey || 'AI');
+      if (key && !k.aiBusy && rt.time - (k.aiT || -99) > 20) {
+        k.aiT = rt.time; k.aiBusy = true;
+        const recent = [...k.chat.children].slice(-6).map(x => x.textContent).join(' | ');
+        const prompt = 'You write fake LIVESTREAM CHAT messages for a kid-friendly video game stream. The game is "' + (rt.project.name || 'a game') + '". Recent chat: ' + recent + '. Write 6 short, funny, kid-friendly chat messages (max 8 words each) reacting to the stream. One message per line, no names, no numbering.';
+        K.askAI(rt, prompt, 'You write short, kind, funny livestream chat messages for kids. Never rude.').then(txt => { for (const line of String(txt || '').split('\n').map(s => s.replace(/^[-*\d.)\s]+/, '').trim()).filter(Boolean).slice(0, 6)) k.queue.push(line); }).catch(() => { k.cfg.ai = false; }).then(() => { k.aiBusy = false; });
+      }
+    }
+  });
+
+  /* ---------- 💬 Chat Trigger part: chat says something when you get close (no code needed) */
+  K.def('ChatTrigger', {
+    label: 'Stream Chat Trigger', icon: '💬', cat: 'Fun',
+    desc: 'Livestream mode: when the player gets close, most of the stream chat says these lines.',
+    defaults: { radius: 10, lines: 'BRO LOOK BEHIND YOU\nYOOOO\nlook at that!!\nlolololol', seconds: 4, once: true },
+    fields: [{ k: 'radius', label: 'How close (m)', type: 'number', step: 1, min: 1 }, { k: 'lines', label: 'Chat says', type: 'textarea', hint: 'One message per row' }, { k: 'seconds', label: 'For how long (s)', type: 'number', step: 1, min: 1 }, { k: 'once', label: 'Only once', type: 'bool' }],
+    update(rt, o, c, st) {
+      if (!rt.k15 || !rt.k15.on || !rt.player || (c.once && st.done)) return;
+      const p = rt.posOf(o), q = rt.posOf(rt.player), d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z), inside = d < (+c.radius || 10);
+      if (inside && !st.inside) { st.done = true; K.chatFlood(rt, String(c.lines || '').split('\n'), +c.seconds || 4); }
+      st.inside = inside;
+    }
+  });
+
+  /* ---------- code commands */
+  K.command((rt, def) => {
+    // scripts' "when start" can run before the overlay: switch it on right away if Livestream mode is on
+    const live = () => { if (!(rt.k15 && rt.k15.on) && liveCfg().on && rt.kit && rt.kit.ui) K.live(rt, true); return !!(rt.k15 && rt.k15.on); };
+    def('makeChatSay,chatFlood', (ctx, t, a) => { if (live()) K.chatFlood(rt, a); }, { global: true });
+    def('chatSay', (ctx, t, a) => { if (live()) K.chatSay(rt, a[0], a[1]); }, { global: true });
+    def('setViewers', (ctx, t, a) => { if (live()) rt.k15.viewers = Math.max(0, Math.round(+a[0] || 0)); }, { global: true });
+    def('isLive', () => live(), { global: true });
+    def('viewers', () => (live() ? rt.k15.viewers : 0), { global: true });
+  });
+}
+
+/* docs for the stream commands (separate so it runs after the docs module is ready) */
+(function (root) {
+  'use strict';
+  const F = root.Fizz; if (!F || !F.Docs || !F.Docs.addCategory || F.__k15docs) return; F.__k15docs = true;
+  const Cm = (name, syntax, desc, example) => ({ name, syntax, desc, example, kind: 'command' });
+  try {
+    F.Docs.addCategory({ id: 'k15live', title: '📺 Livestream chat', blurb: 'For Livestream mode (Hub › Settings, or the 🛠 mod menu while testing). When the player isn\'t "live", these do nothing, so they never break a game.', items: [
+      Cm('makeChatSay', 'makeChatSay "line 1", "line 2", …', 'For a few seconds most of the stream chat spams these lines (with random CAPS, typos and emoji so it looks real).', 'when start\n    wait until distanceTo(Red Cube) < 50\n    makeChatSay "BRO LOOK BEHIND THE WINDOW", "YOOOO", "Look behind the window!", "lolololol"\nend'),
+      Cm('chatSay', 'chatSay "text", "name"', 'One chat message. Leave out the name for a random viewer.', 'when message "door opened"\n    chatSay "omg it opened", "Vortrox92"\nend'),
+      Cm('isLive', 'isLive()', 'yes when Livestream mode is on.', 'when start\n    if isLive()\n        chatSay "welcome to the stream!"\n    end\nend'),
+      Cm('viewers', 'viewers()', 'How many (pretend) viewers are watching.', 'every 10 seconds\n    if viewers() > 1000\n        give "Streamer Trophy"\n    end\nend'),
+      Cm('setViewers', 'setViewers 5000', 'Change the viewer count.', 'when message "boss"\n    setViewers 99999\nend')
+    ] });
+  } catch (e) { console.error(e); }
+})(typeof window !== 'undefined' ? window : globalThis);

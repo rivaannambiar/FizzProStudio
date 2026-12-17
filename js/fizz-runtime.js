@@ -1290,6 +1290,7 @@ function FizzRuntimeModule(Fizz) {
     update(dt) {
       if (!this.world) return;
       dt = Math.min(Math.max(dt, 0), 0.1);
+      if (this.timeScale && this.timeScale !== 1) dt *= this.timeScale; // mod menu slow-motion / fast-forward
       if (this.pendingLoad) {
         const pl = this.pendingLoad;
         const tr = pl.transition || (this.settings && this.settings.transition) || 'fade';
@@ -2319,7 +2320,7 @@ function FizzRuntimeModule(Fizz) {
   Fizz.Export = {
     html(project, opts) {
       opts = opts || {};
-      const keep = ['lang', 'docs', 'engine', 'runtime', 'library', 'maker', 'kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit7', 'kit8', 'kit9', 'kit10', 'kit11', 'kit12j', 'kit12c', 'kit12w', 'kit12x', 'kit13', 'kit14a', 'kit14b', 'arduino', 'speedcheck'];
+      const keep = ['lang', 'docs', 'engine', 'runtime', 'library', 'maker', 'kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit7', 'kit8', 'kit9', 'kit10', 'kit11', 'kit12j', 'kit12c', 'kit12w', 'kit12x', 'kit13', 'kit14a', 'kit14b', 'kit15', 'arduino', 'speedcheck'];
       const mods = (Fizz.__modules || []).filter(m => keep.includes(m.name));
       const seen = new Set();
       const code = mods.filter(m => !seen.has(m.name) && seen.add(m.name)).map(m => '(' + m.fn.toString() + ')(window.Fizz = window.Fizz || {});').join('\n\n');

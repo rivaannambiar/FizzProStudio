@@ -39,7 +39,7 @@ function FizzKit5Module(Fizz) {
 .fz5-ach{position:absolute;right:16px;bottom:16px;z-index:75;display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#2a1f08,#1a1206);border:2px solid #ffd166;border-radius:16px;padding:10px 16px;color:#fff;font:700 14px "Nunito",sans-serif;animation:fz5ach .4s;box-shadow:0 10px 30px #0008}.fz5-ach .i{font-size:34px}.fz5-ach small{display:block;color:#ffd166;font-weight:800;text-transform:uppercase;font-size:11px;letter-spacing:.06em}.fz5-ach b{display:block;font-size:16px}.fz5-ach span{opacity:.8;font-size:12px}
 @keyframes fz5ach{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
 .fz5-stats{position:absolute;left:10px;top:60px;z-index:90;background:rgba(8,6,12,.85);color:#fff;font:600 12px "JetBrains Mono",monospace;padding:8px 10px;border-radius:10px;min-width:210px;pointer-events:none}.fz5-stats h4{margin:0 0 4px;font:800 13px "Nunito",sans-serif}.fz5-stats div{display:flex;justify-content:space-between;gap:10px}.fz5-stats .bad{color:#ff6b6b}.fz5-stats .w{display:block;margin-top:4px;opacity:.8;white-space:normal}
-.fz5-tmenu{position:absolute;right:120px;top:58px;z-index:91;display:grid;gap:4px;background:#1c1320f2;padding:8px;border-radius:14px;box-shadow:0 10px 30px #0009}.fz5-tmenu button{border:0;background:#ffffff12;color:#fff;font:800 13px "Nunito",sans-serif;padding:8px 12px;border-radius:10px;text-align:left;cursor:pointer;pointer-events:auto}.fz5-tmenu button:hover{background:#ff4f5a55}.fz5-tmenu button.on{background:#2bb67355}
+.fz5-mod{width:290px;max-height:calc(100% - 80px);overflow:auto}.fz5-mod h4{margin:2px 4px 6px;color:#fff;font:900 16px \"Nunito\",sans-serif}.fz5-row{display:grid;grid-template-columns:1fr;gap:2px;background:#ffffff12;border-radius:10px;padding:6px 10px;color:#fff;font:800 13px \"Nunito\",sans-serif}.fz5-row input{width:100%;accent-color:#ffd23f}.fz5-row b{color:#ffd23f;font-size:12px}.fz5-mod button.small{font-size:12px;padding:6px 10px;opacity:.85}.fz5-tp{border:0;border-radius:10px;padding:8px;background:#ffffff1c;color:#fff;font:800 13px \"Nunito\",sans-serif}.fz5-tp option{color:#000}.fz5-hint{color:#ffffff88;font:700 11px \"Nunito\",sans-serif;text-align:center;margin-top:4px}.fz5-tmenu{position:absolute;right:120px;top:58px;z-index:91;display:grid;gap:4px;background:#1c1320f2;padding:8px;border-radius:14px;box-shadow:0 10px 30px #0009}.fz5-tmenu button{border:0;background:#ffffff12;color:#fff;font:800 13px "Nunito",sans-serif;padding:8px 12px;border-radius:10px;text-align:left;cursor:pointer;pointer-events:auto}.fz5-tmenu button:hover{background:#ff4f5a55}.fz5-tmenu button.on{background:#2bb67355}
 .fzk-modal button.fz5-focus,.fzk-dlg button.fz5-focus,.fz3-pause button.fz5-focus,.fz-end button.fz5-focus{outline:3px solid #ffd166;outline-offset:3px}`;
   function css() { if (document.getElementById('fz5css')) return; const st = document.createElement('style'); st.id = 'fz5css'; st.textContent = CSS; document.head.appendChild(st); }
   K5.toast = function (rt, text, secs) {
@@ -1040,17 +1040,63 @@ function FizzKit5Module(Fizz) {
     b.addEventListener('pointerdown', e => e.stopPropagation());
     b.addEventListener('click', e => {
       e.stopPropagation(); const old = rt.kit.ui.querySelector('.fz5-tmenu'); if (old) { old.remove(); return; } css();
-      const m = el('div', 'fz5-tmenu'); const s = k5(rt);
-      const item = (label, on, fn) => { const it = el('button', on ? 'on' : '', (on ? '✔ ' : '') + label); it.addEventListener('click', ev => { ev.stopPropagation(); fn(); m.remove(); }); m.appendChild(it); };
-      item('👻 Noclip (fly through walls)', !!(s.mode && s.mode.type === 'noclip'), () => K5.noclip(rt));
-      item('📦 Show hitboxes', !!s.hit, () => K5.hitboxes(rt));
-      item('📊 Performance stats', !!s.stats, () => K5.stats(rt));
-      item('📷 Photo mode', false, () => K5.photoMode(rt, true));
-      item('🚩 Back to checkpoint', false, () => K5.respawn(rt));
-      rt.kit.ui.appendChild(m);
+      K5.modMenu(rt);
     });
     rt.kit.ui.appendChild(b);
+    // F7 opens the mod menu too
+    const key = e => { if (e.key === 'F7' && !rt.ended) { e.preventDefault(); K5.modMenu(rt); } };
+    window.addEventListener('keydown', key); k5(rt).modKey = key;
   });
+  K.hook('dispose', rt => { const s = rt.k5; if (s && s.modKey) window.removeEventListener('keydown', s.modKey); if (rt.timeScale) rt.timeScale = 1; });
+
+  /* ---------- 🛠 MOD MENU: noclip, speed, jump height, gravity, slow-mo, god mode, freeze enemies, teleport… (testing only) */
+  K5.modMenu = function (rt) {
+    const old = rt.kit.ui.querySelector('.fz5-tmenu'); if (old) { old.remove(); return; } css();
+    const s = k5(rt), pl = rt.player, ctrl = pl && pl.ctrl;
+    if (document.pointerLockElement) try { document.exitPointerLock(); } catch (e) { /* fine */ }
+    const mod = s.mod || (s.mod = { speed: 1, jump: ctrl ? ctrl.jumpHeight : 1.2, grav: 1, time: 1, god: false, ghost: false, freeze: false });
+    const base = s.modBase || (s.modBase = { walk: ctrl ? ctrl.walkSpeed : 4, run: ctrl ? ctrl.runSpeed : 7, jump: ctrl ? ctrl.jumpHeight : 1.2, g: rt.world ? rt.world.gravity.y : -9.8 });
+    const m = el('div', 'fz5-tmenu fz5-mod'); m.appendChild(el('h4', '', '🛠 Mod Menu'));
+    for (const ev of ['pointerdown', 'mousedown', 'click', 'keydown', 'wheel']) m.addEventListener(ev, e => e.stopPropagation());
+    const toggle = (label, get, fn) => { const it = el('button', get() ? 'on' : '', (get() ? '✔ ' : '') + label); it.addEventListener('click', ev => { ev.stopPropagation(); fn(); it.className = get() ? 'on' : ''; it.textContent = (get() ? '✔ ' : '') + label; }); m.appendChild(it); };
+    const slider = (label, min, max, step, get, set, fmt) => {
+      const row = el('label', 'fz5-row'); const name = el('span', '', label); const val = el('b', '', fmt(get()));
+      const inp = document.createElement('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = get();
+      inp.addEventListener('input', () => { set(+inp.value); val.textContent = fmt(+inp.value); });
+      row.append(name, inp, val); m.appendChild(row);
+    };
+    const applySpeed = () => { if (ctrl) { ctrl.walkSpeed = base.walk * mod.speed; ctrl.runSpeed = base.run * mod.speed; } };
+    toggle('👻 Noclip (fly through walls)', () => !!(s.mode && s.mode.type === 'noclip'), () => K5.noclip(rt));
+    slider('🏃 Speed', 0.25, 6, 0.25, () => mod.speed, v => { mod.speed = v; applySpeed(); }, v => v + '×');
+    slider('🦘 Jump height', 0, 15, 0.1, () => mod.jump, v => { mod.jump = v; if (ctrl) ctrl.jumpHeight = v; }, v => v.toFixed(1) + ' m');
+    slider('🌙 Gravity', 0.1, 3, 0.1, () => mod.grav, v => { mod.grav = v; if (rt.world) rt.world.gravity.y = base.g * v; }, v => v.toFixed(1) + '×');
+    slider('⏱ Game speed', 0.1, 3, 0.1, () => mod.time, v => { mod.time = v; rt.timeScale = v; }, v => v < 1 ? v.toFixed(1) + '× (slow-mo)' : v.toFixed(1) + '×');
+    toggle('🛡 God mode (you can\'t lose)', () => mod.god, () => {
+      mod.god = !mod.god;
+      if (!s.godHooked) { s.godHooked = true; const end = rt.endGame.bind(rt); rt.endGame = function (won, text) { if (!won && s.mod && s.mod.god) { K.toast && K.toast(rt, '🛡 God mode saved you!'); return; } return end(won, text); }; }
+    });
+    toggle('🫥 Enemies can\'t see you', () => mod.ghost, () => { mod.ghost = !mod.ghost; rt.kit.invisible = mod.ghost; });
+    toggle('🧊 Freeze enemies', () => mod.freeze, () => {
+      mod.freeze = !mod.freeze;
+      for (const e of rt.kit.entries) if (e.c.type === 'AIBrain' || e.c.type === 'Chaser') { e.off = mod.freeze; if (e.o.body && e.o.dynamic) e.o.body.velocity.set(0, e.o.body.velocity.y, 0); }
+    });
+    toggle('🎒 Collect every item', () => false, () => { for (const e of rt.kit.entries.slice()) if (e.c.type === 'Item' && !e.o.destroyed && e.spec && e.spec.interact) { try { K.doInteract(rt, e); } catch (er) { /* skip */ } } });
+    // teleport to anything interesting
+    const pick = document.createElement('select'); pick.className = 'fz5-tp';
+    const seen = new Set(), names = [];
+    for (const o of rt.objects) { if (o.destroyed || o.isPlayer || seen.has(o.name)) continue; const t = (o.kitEntries || []).map(e => e.c.type); if (o.scripts.length || t.some(x => /Item|Door|Interactable|Keypad|ItemLock|Talker|HidingSpot|Popup|Ladder/.test(x))) { seen.add(o.name); names.push(o.name); } }
+    names.sort((a, b) => a.localeCompare(b));
+    pick.appendChild(new Option('📍 Teleport to…', ''));
+    for (const n of names.slice(0, 300)) pick.appendChild(new Option(n, n));
+    pick.addEventListener('change', () => { const o = rt.findByName(pick.value); if (!o || !pl) return; const q = rt.posOf(o), f = rt.forwardOf(o); const THREE = T(); rt.setWorldPos(pl, new THREE.Vector3(q.x + f.x * 1.6, q.y + 0.6, q.z + f.z * 1.6)); if (pl.body) pl.body.velocity.set(0, 0, 0); pick.value = ''; });
+    m.appendChild(pick);
+    const small = (label, fn) => { const it = el('button', 'small', label); it.addEventListener('click', ev => { ev.stopPropagation(); fn(); }); m.appendChild(it); };
+    small('📦 Hitboxes', () => K5.hitboxes(rt)); small('📊 Performance stats', () => K5.stats(rt)); small('📷 Photo mode', () => { m.remove(); K5.photoMode(rt, true); }); small('🚩 Back to checkpoint', () => K5.respawn(rt));
+    if (K.live) small('📺 Livestream mode', () => { const cfg = K.liveSettings(); const on = !(rt.k15 && rt.k15.on); cfg.on = on; K.saveLiveSettings(cfg); K.live(rt, on); K.toast(rt, on ? '📺 You\'re "live"! (just pretend, nobody can see you)' : '📺 Stream ended'); });
+    small('↺ Reset all mods', () => { mod.speed = 1; mod.jump = base.jump; mod.grav = 1; mod.time = 1; applySpeed(); if (ctrl) ctrl.jumpHeight = base.jump; if (rt.world) rt.world.gravity.y = base.g; rt.timeScale = 1; mod.god = false; mod.ghost = false; rt.kit.invisible = false; if (mod.freeze) { mod.freeze = false; for (const e of rt.kit.entries) if (e.c.type === 'AIBrain' || e.c.type === 'Chaser') e.off = false; } if (s.mode && s.mode.type === 'noclip') K5.noclip(rt, false); m.remove(); K5.modMenu(rt); });
+    m.appendChild(el('div', 'fz5-hint', 'F7 opens this menu · only while testing'));
+    rt.kit.ui.appendChild(m);
+  };
 
   /* ---------- shiny things reflect the sky (only metal, gold, glass, ice, water and shiny styles) */
   K.hook('start', rt => {

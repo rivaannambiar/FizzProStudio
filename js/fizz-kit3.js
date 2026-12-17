@@ -632,6 +632,7 @@ function FizzKit3Module(Fizz) {
     if (k.bots.length) log(rt, `🐒 ${k.bots.length} Chaos Monkeys let loose! Jobs: explorers, finishers, breakers and button-tappers.`); else log(rt, '🐒 Ready. Send the Test Monkey in, drive a monkey, or type an order.');
     return k.bots.length;
   };
+  K3.log = (rt, t) => log(rt, t);
   function log(rt, t) { const k = rt.k3; if (!k.chaosLog) return; const s = Math.floor((k.chaosStats ? k.chaosStats.t : 0)); k.chaosLog.push(`[${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}] ${t}`); if (k.chaosLog.length > 300) k.chaosLog.shift(); k.logDirty = true; }
   function chaosPanel(rt) {
     const k = rt.k3; if (k.chaosPanel) k.chaosPanel.remove();
@@ -706,6 +707,8 @@ function FizzKit3Module(Fizz) {
   /** Press through dialogues, popups and choices so the autopilot isn't stuck behind them. */
   function pressUI(rt, mode) {
     const k = rt.kit, m = k.modals && k.modals[k.modals.length - 1]; if (!m || !m.el) return false;
+    const P = rt.k3 && rt.k3.pilot;
+    if (mode === 'win' && P && P.code && m.onKey && !P.codeTyped) { P.codeTyped = true; for (const ch of String(P.code)) m.onKey(ch.toLowerCase()); m.onKey('enter'); log(rt, `🔢 Test Monkey typed the code ${P.code} (it read it from the keypad)`); return true; }
     const btns = [...m.el.querySelectorAll('button')].filter(b => b.offsetParent !== null && !b.disabled);
     if (btns.length) { const b = mode === 'win' ? btns[0] : btns[Math.floor(Math.random() * btns.length)]; b.click(); log(rt, `💬 Autopilot picked "${(b.textContent || '').trim().slice(0, 40)}"`); return true; }
     const inp = m.el.querySelector('input'); if (inp) { inp.value = mode === 'win' ? '1234' : 'banana'; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }
@@ -792,8 +795,9 @@ function FizzKit3Module(Fizz) {
     if (P.mode === 'lose') { const h = nearest(W.hazards); if (h) return { o: h, goal: 'hazard' }; return { o: edgePoint(rt, p), goal: 'edge' }; }
     if (P.mode === 'explore') return { o: unvisited(rt, p), goal: 'walk' };
     let o;
+    if (P.mode === 'win' && K3.planPick) { try { const pp = K3.planPick(rt, P, p); if (pp) return pp; } catch (e) { console.warn('monkey plan', e); } }
     if ((o = nearest(W.items))) return { o, goal: 'item' };
-    if ((o = nearest(W.doors, d => { const e = K.entry(d, 'Door'); return !e || !e.st || !e.st.open; }))) return { o, goal: 'door' };
+    if ((o = nearest(W.doors, d => { const e = K.entry(d, 'Door'); return !e || !e.st || e.st.target !== 1; }))) return { o, goal: 'door' };
     if ((o = nearest(W.inter))) return { o, goal: 'use' };
     if ((o = nearest(W.clicks))) return { o, goal: 'tap' };
     if ((o = nearest(W.goals))) return { o, goal: 'goal' };
@@ -811,7 +815,7 @@ function FizzKit3Module(Fizz) {
     if (!P.target || (L.isObj(P.target) && !visibleObj(P.target)) || P.t <= 0) {
       if (P.target && L.isObj(P.target) && P.t <= 0) { P.tried.set(P.target, rt.time); log(rt, `🤷 Couldn't reach "${P.target.name}", trying something else`); }
       const pk = pilotPick(rt, P, p); if (!pk || !pk.o) { log(rt, '✅ Done!'); K3.pilot(rt, null); return; }
-      P.target = pk.o; P.goal = pk.goal; P.t = P.goal === 'walk' || P.goal === 'edge' ? 10 : 25; P.st = {};
+      P.target = pk.o; P.goal = pk.goal; P.t = P.goal === 'walk' || P.goal === 'edge' ? 10 : pk.step ? 45 : 25; P.st = {}; P.code = pk.code || null; P.codeTyped = false; P.step = pk.step || null; P.pk = null;
       if (L.isObj(P.target)) log(rt, `🧭 Test Monkey → ${{ item: 'grab', door: 'open', use: 'use', tap: 'tap', hazard: 'run into' }[P.goal] || 'go to'} "${P.target.name}"`);
     }
     const tgt = P.target; const tp = L.isObj(tgt) ? rt.posOf(tgt) : tgt;
@@ -821,7 +825,7 @@ function FizzKit3Module(Fizz) {
     if (dist < stopAt && Math.abs(tp.y - p.y) < 2.5) {
       rt.autoMove = { x: 0, z: 0 };
       if (L.isObj(tgt)) {
-        P.tried.set(tgt, rt.time);
+        P.tried.set(tgt, rt.time); if (P.step && P.step.goal !== 'touch') { P.done = P.done || new Set(); P.done.add(P.step.goal + ':' + tgt.id); }
         if (P.goal === 'item' || P.goal === 'door' || P.goal === 'use') { try { const r = useObj(rt, tgt); if (r) { log(rt, `👆 Test Monkey used "${tgt.name}"`); if (P.goal === 'door') k.chaosStats.doors++; if (P.goal === 'item') k.chaosStats.items++; } } catch (e) { k.chaosStats.errors++; log(rt, `❌ "${tgt.name}" broke when used: ${e.message}`); } }
         if (P.goal === 'tap') { try { rt.fireObj(tgt, 'clicked', { other: null }); log(rt, `👆 Test Monkey tapped "${tgt.name}"`); } catch (e) { log(rt, `❌ "${tgt.name}" broke when tapped: ${e.message}`); } }
         if (P.goal === 'goal') log(rt, `🏁 Test Monkey reached "${tgt.name}"`);
@@ -832,8 +836,13 @@ function FizzKit3Module(Fizz) {
     }
     // path around walls
     P.st.pathT = (P.st.pathT || 0) - dt;
-    if (!P.st.path || P.st.pathT <= 0) { try { P.st.path = K.nav(rt).find(p, tp); } catch (e) { P.st.path = null; } P.st.pathT = 0.5; }
-    let wp = tp; if (P.st.path && P.st.path.length) { while (P.st.path.length > 1 && Math.hypot(P.st.path[0].x - p.x, P.st.path[0].z - p.z) < 0.6) P.st.path.shift(); wp = P.st.path[0]; }
+    const pkr = P.mode !== 'lose' && K3.parkour ? K3.parkour(rt, P, p, feet, tp, c) : null, aim = pkr ? pkr.wp : tp;
+    if (pkr && !P.st.pk) { P.st.pk = true; P.st.pathT = 0; }
+    if (pkr && pkr.near) P.st.path = null; else if (!P.st.path || P.st.pathT <= 0) { try { P.st.path = K.nav(rt, Math.abs(feet) < 1 ? undefined : Math.round(feet), true).find(p, aim); } catch (e) { P.st.path = null; } P.st.pathT = 0.5; }
+    // open unlocked doors on the way (the path goes through them)
+    P.doorT = (P.doorT || 0) - dt;
+    if (P.doorT <= 0 && K.doorSet) { P.doorT = 0.25; for (const e of world(rt).doors) { const ds = e.st || {}; if (ds.open || ds.locked || ds.target === 1) continue; const q = rt.posOf(e.o); if (Math.hypot(q.x - p.x, q.z - p.z) < 2.2 + sizeOf(e.o) / 2 && Math.abs(q.y - p.y) < 2.5) { try { K.doorSet(rt, e, true); log(rt, `🚪 Test Monkey opened "${e.o.name}"`); } catch (er) { /* door without anim */ } } } }
+    let wp = aim; if (P.st.path && P.st.path.length) { while (P.st.path.length > 1 && Math.hypot(P.st.path[0].x - p.x, P.st.path[0].z - p.z) < 0.6) P.st.path.shift(); wp = P.st.path[0]; }
     let dx = wp.x - p.x, dz = wp.z - p.z; let d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
     let jump = false, run = dist > 9, speed = 1;
     // avoid danger: hazards push it away, enemies and chasers make it run
@@ -845,7 +854,7 @@ function FizzKit3Module(Fizz) {
       if (threat) { run = true; if (!P.fleeLog || rt.time - P.fleeLog > 4) { P.fleeLog = rt.time; log(rt, `🏃 Test Monkey is running away from "${threat.name}"`); } }
     }
     // look ahead: gaps and hazards on the floor mean jump; edges mean slow down
-    if (c && c.grounded) {
+    if (c && c.grounded && !(pkr && pkr.near)) {
       const ahead = (m) => groundBelow(rt, p.x + dx * m, feet + 0.6, p.z + dz * m, 4, pl.body);
       const g1 = ahead(0.9), g2 = ahead(2.2), g3 = ahead(3.5);
       const drop = g => !g || g.y < feet - 1.6;
@@ -856,7 +865,8 @@ function FizzKit3Module(Fizz) {
       }
     }
     if (P.last) { const moved = Math.hypot(p.x - P.last.x, p.z - P.last.z); P.still = moved < 0.6 * dt ? P.still + dt : Math.max(0, P.still - dt); if (P.still > 0.5) { jump = true; P.still = 0; P.stuckN++; if (P.stuckN > 6) { P.t = 0; P.stuckN = 0; } } }
-    if (tp.y - feet > 1 && dist < 4) jump = true;
+    if (pkr && pkr.near) { if (pkr.jump) jump = true; if (pkr.run) run = true; }
+    else if (tp.y - feet > 1 && dist < 4) jump = true;
     if (dist < 3 && !touchGoal) run = false;
     if (jump && c && c.grounded) P.jumps++;
     P.last = { x: p.x, z: p.z };

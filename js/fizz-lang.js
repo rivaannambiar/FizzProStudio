@@ -400,6 +400,21 @@ function FizzLangModule(Fizz) {
         else if (this.isWordIn(['released', 'up', 'release'])) { take(); name = 'mousereleased'; }
       }
       else if (['message', 'broadcast', 'receive', 'received', 'signal'].includes(word)) { take(); name = 'message'; }
+      // `when <condition>`: runs each time the condition turns true, like  when score > 10  or  when Player.distanceTo(find("Red Cube")) < 5
+      if (!name && this.peek() === w && word !== 'every' && !this.atLineEnd()) {
+        const save = this.i; let cond = null;
+        const nx = this.peek(1), looksCond = nx && ((nx.t === 'op' && /^(\(|\.|<|>|<=|>=|==|!=)$/.test(nx.v)) || (nx.t === 'kw' && /^(is|and|or)$/.test(nx.v)));
+        try { cond = this.parseCondition('when'); } catch (e) { if (looksCond) throw e; this.i = save; cond = null; }
+        if (cond) {
+          this.skipColon();
+          let body;
+          if (this.atLineEnd()) { this.expectNl('the `when` line'); body = this.parseBlock(['end'], '`when`', wt.line); this.parseEnd(); }
+          else { body = [this.parseStatement()]; }
+          const L0 = wt.line, waitCall = { type: 'ExprStmt', expr: { type: 'Call', callee: { type: 'Ident', name: 'wait', line: L0 }, args: [{ type: 'Num', v: 0.05, line: L0 }], line: L0 }, line: L0 };
+          const loop = [{ type: 'RepeatUntil', cond, body: [waitCall], line: L0 }, ...body, { type: 'RepeatUntil', cond: { type: 'Unary', op: 'not', arg: cond, line: L0 }, body: [waitCall], line: L0 }];
+          return { type: 'Event', name: 'start', arg: null, body: [{ type: 'Forever', body: loop, line: L0 }], line: L0, whenCond: true };
+        }
+      }
       if (!name) {
         throw this.err(`I don't know the event \`when ${(w.raw || w.v || '').toString()}\`.`, w,
           'Events you can use: when start, when update, when clicked, when interact, when touch "Name", when leave "Name", when key pressed "space", when mouse pressed, when message "hello". Or use: every 2 seconds');
