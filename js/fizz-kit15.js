@@ -99,7 +99,8 @@ function FizzKit15Module(Fizz) {
     const cached = k.planCache[want]; if (cached && rt.time - cached.t < 2) return cached.steps;
     const H = handlers(rt), steps = [], seen = new Set(), endRx = new RegExp('^' + want + '\\b');
     const comps = []; for (const e of rt.kit.entries) if (visible(e.o)) comps.push(e);
-    const add = (o, goal, why, x) => { if (!o || !visible(o)) return; const key = goal + ':' + o.id; if (seen.has(key)) return; seen.add(key); steps.push(Object.assign({ o, goal, why }, x || {})); };
+    const pp = rt.player ? rt.posOf(rt.player) : null;
+    const add = (o, goal, why, x) => { if (!o || !visible(o)) return; if (pp && rt.posOf(o).y > pp.y + 60) return; const key = goal + ':' + o.id; if (seen.has(key)) return; seen.add(key); steps.push(Object.assign({ o, goal, why }, x || {})); };
     const itemNamed = name => comps.find(e => e.c.type === 'Item' && L.sameText(e.c.name || e.o.name, name));
     const satisfyItem = (name, depth, why) => { const it = itemNamed(name); if (it) add(it.o, 'item', why || 'needs the ' + name); };
     const satisfyMessage = (msg, depth) => {
@@ -181,11 +182,13 @@ function FizzKit15Module(Fizz) {
     const left = steps.filter(s => visible(s.o) && !P.done.has(s.goal + ':' + s.o.id) && fresh(s.o) && !(s.goal === 'door' && (() => { const d = K.entry(s.o, 'Door'); return d && d.st && (d.st.open || d.st.target === 1); })()));
     if (!left.length) return null;
     // the main plan in order (nearest of the same kind first, e.g. the closest page); spare keys/doors only when the rest is stuck
-    const main = left.filter(s => !s.extra), list = main.length ? main : left, head = list[0];
+    const main = left.filter(s => !s.extra), extras = left.filter(s => s.extra);
+    const stuck = steps.some(s => !s.extra && P.tried.has(s.o) && now - P.tried.get(s.o) <= 20 && visible(s.o));
+    const list = (stuck && extras.length) || !main.length ? extras.concat(main) : main, head = list[0];
     const pool = want === 'lose' ? left : list.filter(s => s.goal === head.goal && s.why === head.why && s.o.name === head.o.name);
     let best = pool[0], bd = Infinity;
     const ch = K3.world ? K3.world(rt).chasers.filter(h => !h.destroyed).map(h => rt.posOf(h)) : [];
-    for (const s of pool) { const q = rt.posOf(s.o); let d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 3; if (want !== 'lose') for (const c of ch) { const cd = Math.hypot(c.x - q.x, c.z - q.z); if (cd < 9 && Math.abs(c.y - q.y) < 2) d += (9 - cd) * 6; } if (d < bd) { bd = d; best = s; } }
+    for (const s of pool) { const q = rt.posOf(s.o); let d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 3 + (q.y - p.y > 1.6 ? 25 : 0); if (want !== 'lose') for (const c of ch) { const cd = Math.hypot(c.x - q.x, c.z - q.z); if (cd < 9 && Math.abs(c.y - q.y) < 2) d += (9 - cd) * 6; } if (d < bd) { bd = d; best = s; } }
     if (P.lastWhy !== best.o.id + best.goal) { P.lastWhy = best.o.id + best.goal; if (K3.log) K3.log(rt, '🧠 Read the code: "' + best.o.name + '" ' + best.why); }
     return { o: best.o, goal: best.goal === 'touch' ? 'goal' : best.goal === 'keypad' ? 'use' : best.goal, code: best.code, step: best };
   };

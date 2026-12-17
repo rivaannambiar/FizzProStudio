@@ -822,13 +822,18 @@ function FizzKit3Module(Fizz) {
     if (!P.target || (L.isObj(P.target) && !visibleObj(P.target)) || P.t <= 0) {
       if (P.target && L.isObj(P.target) && P.t <= 0) { P.tried.set(P.target, rt.time); log(rt, `🤷 Couldn't reach "${P.target.name}", trying something else`); }
       const pk = pilotPick(rt, P, p); if (!pk || !pk.o) { log(rt, '✅ Done!'); K3.pilot(rt, null); return; }
-      P.target = pk.o; P.goal = pk.goal; P.t = P.goal === 'walk' || P.goal === 'edge' ? 10 : pk.step ? 45 : 25; P.st = {}; P.code = pk.code || null; P.codeTyped = false; P.step = pk.step || null; P.pk = null;
+      P.target = pk.o; P.goal = pk.goal; P.t = P.goal === 'walk' || P.goal === 'edge' ? 10 : pk.step ? 40 : 25; P.st = {}; P.code = pk.code || null; P.codeTyped = false; P.step = pk.step || null; P.pk = null;
       if (L.isObj(P.target)) log(rt, `🧭 Test Monkey → ${{ item: 'grab', door: 'open', use: 'use', tap: 'tap', hazard: 'run into' }[P.goal] || 'go to'} "${P.target.name}"`);
     }
     const tgt = P.target; const tp = L.isObj(tgt) ? rt.posOf(tgt) : tgt;
     const touchGoal = P.goal === 'hazard' || P.goal === 'edge' || P.goal === 'trigger' || P.goal === 'goal';
     const stopAt = touchGoal ? 0.15 : Math.max(1.4, sizeOf(tgt) / 2 + 0.9);
     const dist = Math.hypot(tp.x - p.x, tp.z - p.z);
+    // not getting any closer for 12 s (and not busy escaping or climbing)? give up on it for now
+    const d3 = dist + Math.abs(tp.y - p.y);
+    if (P.bestTgt !== tgt) { P.bestTgt = tgt; P.bestD = d3; P.bestT = rt.time; }
+    else if (d3 < P.bestD - 0.8) { P.bestD = d3; P.bestT = rt.time; }
+    else if (rt.time - P.bestT > 12 && P.mode !== 'order' && !(P.pk && P.pk.box)) { P.t = 0; P.bestTgt = null; }
     if (dist < stopAt && Math.abs(tp.y - p.y) < 2.5) {
       rt.autoMove = { x: 0, z: 0 };
       if (L.isObj(tgt)) {
@@ -845,6 +850,8 @@ function FizzKit3Module(Fizz) {
     P.st.pathT = (P.st.pathT || 0) - dt;
     const pkr = P.mode !== 'lose' && K3.parkour ? K3.parkour(rt, P, p, feet, tp, c) : null, aim = pkr ? pkr.wp : tp;
     if (pkr && !P.st.pk) { P.st.pk = true; P.st.pathT = 0; }
+    // don't start a climb with an enemy close by: come back to it later
+    if (pkr && P.mode !== 'lose' && L.isObj(tgt) && feet < 1.2 && c && c.grounded) { for (const h of world(rt).chasers) { if (h.destroyed) continue; const q = rt.posOf(h); if (Math.hypot(q.x - p.x, q.z - p.z) < 13 && Math.abs(q.y - p.y) < 2) { P.tried.set(tgt, rt.time); log(rt, `⏳ Too risky to climb up to "${tgt.name}" with "${h.name}" nearby: doing something else first`); P.target = null; P.pk = null; return; } } }
     if (pkr && pkr.near) P.st.path = null; else if (!P.st.path || P.st.pathT <= 0) { try { P.st.path = K.nav(rt, Math.abs(feet) < 1 ? undefined : Math.round(feet), true).find(p, aim); } catch (e) { P.st.path = null; } P.st.pathT = 0.5; }
     // open unlocked doors on the way (the path goes through them)
     P.doorT = (P.doorT || 0) - dt;
