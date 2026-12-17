@@ -846,7 +846,8 @@ function FizzKit3Module(Fizz) {
     let dx = wp.x - p.x, dz = wp.z - p.z; let d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
     let jump = false, run = dist > 9, speed = 1;
     // avoid danger: hazards push it away, enemies and chasers make it run
-    if (P.mode !== 'lose') {
+    // mid-parkour, high up, or about to grab the goal: don't let dodging push it off a ledge
+    if (P.mode !== 'lose' && !(pkr && pkr.near) && !(dist < 3 && Math.abs(tp.y - p.y) < 2.5) && !(c && feet > 1.2 && (!P.pk || P.pk.route))) {
       const W = world(rt); let ax = 0, az = 0, threat = null;
       for (const h of W.hazards) { if (h === tgt) continue; const q = rt.posOf(h); const hx = p.x - q.x, hz = p.z - q.z; const hd = Math.hypot(hx, hz) - sizeOf(h) / 2; const R = W.chasers.includes(h) ? 7 : 3.2; if (hd < R && Math.abs(q.y - p.y) < 3) { const wgt = (R - Math.max(0, hd)) / R * (W.chasers.includes(h) ? 3 : 2); ax += hx / (Math.hypot(hx, hz) || 1) * wgt; az += hz / (Math.hypot(hx, hz) || 1) * wgt; if (W.chasers.includes(h) && hd < 6) threat = h; } }
       for (const b of k.bots) { if (b.role !== 'breaker' || b.o.destroyed) continue; const q = rt.posOf(b.o); const hx = p.x - q.x, hz = p.z - q.z, hd = Math.hypot(hx, hz); if (hd < 2.2) { ax += hx / (hd || 1) * 1.2; az += hz / (hd || 1) * 1.2; } }
@@ -865,7 +866,7 @@ function FizzKit3Module(Fizz) {
       }
     }
     if (P.last) { const moved = Math.hypot(p.x - P.last.x, p.z - P.last.z); P.still = moved < 0.6 * dt ? P.still + dt : Math.max(0, P.still - dt); if (P.still > 0.5) { jump = true; P.still = 0; P.stuckN++; if (P.stuckN > 6) { P.t = 0; P.stuckN = 0; } } }
-    if (pkr && pkr.near) { if (pkr.jump) jump = true; if (pkr.run) run = true; }
+    if (pkr && pkr.near) { if (pkr.jump) jump = true; run = !!pkr.run; if (pkr.slow) speed = 0.4; }
     else if (tp.y - feet > 1 && dist < 4) jump = true;
     if (dist < 3 && !touchGoal) run = false;
     if (jump && c && c.grounded) P.jumps++;

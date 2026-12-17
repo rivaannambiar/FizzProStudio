@@ -151,11 +151,18 @@ function FizzKit15Module(Fizz) {
   };
 
   /* ---------- 🧗 parkour: hop from box to box to reach high places */
+  /** objects whose scripts make them walk around (janitors, students…) */
+  function movers(rt) {
+    const k = rt.k3 = rt.k3 || {}; if (k.movers && rt.time - k.moversT < 5) return k.movers;
+    const set = new Set(), rx = /^\s*(wander|chase|patrol|follow|goTo|glideTo|moveTo|flee)\b/m;
+    for (const o of rt.objects) for (const c of (o.data && o.data.components) || []) { if (c.type !== 'Script') continue; const sc = (rt.project.scripts || []).find(x => x.id === c.script); if (sc && rx.test(sc.code || '')) { set.add(o); break; } }
+    k.movers = set; k.moversT = rt.time; return set;
+  }
   const inXZ = (S, x, z, m) => x > S.min.x - m && x < S.max.x + m && z > S.min.z - m && z < S.max.z + m;
   K3.parkour = function (rt, P, p, feet, tp, c) {
-    const jh = (c && c.jumpHeight) || 1.6, grounded = !c || c.grounded;
+    const jh = (c && c.jumpHeight) || 1.6, grounded = !c || c.grounded, runSpd = (c && c.runSpeed) || 9;
     if (tp.y - feet < 0.9 && !(P.pk && P.pk.route && P.pk.i > 0)) { P.pk = null; return null; }
-    if (!P.pk || P.pk.target !== P.target || (grounded && rt.time - P.pk.t > 8)) P.pk = buildParkour(rt, p, feet, tp, jh, P.target);
+    if (!P.pk || P.pk.target !== P.target || (grounded && rt.time - P.pk.t > 8)) P.pk = buildParkour(rt, p, feet, tp, jh, P.target, (c && c.runSpeed) || 9, Math.abs((rt.world && rt.world.gravity.y) || 18));
     const pk = P.pk, route = pk && pk.route; if (!route || !route.length) return pk && pk.support ? pushBox(rt, P, p, feet, jh, pk, c) : null;
     // which stone am I standing on? (only decided while on the ground, so a jump doesn't skip a stone)
     if (grounded) {
@@ -178,11 +185,34 @@ function FizzKit15Module(Fizz) {
       // line up with the low end, then run up to the high end
       const R = N.ramp, dx = R.high.x - R.low.x, dz = R.high.z - R.low.z, L2 = Math.hypot(dx, dz) || 1, ux = dx / L2, uz = dz / L2;
       const rx = p.x - R.low.x, rz = p.z - R.low.z, along = rx * ux + rz * uz, side = Math.abs(rx * uz - rz * ux);
-      const lined = pk.onRamp || (side < R.halfW * 0.7 && along > -2.5);
-      const aim = lined ? { x: R.high.x + ux * 0.6, z: R.high.z + uz * 0.6 } : { x: R.low.x - ux * 1.2, z: R.low.z - uz * 1.2 };
-      return { wp: new L.Vec(aim.x, p.y, aim.z), jump: grounded && lined && !pk.onRamp && N.bottom > feet + 0.3 && along > -1, run: true, near: lined || i > 0 || Math.hypot(aim.x - p.x, aim.z - p.z) < 3 };
+      const lined = pk.onRamp || (side < R.halfW * 0.7 && along > -2.5 && along < 0.5);
+      if (!lined) {
+        // get on from the side near the low end (the low end itself may be up against a wall)
+        const nSign = (rx * uz - rz * ux) >= 0 ? 1 : -1, nx = uz * nSign, nz = -ux * nSign, t = 0.7;
+        const S2 = { x: R.low.x + ux * t + nx * (R.halfW + 0.9), z: R.low.z + uz * t + nz * (R.halfW + 0.9) }, E = { x: R.low.x + ux * t, z: R.low.z + uz * t };
+        const dS = Math.hypot(S2.x - p.x, S2.z - p.z), beside = Math.abs(rx * ux + rz * uz - t) < 0.8 && side < R.halfW + 1.4;
+        if (!beside && dS > 0.5) return { wp: new L.Vec(S2.x, p.y, S2.z), jump: false, run: dS > 4, near: dS < 6 };
+        return { wp: new L.Vec(E.x, p.y, E.z), jump: grounded && side < R.halfW + 0.7, run: false, near: true };
+      }
+      const last = i === route.length - 1, aim = lined ? (last ? { x: R.high.x + ux * 0.6, z: R.high.z + uz * 0.6 } : { x: R.high.x - ux * 0.7, z: R.high.z - uz * 0.7 }) : { x: R.low.x - ux * 1.2, z: R.low.z - uz * 1.2 };
+      const toAim = Math.hypot(aim.x - p.x, aim.z - p.z);
+      return { wp: new L.Vec(aim.x, p.y, aim.z), jump: grounded && lined && !pk.onRamp && N.bottom > feet + 0.3 && along > -1, run: last || toAim > 2.5, slow: !last && lined && toAim < 1.5, near: lined || i > 0 || toAim < 3 };
     }
     const cx = (N.min.x + N.max.x) / 2, cz = (N.min.z + N.max.z) / 2, w = N.max.x - N.min.x, d = N.max.z - N.min.z;
+    const prev = route[i - 1];
+    if (prev && prev.ramp) {
+      const H = prev.ramp.high, gapH = Math.hypot(Math.max(N.min.x - H.x, 0, H.x - N.max.x), Math.max(N.min.z - H.z, 0, H.z - N.max.z));
+      if (gapH > 1.2) {
+        // 🏃 long jump: stand at the very top, turn to face the target, run and jump straight away
+        let dx = cx - H.x, dz = cz - H.z; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+        const spot = { x: H.x + dx * 0.6, z: H.z + dz * 0.6 }, toSpot = Math.hypot(spot.x - p.x, spot.z - p.z);
+        if (grounded && !pk.launch && toSpot > 0.4) return { wp: new L.Vec(spot.x, p.y, spot.z), jump: false, run: false, slow: true, near: true };
+        if (grounded && !pk.launch) { pk.launch = rt.time; if (K3.log) K3.log(rt, '🏃 Long jump off the top of "' + prev.o.name + '" onto "' + N.o.name + '"!'); }
+        if (pk.launch && grounded && rt.time - pk.launch > 1.2) pk.launch = 0; // landed short: try again
+        const pl = rt.player, v = pl && pl.body ? pl.body.velocity : null, along = v ? v.x * dx + v.z * dz : 0;
+        return { wp: new L.Vec(cx, p.y, cz), jump: grounded && pk.launch && (along > runSpd * 0.6 || rt.time - pk.launch > 0.2), run: true, near: true };
+      }
+    }
     // aim for the middle of small stones, a spot 0.7 m inside big ones
     const ins = Math.min(0.7, w / 2, d / 2);
     const wx = w < 2.6 ? cx : Math.min(Math.max(p.x, N.min.x + ins), N.max.x - ins), wz = d < 2.6 ? cz : Math.min(Math.max(p.z, N.min.z + ins), N.max.z - ins);
@@ -230,13 +260,14 @@ function FizzKit15Module(Fizz) {
     }
     return { wp: new L.Vec(B.x + ux * 3, p.y, B.z + uz * 3), jump: false, run: false, near: true };
   }
-  function buildParkour(rt, p, feet, tp, jh, target) {
+  function buildParkour(rt, p, feet, tp, jh, target, runSpd, grav) {
     const out = { t: rt.time, target, route: null, i: 0 };
     const THREE = T(), lo = feet - 0.5, hi = tp.y + 1.2, minX = Math.min(p.x, tp.x) - 25, maxX = Math.max(p.x, tp.x) + 25, minZ = Math.min(p.z, tp.z) - 25, maxZ = Math.max(p.z, tp.z) + 25;
     const S = [];
     for (const o of rt.objects) {
       if (o.destroyed || o.isPlayer || !o.body || o.isTrigger || !o.shapeInfo || o === target || !visible(o)) continue;
       if (o.kitEntries && o.kitEntries.some(e => /AIBrain|Chaser|Damage|Hazard/.test(e.c.type))) continue;
+      if (o.shapeInfo.kind === 'capsule' || movers(rt).has(o)) continue; // people and things that walk about aren't stepping stones
       rt.updateOBB(o); const b = o.aabb; if (!b) continue;
       const top = b.max.y; if (top < lo || top > hi) continue;
       if (b.max.x < minX || b.min.x > maxX || b.max.z < minZ || b.min.z > maxZ) continue;
@@ -259,6 +290,8 @@ function FizzKit15Module(Fizz) {
     const boxGap = (a, x, z) => Math.hypot(Math.max(a.min.x - x, 0, x - a.max.x), Math.max(a.min.z - z, 0, z - a.max.z));
     const gapOf = (a, b) => Math.hypot(Math.max(b.min.x - a.max.x, 0, a.min.x - b.max.x), Math.max(b.min.z - a.max.z, 0, a.min.z - b.max.z));
     const reach = jh - 0.12, far = 2.4;
+    // how far a running jump flies, from a spot at height h1 to land at h2 (kept to 85% to be safe)
+    const flyFar = (h1, h2) => Math.min(14, runSpd * (Math.sqrt(2 * jh / grav) + Math.sqrt(2 * Math.max(0.05, jh + h1 - h2) / grav)) * 0.85);
     // can you get from stone a (or the floor) onto stone b?
     const link = (a, b) => {
       if (b.ramp) { // walk onto its low end
@@ -268,11 +301,12 @@ function FizzKit15Module(Fizz) {
         return from ? Math.hypot(from.x - b.ramp.low.x, from.z - b.ramp.low.z) < far + 1 : boxGap(a, b.ramp.low.x, b.ramp.low.z) < far;
       }
       const up = b.top - (a ? a.top : feet); if (up > reach || up < -3) return false; if (!a) return up > 0.2;
-      return a.ramp ? boxGap(b, a.ramp.high.x, a.ramp.high.z) < far : gapOf(a, b) < far;
+      // from the top of a ramp you get a run-up: big jumps (even back over the ramp) are possible
+      return a.ramp ? boxGap(b, a.ramp.high.x, a.ramp.high.z) < Math.max(far, flyFar(a.top, b.top)) : gapOf(a, b) < far;
     };
     // goal stones: the target sits on it, or you can jump from it to the target
     const tq = { min: { x: tp.x - 0.3, z: tp.z - 0.3 }, max: { x: tp.x + 0.3, z: tp.z + 0.3 } };
-    const isGoal = s => (gapOf(s, tq) < 0.4 && tp.y - s.top < 2.2 && tp.y - s.top > -0.6) || (gapOf(s, tq) < 1.6 && tp.y - s.top < jh + 0.4 && tp.y - s.top > -1.5) || (s.ramp && Math.hypot(s.ramp.high.x - tp.x, s.ramp.high.z - tp.z) < 1.8 && tp.y - s.top < jh);
+    const isGoal = s => (!s.ramp && gapOf(s, tq) < 0.4 && tp.y - s.top < 2.2 && tp.y - s.top > -0.6) || (!s.ramp && gapOf(s, tq) < 1.6 && tp.y - s.top < jh + 0.4 && tp.y - s.top > -1.5) || (s.ramp && Math.hypot(s.ramp.high.x - tp.x, s.ramp.high.z - tp.z) < 1.8 && tp.y - s.top < jh);
     // breadth-first search from the floor you're standing on
     const prev = new Map(), q = [];
     for (const s of S) if (link(null, s)) { prev.set(s, null); q.push(s); }
