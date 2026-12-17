@@ -282,6 +282,8 @@ function FizzRuntimeModule(Fizz) {
       const k = this.kit;
       if (k && (k.modal || k.chess || k.cine || (k.seated && k.seated.c.freeMouse))) return false;
       if (this.paused || (this.k5 && this.k5.photo)) return false;
+      // a testing menu (mod menu, etc.) is open: keep the mouse free so its sliders and dropdowns work
+      if (k && k.ui && k.ui.querySelector('.fz5-tmenu')) return false;
       return true;
     }
     /** Hide the mouse for looking around. Browsers sometimes say no (for about a second after Esc),
