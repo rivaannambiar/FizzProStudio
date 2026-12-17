@@ -894,7 +894,7 @@ function FizzKit3Module(Fizz) {
     if (dist < 2.2 && !touchGoal && !esc) run = false;
     if (jump && c && c.grounded) P.jumps++;
     P.last = { x: p.x, z: p.z };
-    rt.autoMove = { x: dx * speed, z: dz * speed, jump, run };
+    rt.autoMove = { x: dx * speed, z: dz * speed, jump, run, climb: !!(pkr && pkr.climb) };
     if (c && (c.view === 'first' || c.view === 'third')) { const want = Math.atan2(-dx, -dz); let dd = want - c.yaw; while (dd > Math.PI) dd -= Math.PI * 2; while (dd < -Math.PI) dd += Math.PI * 2; c.yaw += dd * Math.min(1, dt * 4); }
     if (k.pilotEl) k.pilotEl.textContent = `🐒 ${{ win: 'Beating the game', lose: 'Trying to lose', explore: 'Exploring', order: 'Following orders' }[P.mode]} · ${L.isObj(tgt) ? P.goal + ' "' + tgt.name + '"' : P.goal} · ${dist.toFixed(1)} m${run ? ' · 🏃' : ''}${speed < 1 ? ' · careful' : ''} · ${Math.round(rt.time - P.startT)} s`;
   }

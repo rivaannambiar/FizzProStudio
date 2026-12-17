@@ -132,7 +132,7 @@ function FizzKit5Module(Fizz) {
   K5.state = k5;
   const V3 = () => new (T().Vector3)();
   function playerBox(rt) { const p = rt.player; const h = p.ctrl ? p.ctrl.height : 2, r = p.ctrl ? p.ctrl.radius : 0.4; const c = rt.posOf(p); return { x: c.x, y: c.y, z: c.z, h, r, feet: c.y - h / 2 }; }
-  function stickY(rt) { const an = rt.input && rt.input.analog(); let v = 0; if (rt.keys.has('w') || rt.keys.has('up')) v += 1; if (rt.keys.has('s') || rt.keys.has('down')) v -= 1; if (an && Math.abs(an.z) > 0.3) v = an.z; return clamp(v, -1, 1); }
+  function stickY(rt) { const an = rt.input && rt.input.analog(); let v = 0; if (rt.autoMove && rt.autoMove.climb) return 1; /* the Test Monkey climbing */ if (rt.keys.has('w') || rt.keys.has('up')) v += 1; if (rt.keys.has('s') || rt.keys.has('down')) v -= 1; if (an && Math.abs(an.z) > 0.3) v = an.z; return clamp(v, -1, 1); }
   function noGravity(rt, b) { b.force.y -= rt.world.gravity.y * b.mass; }
   K5.setMode = function (rt, m) {
     const s = k5(rt), pl = rt.player; if (!pl) return;

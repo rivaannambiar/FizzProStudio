@@ -204,7 +204,9 @@ function FizzKit15Module(Fizz) {
   const inXZ = (S, x, z, m) => x > S.min.x - m && x < S.max.x + m && z > S.min.z - m && z < S.max.z + m;
   K3.parkour = function (rt, P, p, feet, tp, c) {
     const jh = (c && c.jumpHeight) || 1.6, grounded = !c || c.grounded, runSpd = (c && c.runSpeed) || 9;
-    if (tp.y - feet < 0.9 && !(P.pk && P.pk.route && P.pk.i > 0)) { P.pk = null; return null; }
+    const onLadder = rt.k5 && rt.k5.mode && rt.k5.mode.type === 'ladder';
+    if (tp.y - feet < 0.9 && !(P.pk && P.pk.route && P.pk.i > 0) && !onLadder) { P.pk = null; return null; }
+    if (onLadder && P.pk && P.pk.route) { const li = P.pk.route.findIndex(x => x.ladder && x.o === rt.k5.mode.o); if (li >= 0) P.pk.i = li; }
     if ((!P.pk || P.pk.target !== P.target) && !grounded) return null; // plan from the ground, not mid-jump
     // stuck on the same step for 6 s? plan again
     if (P.pk && P.pk.route && grounded) { if (P.pk.lastI !== P.pk.i) { P.pk.lastI = P.pk.i; P.pk.iT = rt.time; } else if (rt.time - (P.pk.iT || rt.time) > 6) P.pk = null; }
@@ -227,6 +229,13 @@ function FizzKit15Module(Fizz) {
     if (i >= route.length) return null; // on the last stone: walk to the target
     const N = route[i];
     if (P.pkLog !== N.o.id + ':' + i) { P.pkLog = N.o.id + ':' + i; if (K3.log) K3.log(rt, (N.ramp ? '🧗 Parkour: walking up "' : '🧗 Parkour: jumping onto "') + N.o.name + '" (' + (i + 1) + '/' + route.length + ')'); }
+    if (N.ladder) {
+      const lx = (N.min.x + N.max.x) / 2, lz = (N.min.z + N.max.z) / 2, onLad = rt.k5 && rt.k5.mode && rt.k5.mode.type === 'ladder' && rt.k5.mode.o === N.o;
+      const nx = route[i + 1] ? (route[i + 1].min.x + route[i + 1].max.x) / 2 : lx, nz = route[i + 1] ? (route[i + 1].min.z + route[i + 1].max.z) / 2 : lz;
+      if (onLad) { pk.lad = true; return { wp: new L.Vec(nx, p.y, nz), jump: false, run: false, climb: true, near: true }; }
+      const toL = Math.hypot(lx - p.x, lz - p.z);
+      return { wp: new L.Vec(lx, p.y, lz), jump: false, run: toL > 3, climb: toL < 1.6, near: toL < 4 };
+    }
     if (N.ramp) {
       // line up with the low end, then run up to the high end
       const R = N.ramp, dx = R.high.x - R.low.x, dz = R.high.z - R.low.z, L2 = Math.hypot(dx, dz) || 1, ux = dx / L2, uz = dz / L2;
@@ -277,11 +286,12 @@ function FizzKit15Module(Fizz) {
         if (o.kitEntries && o.kitEntries.some(e => /AIBrain|Chaser|Item/.test(e.c.type))) continue;
         rt.updateOBB(o); const b = o.aabb, h = b.max.y - b.min.y, w = Math.min(b.max.x - b.min.x, b.max.z - b.min.z);
         if (h > reach || need - h > reach || w < 0.6 || w > 3) continue;
-        const q = rt.posOf(o), d = Math.hypot(q.x - (sup.min.x + sup.max.x) / 2, q.z - (sup.min.z + sup.max.z) / 2);
-        if (d < bd && d < 90) { bd = d; best = o; }
+        const q = rt.posOf(o), carry = !!K.entry(o, 'Carryable'), d = Math.hypot(q.x - (sup.min.x + sup.max.x) / 2, q.z - (sup.min.z + sup.max.z) / 2) - (carry ? 40 : 0);
+        if (d < bd && d < (carry ? 260 : 90)) { bd = d; best = o; }
       }
       if (!best) { pk.noBox = true; if (K3.log) K3.log(rt, '🤷 No box to push near "' + sup.o.name + '"'); return null; }
-      pk.box = best; pk.pushT = rt.time; if (K3.log) K3.log(rt, '📦 Pushing "' + best.name + '" over to "' + sup.o.name + '" to climb up');
+      pk.box = best; pk.pushT = rt.time; pk.carry = !!K.entry(best, 'Carryable');
+      if (K3.log) K3.log(rt, (pk.carry ? '📦 Carrying "' : '📦 Pushing "') + best.name + '" over to "' + sup.o.name + '" to climb up');
     }
     const box = pk.box; if (box.destroyed) { pk.box = null; return null; }
     rt.updateOBB(box); const bb = box.aabb, B = rt.posOf(box), half = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;
@@ -290,6 +300,7 @@ function FizzKit15Module(Fizz) {
     let ox = B.x - cx, oz = B.z - cz; if (Math.abs(ox) > Math.abs(oz)) { ox = Math.sign(ox); oz = 0; } else { oz = Math.sign(oz) || 1; ox = 0; }
     const G = { x: ox ? (ox > 0 ? sup.max.x : sup.min.x) + ox * (half + 0.05) : Math.min(Math.max(B.x, sup.min.x + half), sup.max.x - half), z: oz ? (oz > 0 ? sup.max.z : sup.min.z) + oz * (half + 0.05) : Math.min(Math.max(B.z, sup.min.z + half), sup.max.z - half) };
     const left = Math.hypot(G.x - B.x, G.z - B.z);
+    if (pk.carry) return carryBox(rt, P, p, feet, pk, box, B, G, sup, left, c);
     if (left < 0.45 || rt.time - pk.pushT > 70) { if (K3.log) K3.log(rt, left < 0.45 ? '📦 Box in place, climbing!' : '😓 Gave up pushing'); P.pk = null; if (left >= 0.45) { P.t = 0; } return null; }
     // which way should the box go next? (around walls, using the floor map)
     pk.bpT = (pk.bpT || 0) - 1 / 60;
@@ -306,6 +317,32 @@ function FizzKit15Module(Fizz) {
     }
     return { wp: new L.Vec(B.x + ux * 3, p.y, B.z + uz * 3), jump: false, run: false, near: true };
   }
+  /** 📦 pick a box up (Carryable), take it to the spot, put it down */
+  function carryBox(rt, P, p, feet, pk, box, B, G, sup, left, c) {
+    const CE = K.entry(box, 'Carryable'), s7 = rt.k7 || {}, holding = s7.carry && s7.carry.o === box;
+    const use = () => { try { CE.spec.interact(rt, CE.o, CE.c, CE.st); } catch (e) { /* ignore */ } };
+    if (rt.time - pk.pushT > 120) { if (K3.log) K3.log(rt, '😓 Gave up carrying the box'); P.pk = null; P.t = 0; return null; }
+    if (!holding && pk.dropped && left < 1.0) {
+      const v = box.body ? box.body.velocity.length() : 0;
+      if (v > 0.25 && rt.time - pk.dropT < 2.5) return { wp: new L.Vec(p.x, p.y, p.z), jump: false, run: false, near: true }; // let it settle
+      if (K3.log) K3.log(rt, '📦 Box in place, climbing!'); P.pk = null; return null;
+    }
+    if (!holding) {
+      pk.dropped = false;
+      const d = Math.hypot(B.x - p.x, B.z - p.z);
+      if (d < 1.7 && Math.abs(B.y - p.y) < 1.6 && rt.time - (pk.grabT || -9) > 0.8) { pk.grabT = rt.time; pk.grabs = (pk.grabs || 0) + 1; if (pk.grabs > 6) { if (K3.log) K3.log(rt, '😓 Can\'t hold on to "' + box.name + '"'); pk.noBox = true; pk.box = null; P.pk = null; P.t = 0; return null; } use(); if (K3.log) K3.log(rt, '🙌 Picked up "' + box.name + '"'); return { wp: new L.Vec(B.x, p.y, B.z), jump: false, run: false, near: true }; }
+      return { wp: new L.Vec(B.x, p.y, B.z), jump: false, run: d > 3, near: d < 3 };
+    }
+    // carrying: walk up to the spot (the box is held in front) and put it down when it's over the spot
+    const d = Math.hypot(G.x - p.x, G.z - p.z), hold = (CE.c && +CE.c.hold) || 1.7;
+    // stand back so the box (held in front) is right over the spot
+    const SP = { x: G.x - (G.x - p.x) / (d || 1) * hold, z: G.z - (G.z - p.z) / (d || 1) * hold }, toSP = Math.hypot(SP.x - p.x, SP.z - p.z);
+    if (left < 0.55 || (toSP < 0.35 && d < hold + 0.6)) { use(); pk.dropped = true; pk.dropT = rt.time; if (K3.log) K3.log(rt, '📦 Put "' + box.name + '" down next to "' + sup.o.name + '"'); return { wp: new L.Vec(G.x, p.y, G.z), jump: false, run: false, near: true }; }
+    // the spot is up on a roof/floor above us? climb there first (ladders, ramps…) holding the box
+    if (pk.gY === undefined) { pk.gY = feet; for (const st of (pk.S || [])) if (!st.ramp && !st.ladder && st !== sup && inXZ(st, G.x, G.z, 0) && st.top < sup.top - 0.3 && st.top > pk.gY) pk.gY = st.top; }
+    if (pk.gY > feet + 1) { pk.sub = pk.sub || { target: { id: 'spot' }, tried: new Map() }; const r = K3.parkour(rt, pk.sub, p, feet, new L.Vec(G.x, pk.gY + 0.6, G.z), c); if (r) return r; }
+    return { wp: new L.Vec(d > hold + 1.5 ? G.x : SP.x, p.y, d > hold + 1.5 ? G.z : SP.z), jump: false, run: d > 4.5, slow: d < hold + 1.2, near: d < hold + 1.5 };
+  }
   function buildParkour(rt, p, feet, tp, jh, target, runSpd, grav) {
     const out = { t: rt.time, target, route: null, i: 0 };
     const THREE = T(), lo = feet - 0.5, hi = tp.y + 1.2, minX = Math.min(p.x, tp.x) - 25, maxX = Math.max(p.x, tp.x) + 25, minZ = Math.min(p.z, tp.z) - 25, maxZ = Math.max(p.z, tp.z) + 25;
@@ -313,7 +350,8 @@ function FizzKit15Module(Fizz) {
     for (const o of rt.objects) {
       if (o.destroyed || o.isPlayer || !o.body || o.isTrigger || !o.shapeInfo || o === target || !visible(o)) continue;
       if (o.kitEntries && o.kitEntries.some(e => /AIBrain|Chaser|Damage|Hazard/.test(e.c.type))) continue;
-      if (o.shapeInfo.kind === 'capsule' || movers(rt).has(o)) continue; // people and things that walk about aren't stepping stones
+      if (o.shapeInfo.kind === 'capsule' || movers(rt).has(o)) continue;
+      if (o.kitEntries && o.kitEntries.some(e => e.c.type === 'Ladder')) { rt.updateOBB(o); const lb = o.aabb; if (lb && lb.max.y > lo && lb.min.y < hi) S.push({ o, ladder: true, top: lb.max.y, bottom: lb.min.y, min: { x: lb.min.x, z: lb.min.z }, max: { x: lb.max.x, z: lb.max.z } }); continue; } // people and things that walk about aren't stepping stones
       rt.updateOBB(o); const b = o.aabb; if (!b) continue;
       const top = b.max.y; if (top < lo || top > hi) continue;
       if (b.max.x < minX || b.min.x > maxX || b.max.z < minZ || b.min.z > maxZ) continue;
@@ -340,6 +378,9 @@ function FizzKit15Module(Fizz) {
     const flyFar = (h1, h2) => Math.min(14, runSpd * (Math.sqrt(2 * jh / grav) + Math.sqrt(2 * Math.max(0.05, jh + h1 - h2) / grav)) * 0.85);
     // can you get from stone a (or the floor) onto stone b?
     const link = (a, b) => {
+      // 🪜 ladders: grab from the floor at their bottom, step off at the top onto something next to it
+      if (b.ladder) { const base = a ? a.top : feet; return b.bottom - base <= reach && b.top > base + 0.5 && (!a || gapOf(a, b) < 1.2); }
+      if (a && a.ladder) { if (b.ramp) return false; const up = b.top - a.top; return up <= 0.7 && up > -2.5 && gapOf(a, b) < 1.8; }
       if (b.ramp) { // walk onto its low end
         if (b.bottom - (a ? a.top : feet) > reach) return false;
         if (!a) return true;
@@ -352,12 +393,13 @@ function FizzKit15Module(Fizz) {
     };
     // goal stones: the target sits on it, or you can jump from it to the target
     const tq = { min: { x: tp.x - 0.3, z: tp.z - 0.3 }, max: { x: tp.x + 0.3, z: tp.z + 0.3 } };
-    const isGoal = s => (!s.ramp && gapOf(s, tq) < 0.4 && tp.y - s.top < 2.2 && tp.y - s.top > -0.6) || (!s.ramp && gapOf(s, tq) < 1.6 && tp.y - s.top < jh + 0.4 && tp.y - s.top > -1.5) || (s.ramp && Math.hypot(s.ramp.high.x - tp.x, s.ramp.high.z - tp.z) < 1.8 && tp.y - s.top < jh);
+    const isGoal = s => !s.ladder && (!s.ramp && gapOf(s, tq) < 0.4 && tp.y - s.top < 2.2 && tp.y - s.top > -0.6) || (!s.ramp && gapOf(s, tq) < 1.6 && tp.y - s.top < jh + 0.4 && tp.y - s.top > -1.5) || (s.ramp && Math.hypot(s.ramp.high.x - tp.x, s.ramp.high.z - tp.z) < 1.8 && tp.y - s.top < jh);
     // breadth-first search from the floor you're standing on
     const prev = new Map(), q = [];
     for (const s of S) if (link(null, s)) { prev.set(s, null); q.push(s); }
     let goal = null;
     while (q.length) { const a = q.shift(); if (isGoal(a)) { goal = a; break; } for (const b of S) { if (prev.has(b) || !link(a, b)) continue; prev.set(b, a); q.push(b); } }
+    out.S = S;
     if (!goal) { if (K3.log && support) K3.log(rt, '🤔 Can\'t jump up onto "' + support.o.name + '": looking for a box to push over'); return out; }
     const route = []; for (let s = goal; s; s = prev.get(s)) route.unshift(s);
     out.route = route;
