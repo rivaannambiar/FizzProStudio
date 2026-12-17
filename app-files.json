@@ -1,9 +1,9 @@
 {
  "api": 1,
- "version": "a17e0577b795545a",
- "built": 1797507510575,
+ "version": "5ea2e22b5ee6c61b",
+ "built": 1797508290032,
  "files": {
-  "index.html": "ed93f7f4e0de71e313a51e648c6c7e6f86167443",
+  "index.html": "ff21110fb0230fd2df34a7e9869fa71c566a4614",
   "play.html": "aa79ff7824348766a22db10cbd35313c7e39f6a5",
   "community.html": "cee625b5b81eee74e257f89d4ba41d3485da4fbe",
   "assets.html": "5214805440e85647b46cc3ef6692563f56e1c189",
@@ -39,6 +39,7 @@
   "js/fizz-runtime.js": "725841096a34dd319c9ee39a01f5bbc2f505ea5c",
   "js/fizz-speedcheck.js": "ff90b87d4a498ff22a38370871ad873ce45f0116",
   "js/fizz-templates.js": "b22a91743b2e35c877a62ba8bd76cd516155b571",
+  "js/fizz-templates10.js": "05522820191467776a43983b8f7abce104fa9930",
   "js/fizz-templates2.js": "95f3a6f87987b162a2f24e4285dc04f56210dfb6",
   "js/fizz-templates3.js": "8b862b171ee4a54ea3e3888bdb7de49e3f5581ee",
   "js/fizz-templates4.js": "b9ec22b6e0f0fb92cfbcf8dc8b96b74b295f6304",
@@ -59,6 +60,6 @@
   "css/studio.css": "cf5f98da079566c25aae94681f6cbf535b0056cd",
   "desktop/hub/hub.css": "b18658629d5425c1941dbeb6aac170ef58885651",
   "desktop/hub/hub.js": "6bf2dd4458828bfc80504b2401ec765c08e258b1",
-  "desktop/hub/index.html": "fb278a8a267624f40dcd39ab01433caef65f7cb8"
+  "desktop/hub/index.html": "a721e2b92d18ef47b67bf2d27156919d187c2a70"
  }
 }
