@@ -119,6 +119,7 @@ function FizzKit15Module(Fizz) {
         if (t === 'Item') add(e.o, 'item', 'sends "' + msg + '"');
         else if (t === 'ItemLock') { satisfyItem(e.c.item, depth + 1, 'the ' + e.o.name + ' needs it'); add(e.o, 'use', 'sends "' + msg + '"'); }
         else if (t === 'Keypad') add(e.o, 'keypad', 'sends "' + msg + '"', { code: String(e.c.code || '') });
+        else if (t === 'PressurePlate') add(e.o, e.c.who === 'objects' ? 'plate' : 'touch', e.c.who === 'objects' ? 'needs a box on it to send "' + msg + '"' : 'step on it: sends "' + msg + '"');
         else if (e.spec && e.spec.interact) add(e.o, 'use', 'sends "' + msg + '"');
         else add(e.o, 'touch', 'sends "' + msg + '"');
       }
@@ -197,6 +198,7 @@ function FizzKit15Module(Fizz) {
       else if (t === 'ItemLock' && !(e.st && e.st.done) && c.item) push(e.o, 'use', has(c.item) ? 0.5 : 2.5, has(c.item) ? 'takes the ' + c.item + ' (got it!)' : 'needs the ' + c.item, { needs: c.item });
       else if (t === 'Door' && e.st && e.st.locked && c.key && has(c.key)) push(e.o, 'door', 0.5, 'opens with the ' + c.key + ' (got it!)');
       else if (t === 'Keypad' && c.code && !(e.st && e.st.done)) push(e.o, 'keypad', 1, 'opens with code ' + c.code, { code: String(c.code) });
+      else if (t === 'PressurePlate' && msg && heard.has(msg) && !(e.st && e.st.on)) push(e.o, c.who === 'objects' ? 'plate' : 'touch', 1, c.who === 'objects' ? 'needs a box on it' : 'step on it');
       else if (t === 'Breakable' && msg && heard.has(msg) && !(e.st && e.st.broken)) push(e.o, 'use', 2, 'breaking it does something');
       else if ((t === 'Trigger' || t === 'TriggerZone') && msg && heard.has(msg)) push(e.o, 'touch', 1.5, 'tells the game "' + msg + '"');
     }
@@ -221,7 +223,7 @@ function FizzKit15Module(Fizz) {
     const k = rt.k3 = rt.k3 || {};
     const done = k.doneAct = k.doneAct || new Map(), gen = k.gen || 0, now = rt.time;
     const fresh = o => !P.tried.has(o) || now - P.tried.get(o) > 20;
-    const isDone = (s) => { const d = done.get(s.goal + ':' + s.o.id); if (d === undefined) return false; return !(s.script || s.goal === 'touch' || s.final) || d === gen; };
+    const isDone = (s) => { if (s.goal === 'plate') { const pe = K.entry(s.o, 'PressurePlate'); return !!(pe && pe.st && pe.st.on); } const d = done.get(s.goal + ':' + s.o.id); if (d === undefined) return false; return !(s.script || s.goal === 'touch' || s.final) || d === gen; };
     const inv = K.inv ? K.inv(rt) : null, has = n => !!(inv && inv.items.some(x => L.sameText(x.name, n)));
     const doorOpen = s => { if (s.goal !== 'door') return false; const d = K.entry(s.o, 'Door'); if (!d || !d.st) return false; if (d.st.open || d.st.target === 1) return true; return d.st.locked && d.c.key && !has(d.c.key); };
     let steps = K3.plan(rt, want);
@@ -240,12 +242,16 @@ function FizzKit15Module(Fizz) {
       if (want !== 'lose') for (const c of ch) { const cd = Math.hypot(c.x - q.x, c.z - q.z); if (cd < 9 && Math.abs(c.y - q.y) < 2) d += (9 - cd) * 6; }
       const cls = Math.min(3, s.cls || 0); d += W[Math.floor(cls)] + (cls % 1) * 20;
       if (s.cls === 0 && s.order < 999) d += s.order * 0.5; // follow the plan's order a little
-      if (s.script && done.has(s.goal + ':' + s.o.id)) d += 25; // tried it before: only again after something changed
+      if (s.script && done.has(s.goal + ':' + s.o.id)) d += 25;
+      const fl = k.fails && k.fails.get(s.o.id); if (fl) d += Math.min(6, fl) * 40; // unreachable so far: try other things first // tried it before: only again after something changed
       if (d < bd) { bd = d; best = s; }
     }
+    if (best.goal === 'plate') { if (P.lastWhy !== best.o.id + 'plate' && K3.log) K3.log(rt, '🟥 "' + best.o.name + '" ' + best.why + ': bringing a box'); P.lastWhy = best.o.id + 'plate'; return { o: best.o, goal: 'plate', step: best }; }
     if (P.lastWhy !== best.o.id + best.goal) { P.lastWhy = best.o.id + best.goal; if (K3.log) K3.log(rt, (best.cls === 0 ? '🧠 Plan: "' : '🧩 Useful: "') + best.o.name + '" ' + best.why); }
     return { o: best.o, goal: best.goal === 'touch' ? 'goal' : best.goal === 'keypad' ? 'use' : best.goal, code: best.code, step: best };
   };
+  /** how often each thing was tried without luck (unreachable things sink down the list) */
+  K3.noteTry = function (rt, o, P) { const k = rt.k3 = rt.k3 || {}; k.fails = k.fails || new Map(); const done = P && P.step && P.step.goal === 'item' ? !visible(o) : false; if (!done) k.fails.set(o.id, (k.fails.get(o.id) || 0) + 1); };
   /** remember what's been done (scripts and zones may be worth redoing after the game changes) */
   K3.markDone = function (rt, step) { const k = rt.k3 = rt.k3 || {}; (k.doneAct = k.doneAct || new Map()).set(step.goal + ':' + step.o.id, k.gen || 0); };
 
@@ -286,7 +292,8 @@ function FizzKit15Module(Fizz) {
     const i = pk.i || 0;
     if (i >= route.length) return null; // on the last stone: walk to the target
     const N = route[i];
-    if (P.pkLog !== N.o.id + ':' + i) { P.pkLog = N.o.id + ':' + i; if (K3.log) K3.log(rt, (N.ramp ? '🧗 Parkour: walking up "' : '🧗 Parkour: jumping onto "') + N.o.name + '" (' + (i + 1) + '/' + route.length + ')'); }
+    if (N.ramp) { pk.dirs = pk.dirs || {}; if (pk.dirs[i] === undefined) pk.dirs[i] = ((route[i + 1] ? route[i + 1].top : tp.y) < N.bottom + 0.6) && feet > N.bottom + 0.8; }
+    if (P.pkLog !== N.o.id + ':' + i && !(N.ramp && pk.dirs && pk.dirs[i])) { P.pkLog = N.o.id + ':' + i; if (K3.log) K3.log(rt, (N.ramp ? '🧗 Parkour: walking up "' : '🧗 Parkour: jumping onto "') + N.o.name + '" (' + (i + 1) + '/' + route.length + ')'); }
     if (N.ladder) {
       const lx = (N.min.x + N.max.x) / 2, lz = (N.min.z + N.max.z) / 2, onLad = rt.k5 && rt.k5.mode && rt.k5.mode.type === 'ladder' && rt.k5.mode.o === N.o;
       const nx = route[i + 1] ? (route[i + 1].min.x + route[i + 1].max.x) / 2 : lx, nz = route[i + 1] ? (route[i + 1].min.z + route[i + 1].max.z) / 2 : lz;
@@ -294,7 +301,6 @@ function FizzKit15Module(Fizz) {
       const toL = Math.hypot(lx - p.x, lz - p.z);
       return { wp: new L.Vec(lx, p.y, lz), jump: false, run: toL > 3, climb: toL < 1.6, near: toL < 4 };
     }
-    if (N.ramp) { pk.dirs = pk.dirs || {}; if (pk.dirs[i] === undefined) pk.dirs[i] = ((route[i + 1] ? route[i + 1].top : tp.y) < N.bottom + 0.6) && feet > N.bottom + 0.8; }
     if (N.ramp && pk.dirs[i]) {
       // ⬇ downhill: in at the top end, out at the bottom
       const R = N.ramp, dx = R.high.x - R.low.x, dz = R.high.z - R.low.z, L2 = Math.hypot(dx, dz) || 1, ux = dx / L2, uz = dz / L2;
@@ -386,12 +392,35 @@ function FizzKit15Module(Fizz) {
     }
     return { wp: new L.Vec(B.x + ux * 3, p.y, B.z + uz * 3), jump: false, run: false, near: true };
   }
+  /** 🟥 put a box on a pressure plate: find a box big enough, carry (or push) it there */
+  K3.plateMove = function (rt, P, p, feet, tp, c) {
+    const pe = K.entry(P.target, 'PressurePlate'); if (!pe) return 'done';
+    if (pe.st && pe.st.on) { if (K3.log) K3.log(rt, '✅ "' + P.target.name + '" is pressed!'); return 'done'; }
+    const st = P.plateSt = P.plateSt && P.plateSt.plate === P.target ? P.plateSt : { plate: P.target, t: rt.time, pushT: rt.time };
+    if (rt.time - st.t > 90) { if (K3.log) K3.log(rt, '😓 Couldn\'t get a box onto "' + P.target.name + '"'); return 'fail'; }
+    if (!st.box || st.box.destroyed) {
+      let best = null, bd = Infinity; const need = +pe.c.minSize || 0;
+      for (const o of rt.objects) {
+        if (o.destroyed || o.isPlayer || !o.body || !o.dynamic || !visible(o) || !K.entry(o, 'Carryable')) continue;
+        rt.updateOBB(o); const b = o.aabb, sz = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z); if (sz < need) continue;
+        const q = rt.posOf(o), d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 4; if (d < bd) { bd = d; best = o; }
+      }
+      if (!best) { if (K3.log) K3.log(rt, '🤷 No box to put on "' + P.target.name + '"'); return 'fail'; }
+      st.box = best; if (K3.log) K3.log(rt, '📦 Taking "' + best.name + '" to "' + P.target.name + '"');
+    }
+    rt.updateOBB(st.box); const B = rt.posOf(st.box), G = { x: tp.x, z: tp.z }, left = Math.hypot(G.x - B.x, G.z - B.z);
+    const pk = st; pk.S = pk.S || []; // carryBox wants these
+    const sup = { o: P.target, top: tp.y, min: { x: tp.x - 1, z: tp.z - 1 }, max: { x: tp.x + 1, z: tp.z + 1 } };
+    const r = carryBox(rt, P, p, feet, pk, st.box, B, G, sup, left, c, true);
+    return r || { wp: new L.Vec(G.x, p.y, G.z), jump: false, run: false, near: true };
+  };
   /** 📦 pick a box up (Carryable), take it to the spot, put it down */
-  function carryBox(rt, P, p, feet, pk, box, B, G, sup, left, c) {
+  function carryBox(rt, P, p, feet, pk, box, B, G, sup, left, c, onPlate) {
     const CE = K.entry(box, 'Carryable'), s7 = rt.k7 || {}, holding = s7.carry && s7.carry.o === box;
     const use = () => { try { CE.spec.interact(rt, CE.o, CE.c, CE.st); } catch (e) { /* ignore */ } };
     if (rt.time - pk.pushT > 120) { if (K3.log) K3.log(rt, '😓 Gave up carrying the box'); P.pk = null; P.t = 0; return null; }
-    if (!holding && pk.dropped && left < 1.0) {
+    if (onPlate && !holding && pk.dropped && left >= 1.0) pk.dropped = false; // missed the plate: pick it up again
+    if (!holding && pk.dropped && left < 1.0) { if (onPlate) return { wp: new L.Vec(p.x, p.y, p.z), jump: false, run: false, near: true };
       const v = box.body ? box.body.velocity.length() : 0;
       if (v > 0.25 && rt.time - pk.dropT < 2.5) return { wp: new L.Vec(p.x, p.y, p.z), jump: false, run: false, near: true }; // let it settle
       if (K3.log) K3.log(rt, '📦 Box in place, climbing!'); P.pk = null; return null;
@@ -400,6 +429,7 @@ function FizzKit15Module(Fizz) {
       pk.dropped = false;
       const d = Math.hypot(B.x - p.x, B.z - p.z);
       if (d < 1.7 && Math.abs(B.y - p.y) < 1.6 && rt.time - (pk.grabT || -9) > 0.8) { pk.grabT = rt.time; pk.grabs = (pk.grabs || 0) + 1; if (pk.grabs > 6) { if (K3.log) K3.log(rt, '😓 Can\'t hold on to "' + box.name + '"'); pk.noBox = true; pk.box = null; P.pk = null; P.t = 0; return null; } use(); if (K3.log) K3.log(rt, '🙌 Picked up "' + box.name + '"'); return { wp: new L.Vec(B.x, p.y, B.z), jump: false, run: false, near: true }; }
+      if (Math.abs(B.y - p.y) > 1.6) { pk.subB = pk.subB || { target: { id: 'box' }, tried: new Map() }; const r = K3.parkour(rt, pk.subB, p, feet, new L.Vec(B.x, B.y, B.z), c); if (r) return r; }
       return { wp: new L.Vec(B.x, p.y, B.z), jump: false, run: d > 3, near: d < 3 };
     }
     // carrying: walk up to the spot (the box is held in front) and put it down when it's over the spot
@@ -408,8 +438,9 @@ function FizzKit15Module(Fizz) {
     const SP = { x: G.x - (G.x - p.x) / (d || 1) * hold, z: G.z - (G.z - p.z) / (d || 1) * hold }, toSP = Math.hypot(SP.x - p.x, SP.z - p.z);
     if (left < 0.55 || (toSP < 0.35 && d < hold + 0.6)) { use(); pk.dropped = true; pk.dropT = rt.time; if (K3.log) K3.log(rt, '📦 Put "' + box.name + '" down next to "' + sup.o.name + '"'); return { wp: new L.Vec(G.x, p.y, G.z), jump: false, run: false, near: true }; }
     // the spot is up on a roof/floor above us? climb there first (ladders, ramps…) holding the box
+    if (onPlate && pk.gY === undefined) pk.gY = sup.top - 0.1;
     if (pk.gY === undefined) { pk.gY = feet; for (const st of (pk.S || [])) if (!st.ramp && !st.ladder && st !== sup && inXZ(st, G.x, G.z, 0) && st.top < sup.top - 0.3 && st.top > pk.gY) pk.gY = st.top; }
-    if (pk.gY > feet + 1) { pk.sub = pk.sub || { target: { id: 'spot' }, tried: new Map() }; const r = K3.parkour(rt, pk.sub, p, feet, new L.Vec(G.x, pk.gY + 0.6, G.z), c); if (r) return r; }
+    if (Math.abs(pk.gY - feet) > 1.2) { pk.sub = pk.sub || { target: { id: 'spot' }, tried: new Map() }; const r = K3.parkour(rt, pk.sub, p, feet, new L.Vec(G.x, pk.gY + 0.6, G.z), c); if (r) return r; }
     return { wp: new L.Vec(d > hold + 1.5 ? G.x : SP.x, p.y, d > hold + 1.5 ? G.z : SP.z), jump: false, run: d > 4.5, slow: d < hold + 1.2, near: d < hold + 1.5 };
   }
   function buildParkour(rt, p, feet, tp, jh, target, runSpd, grav) {
@@ -532,9 +563,10 @@ function FizzKit15Module(Fizz) {
   /* ---------- 🐛 crawl under things (garage doors, desks, vents) */
   K3.crawl = function (rt, P, p, feet, dx, dz) {
     const pl = rt.player, c = pl && pl.ctrl; if (!c || !rt.setCrawl || c.canCrawl === false || !rt.world) return;
+    const held = rt.k7 && rt.k7.carry && rt.k7.carry.o; if (held && !c.crawling) return; // the box in our hands isn't a ceiling
     P.crT = (P.crT || 0) - 1 / 60; if (P.crT > 0) return; P.crT = 0.2;
     const CANNON = rt.CANNON || (Fizz.libs && Fizz.libs.CANNON); if (!CANNON) return;
-    const hit = (h, dist) => { const r = new CANNON.RaycastResult(), a = new CANNON.Vec3(p.x, feet + h, p.z), b = new CANNON.Vec3(p.x + dx * dist, feet + h, p.z + dz * dist); rt.world.raycastClosest(a, b, { skipBackfaces: true, collisionFilterMask: -1 }, r); return r.hasHit && r.body !== pl.body; };
+    const hit = (h, dist) => { const r = new CANNON.RaycastResult(), a = new CANNON.Vec3(p.x, feet + h, p.z), b = new CANNON.Vec3(p.x + dx * dist, feet + h, p.z + dz * dist); rt.world.raycastClosest(a, b, { skipBackfaces: true, collisionFilterMask: -1 }, r); return r.hasHit && r.body !== pl.body && !(held && r.body === held.body); };
     if (!c.crawling) {
       // something at head height in front, but room near the floor: get down and crawl
       if (Math.hypot(dx, dz) > 0.1 && hit(1.3, 1.1) && !hit(0.35, 1.4)) { rt.setCrawl(pl, true); P.crawlT = rt.time; if (K3.log) K3.log(rt, '🐛 Test Monkey crawls under it'); }

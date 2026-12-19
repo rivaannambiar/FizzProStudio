@@ -705,7 +705,9 @@ function FizzKit3Module(Fizz) {
   function sizeOf(o) { if (!o || !o.node) return 1; const THREE = T(); const b = new THREE.Box3().setFromObject(o.node); if (b.isEmpty()) return 1; const v = b.getSize(new THREE.Vector3()); return Math.max(v.x, v.z); }
   function useObj(rt, o) {
     const ents = (o.kitEntries || []).filter(e => e.spec.interact && !SKIP_USE.has(e.c.type) && (!e.spec.canInteract || e.spec.canInteract(e)));
-    if (!ents.length) return false; const e = ents[0]; e.spec.interact(rt, e.o, e.c, e.st); return e.c.type;
+    // press E like a player does: the part's own action AND the object's  when interact  script
+    if (!ents.length) { const any = (o.kitEntries || []).find(e => e.spec.scriptOnly || e.c.type === 'Interactable'); if (any && K.doInteract) { K.doInteract(rt, any); return any.c.type; } const hasScript = o.data && (o.data.components || []).some(c => c.type === 'Script'); if (hasScript) { rt.fireObj(o, 'interact', {}); return 'script'; } return false; }
+    const e = ents[0]; if (K.doInteract) K.doInteract(rt, e); else { e.spec.interact(rt, e.o, e.c, e.st); rt.fireObj(o, 'interact', {}); } return e.c.type;
   }
   /** Press through dialogues, popups and choices so the autopilot isn't stuck behind them. */
   function pressUI(rt, mode) {
@@ -822,22 +824,23 @@ function FizzKit3Module(Fizz) {
     if (!P.target || (L.isObj(P.target) && !visibleObj(P.target)) || P.t <= 0) {
       if (P.target && L.isObj(P.target) && P.t <= 0) { P.tried.set(P.target, rt.time); log(rt, `🤷 Couldn't reach "${P.target.name}", trying something else`); }
       const pk = pilotPick(rt, P, p); if (!pk || !pk.o) { log(rt, '✅ Done!'); K3.pilot(rt, null); return; }
-      P.target = pk.o; P.goal = pk.goal; P.t = P.goal === 'walk' || P.goal === 'edge' ? 10 : pk.step ? 40 : 25; P.st = {}; P.code = pk.code || null; P.codeTyped = false; P.step = pk.step || null; P.pk = null;
+      P.target = pk.o; P.goal = pk.goal; P.t = P.goal === 'walk' || P.goal === 'edge' ? 10 : P.goal === 'plate' ? 95 : pk.step ? 40 : 25; P.st = {}; P.code = pk.code || null; P.codeTyped = false; P.step = pk.step || null; P.pk = null;
       if (L.isObj(P.target)) log(rt, `🧭 Test Monkey → ${{ item: 'grab', door: 'open', use: 'use', tap: 'tap', hazard: 'run into' }[P.goal] || 'go to'} "${P.target.name}"`);
     }
     const tgt = P.target; const tp = L.isObj(tgt) ? rt.posOf(tgt) : tgt;
     const touchGoal = P.goal === 'hazard' || P.goal === 'edge' || P.goal === 'trigger' || P.goal === 'goal';
-    const stopAt = touchGoal ? 0.15 : Math.max(1.4, sizeOf(tgt) / 2 + 0.9);
+    const stopAt = P.goal === 'plate' ? -1 : touchGoal ? 0.15 : Math.max(1.4, sizeOf(tgt) / 2 + 0.9);
+    if (P.goal === 'plate' && K3.plateMove) { const pr = K3.plateMove(rt, P, p, feet, tp, pl.ctrl); if (pr === 'done' || pr === 'fail') { (P.tried.set(tgt, rt.time), K3.noteTry && K3.noteTry(rt, tgt, P)); if (pr === 'done' && P.step && K3.markDone) K3.markDone(rt, P.step); P.target = null; P.plateSt = null; return; } P.plateR = pr; } else P.plateR = null;
     const dist = Math.hypot(tp.x - p.x, tp.z - p.z);
     // not getting any closer for 12 s (and not busy escaping or climbing)? give up on it for now
     const d3 = dist + Math.abs(tp.y - p.y);
     if (P.bestTgt !== tgt) { P.bestTgt = tgt; P.bestD = d3; P.bestT = rt.time; }
     else if (d3 < P.bestD - 0.8) { P.bestD = d3; P.bestT = rt.time; }
-    else if (rt.time - P.bestT > 12 && P.mode !== 'order' && !(P.pk && P.pk.box)) { P.t = 0; P.bestTgt = null; }
+    else if (rt.time - P.bestT > 12 && P.mode !== 'order' && !(P.pk && P.pk.box) && P.goal !== 'plate') { P.t = 0; P.bestTgt = null; }
     if (dist < stopAt && Math.abs(tp.y - p.y) < 2.5) {
       rt.autoMove = { x: 0, z: 0 };
       if (L.isObj(tgt)) {
-        P.tried.set(tgt, rt.time); if (P.step && K3.markDone) K3.markDone(rt, P.step);
+        (P.tried.set(tgt, rt.time), K3.noteTry && K3.noteTry(rt, tgt, P)); if (P.step && K3.markDone) K3.markDone(rt, P.step);
         if (P.goal === 'item' || P.goal === 'door' || P.goal === 'use') { try { const r = useObj(rt, tgt); if (r) { log(rt, `👆 Test Monkey used "${tgt.name}"`); if (P.goal === 'door') k.chaosStats.doors++; if (P.goal === 'item') k.chaosStats.items++; } } catch (e) { k.chaosStats.errors++; log(rt, `❌ "${tgt.name}" broke when used: ${e.message}`); } }
         if (P.goal === 'tap') { try { rt.fireObj(tgt, 'clicked', { other: null }); log(rt, `👆 Test Monkey tapped "${tgt.name}"`); } catch (e) { log(rt, `❌ "${tgt.name}" broke when tapped: ${e.message}`); } }
         if (P.goal === 'goal') log(rt, `🏁 Test Monkey reached "${tgt.name}"`);
@@ -848,10 +851,10 @@ function FizzKit3Module(Fizz) {
     }
     // path around walls
     P.st.pathT = (P.st.pathT || 0) - dt;
-    const pkr = P.mode !== 'lose' && K3.parkour ? K3.parkour(rt, P, p, feet, tp, c) : null, aim = pkr ? pkr.wp : tp;
+    const pkr = P.plateR ? P.plateR : P.mode !== 'lose' && K3.parkour ? K3.parkour(rt, P, p, feet, tp, c) : null, aim = pkr ? pkr.wp : tp;
     if (pkr && !P.st.pk) { P.st.pk = true; P.st.pathT = 0; }
     // don't start a climb with an enemy close by: come back to it later
-    if (pkr && P.mode !== 'lose' && L.isObj(tgt) && tp.y > feet + 1.2 && c && c.grounded) { for (const h of world(rt).chasers) { if (h.destroyed) continue; const q = rt.posOf(h); if (Math.hypot(q.x - p.x, q.z - p.z) < 13 && Math.abs(q.y - p.y) < 2) { P.tried.set(tgt, rt.time); log(rt, `⏳ Too risky to climb up to "${tgt.name}" with "${h.name}" nearby: doing something else first`); P.target = null; P.pk = null; return; } } }
+    if (pkr && P.mode !== 'lose' && L.isObj(tgt) && tp.y > feet + 1.2 && c && c.grounded) { for (const h of world(rt).chasers) { if (h.destroyed) continue; const q = rt.posOf(h); if (Math.hypot(q.x - p.x, q.z - p.z) < 13 && Math.abs(q.y - p.y) < 2) { (P.tried.set(tgt, rt.time), K3.noteTry && K3.noteTry(rt, tgt, P)); log(rt, `⏳ Too risky to climb up to "${tgt.name}" with "${h.name}" nearby: doing something else first`); P.target = null; P.pk = null; return; } } }
     if (pkr && pkr.near) P.st.path = null; else if (!P.st.path || P.st.pathT <= 0) { try { P.st.path = K.nav(rt, Math.abs(feet) < 1 ? undefined : Math.round(feet), true).find(p, aim); } catch (e) { P.st.path = null; } P.st.pathT = 0.5; }
     // open unlocked doors on the way (the path goes through them)
     P.doorT = (P.doorT || 0) - dt;
