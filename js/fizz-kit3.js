@@ -816,6 +816,9 @@ function FizzKit3Module(Fizz) {
   function updatePilot(rt, dt) {
     const k = rt.k3, P = k.pilot; if (!P) return;
     const pl = rt.player; if (!pl || pl.destroyed || rt.ended) { rt.autoMove = null; return; }
+    // 🧠 think first: make the whole plan before moving
+    if ((P.mode === 'win' || P.mode === 'lose') && !P.thought) { P.thought = true; P.thinkUntil = rt.time + 1.5; if (K3.think) try { K3.think(rt, P); } catch (e) { /* keep going */ } }
+    if (P.thinkUntil && rt.time < P.thinkUntil) { rt.autoMove = { x: 0, z: 0 }; return; }
     const c = pl.ctrl; const p = rt.posOf(pl); const feet = p.y - (c ? c.height / 2 : 1);
     costumeFollow(rt, !!(rt.autoMove && (rt.autoMove.x || rt.autoMove.z)), !!(rt.autoMove && rt.autoMove.run));
     if (rt.inputBlocked && rt.inputBlocked()) { rt.autoMove = null; P.uiT -= dt; if (P.uiT <= 0) { P.uiT = 0.8; if (rt.kit.modal > 0) pressUI(rt, P.mode); } return; }
@@ -829,7 +832,7 @@ function FizzKit3Module(Fizz) {
     }
     const tgt = P.target; const tp = L.isObj(tgt) ? rt.posOf(tgt) : tgt;
     const touchGoal = P.goal === 'hazard' || P.goal === 'edge' || P.goal === 'trigger' || P.goal === 'goal';
-    const stopAt = P.goal === 'plate' ? -1 : touchGoal ? 0.15 : Math.max(1.4, sizeOf(tgt) / 2 + 0.9);
+    const stopAt = P.goal === 'plate' ? -1 : touchGoal ? 0.15 : Math.max(1.9, sizeOf(tgt) / 2 + 0.9);
     if (P.goal === 'plate' && K3.plateMove) { const pr = K3.plateMove(rt, P, p, feet, tp, pl.ctrl); if (pr === 'done' || pr === 'fail') { (P.tried.set(tgt, rt.time), K3.noteTry && K3.noteTry(rt, tgt, P)); if (pr === 'done' && P.step && K3.markDone) K3.markDone(rt, P.step); P.target = null; P.plateSt = null; return; } P.plateR = pr; } else P.plateR = null;
     const dist = Math.hypot(tp.x - p.x, tp.z - p.z);
     // not getting any closer for 12 s (and not busy escaping or climbing)? give up on it for now
@@ -837,7 +840,9 @@ function FizzKit3Module(Fizz) {
     if (P.bestTgt !== tgt) { P.bestTgt = tgt; P.bestD = d3; P.bestT = rt.time; }
     else if (d3 < P.bestD - 0.8) { P.bestD = d3; P.bestT = rt.time; }
     else if (rt.time - P.bestT > 12 && P.mode !== 'order' && !(P.pk && P.pk.box) && P.goal !== 'plate') { P.t = 0; P.bestTgt = null; }
-    if (dist < stopAt && Math.abs(tp.y - p.y) < 2.5) {
+    // close enough to press E but can't get any closer (a safe, a counter in the way)? press it from here
+    const closeStuck = !touchGoal && P.goal !== 'plate' && dist < 2.8 && P.bestTgt === tgt && rt.time - P.bestT > 2.5;
+    if ((dist < stopAt || closeStuck) && Math.abs(tp.y - p.y) < 2.5) {
       rt.autoMove = { x: 0, z: 0 };
       if (L.isObj(tgt)) {
         (P.tried.set(tgt, rt.time), K3.noteTry && K3.noteTry(rt, tgt, P)); if (P.step && K3.markDone) K3.markDone(rt, P.step);
@@ -854,11 +859,14 @@ function FizzKit3Module(Fizz) {
     const pkr = P.plateR ? P.plateR : P.mode !== 'lose' && K3.parkour ? K3.parkour(rt, P, p, feet, tp, c) : null, aim = pkr ? pkr.wp : tp;
     if (pkr && !P.st.pk) { P.st.pk = true; P.st.pathT = 0; }
     // don't start a climb with an enemy close by: come back to it later
-    if (pkr && P.mode !== 'lose' && L.isObj(tgt) && tp.y > feet + 1.2 && c && c.grounded) { for (const h of world(rt).chasers) { if (h.destroyed) continue; const q = rt.posOf(h); if (Math.hypot(q.x - p.x, q.z - p.z) < 13 && Math.abs(q.y - p.y) < 2) { (P.tried.set(tgt, rt.time), K3.noteTry && K3.noteTry(rt, tgt, P)); log(rt, `⏳ Too risky to climb up to "${tgt.name}" with "${h.name}" nearby: doing something else first`); P.target = null; P.pk = null; return; } } }
+    if (pkr && P.mode !== 'lose' && L.isObj(tgt) && tp.y > feet + 1.2 && c && c.grounded) { for (const h of world(rt).chasers) { if (h.destroyed) continue; const q = rt.posOf(h); const ae = K.entry(h, 'AIBrain'), chasing = !ae || !ae.st || !ae.st.state || /chase|attack|hunt|catch/i.test((ae.st.state.name || '') + (ae.st.state.action || '')); if (chasing && Math.hypot(q.x - p.x, q.z - p.z) < 8 && Math.abs(q.y - p.y) < 2) { (P.tried.set(tgt, rt.time), K3.noteTry && K3.noteTry(rt, tgt, P)); log(rt, `⏳ Too risky to climb up to "${tgt.name}" with "${h.name}" nearby: doing something else first`); P.target = null; P.pk = null; return; } } }
+    // walking over to stairs/ladders: go around walls if the straight line is blocked
+    if (pkr && pkr.near && pkr.walk) { try { const g = K.nav(rt, Math.abs(feet) < 1 ? undefined : Math.round(feet), true), a = g.nearestFree(g.idx(p.x, p.z)), b = g.idx(aim.x, aim.z); if (a >= 0 && b >= 0 && !g.line(a, b)) pkr.near = false; } catch (e) { /* no grid */ } }
     if (pkr && pkr.near) P.st.path = null; else if (!P.st.path || P.st.pathT <= 0) { try { P.st.path = K.nav(rt, Math.abs(feet) < 1 ? undefined : Math.round(feet), true).find(p, aim); } catch (e) { P.st.path = null; } P.st.pathT = 0.5; }
     // open unlocked doors on the way (the path goes through them)
     P.doorT = (P.doorT || 0) - dt;
     if (P.doorT <= 0 && K.doorSet) { P.doorT = 0.25; for (const e of world(rt).doors) { const ds = e.st || {}; if (ds.open || ds.locked || ds.target === 1) continue; const q = rt.posOf(e.o); if (Math.hypot(q.x - p.x, q.z - p.z) < 2.2 + sizeOf(e.o) / 2 && Math.abs(q.y - p.y) < 2.5) { try { K.doorSet(rt, e, true); log(rt, `🚪 Test Monkey opened "${e.o.name}"`); } catch (er) { /* door without anim */ } } } }
+    if (!pkr && !P.st.path && dist > 3 && Math.abs(tp.y - p.y) < 1.5 && L.isObj(tgt) && P.mode !== 'order') { P.noPath = (P.noPath || 0) + dt; if (P.noPath > 2) { P.noPath = 0; log(rt, `🧱 No way to "${tgt.name}" yet (walls in the way): doing something else first, back later`); (P.tried.set(tgt, rt.time), K3.noteTry && K3.noteTry(rt, tgt, P)); P.target = null; return; } } else P.noPath = 0;
     let wp = aim; if (P.st.path && P.st.path.length) { while (P.st.path.length > 1 && Math.hypot(P.st.path[0].x - p.x, P.st.path[0].z - p.z) < 0.6) P.st.path.shift(); wp = P.st.path[0]; }
     let dx = wp.x - p.x, dz = wp.z - p.z; let d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
     // hurry: a speedrunner sprints everywhere (it slows down for parkour, edges and the last step)

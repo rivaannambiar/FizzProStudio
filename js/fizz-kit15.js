@@ -47,7 +47,7 @@ function FizzKit15Module(Fizz) {
         for (const k of Object.keys(c.vars || {})) if (typeof c.vars[k] === 'string') vars[k] = c.vars[k];
         function finish(h) {
           h.vars = vars; h.text = h.body.join('\n');
-          if (h.kind === 'function') { const fm = h.head.match(/^(\w+)/); if (fm) fns.set(fm[1].toLowerCase(), h); return; }
+          if (h.kind === 'function') { const fm = h.head.match(/^(\w+)/); if (fm) fns.set(h.o.id + ':' + fm[1].toLowerCase(), h); return; }
           let trig = 'other', arg = '';
           const hd = h.head;
           let m;
@@ -62,7 +62,7 @@ function FizzKit15Module(Fizz) {
       }
     }
     // pull function bodies into the handlers that call them (one level deep is plenty)
-    for (const h of out) { let extra = ''; for (const [name, f] of fns) if (f.o === h.o && new RegExp('\\b' + name + '\\s*\\(', 'i').test(h.text)) extra += '\n' + f.text; h.full = h.text + extra; }
+    for (const h of out) { let extra = ''; for (const [key, f] of fns) { const name = key.slice(key.indexOf(':') + 1); if (f.o === h.o && new RegExp('\\b' + name + '\\s*\\(', 'i').test(h.text)) extra += '\n' + f.text; } h.full = h.text + extra; }
     return out;
   }
   const wins = h => /^\s*win\b/m.test(h.full);
@@ -156,6 +156,18 @@ function FizzKit15Module(Fizz) {
           if (near && named && g.o !== h.o) { if (K3.log && !k.planLogged) K3.log(rt, '🧠 "' + g.o.name + '" is in the way of "' + h.o.name + '": working out how to open it'); satisfyHandler(g, 1, OPENL); }
         }
       }
+      if (want === 'win' && pp) {
+        const wp = rt.posOf(h.o);
+        if (wp.y > pp.y + 3) for (const g of H) {
+          if (g === h) continue;
+          for (const m of g.full.matchAll(/^\s*Player\.goTo\s+(\w+)/gm)) {
+            const spot = rt.objects.find(o => (o.name || '').replace(/\s+/g, '') === m[1]); if (!spot) continue;
+            const sp = rt.posOf(spot); if (Math.hypot(sp.x - wp.x, sp.z - wp.z) > 10 || Math.abs(sp.y - wp.y) > 4) continue;
+            if (K3.log && !k.planLogged) K3.log(rt, '🧠 "' + g.o.name + '" takes you up to "' + h.o.name + '"');
+            satisfyHandler(g, 1, new RegExp('^Player\\.goTo\\s+' + escRx(m[1])));
+          }
+        }
+      }
       satisfyHandler(h, 0, endRx, true);
     }
     k.planLogged = true;
@@ -190,11 +202,12 @@ function FizzKit15Module(Fizz) {
     const heard = new Set(), wanted = new Set();
     for (const h of H) { if (h.trig === 'message' && h.arg) heard.add(h.arg.toLowerCase()); for (const m of h.full.matchAll(/(?:has|take|count)\(\s*"([^"]+)"/g)) wanted.add(m[1].toLowerCase()); }
     const ents = rt.kit.entries.filter(e => ok(e.o) && !e.off);
-    for (const e of ents) { if (e.c.type === 'ItemLock' && e.c.item) wanted.add(String(e.c.item).toLowerCase()); if (e.c.type === 'Door' && e.c.key) wanted.add(String(e.c.key).toLowerCase()); }
+    const lockNeeds = new Set();
+    for (const e of ents) { if (e.c.type === 'ItemLock' && e.c.item) lockNeeds.add(String(e.c.item).toLowerCase()); if (e.c.type === 'Door' && e.c.key && e.st && e.st.locked) lockNeeds.add(String(e.c.key).toLowerCase()); }
     const push = (o, goal, cls, why, x) => list.push(Object.assign({ o, goal, cls, why }, x || {}));
     for (const e of ents) {
       const c = e.c, t = c.type, msg = String(c.message || '').toLowerCase();
-      if (t === 'Item') { const n = String(c.name || e.o.name).toLowerCase(); if (wanted.has(n) || (msg && heard.has(msg))) push(e.o, 'item', 1, 'is needed (' + (c.name || e.o.name) + ')'); else push(e.o, 'item', 3, 'might be useful'); }
+      if (t === 'Item') { const n = String(c.name || e.o.name).toLowerCase(); if (lockNeeds.has(n)) push(e.o, 'item', 1, 'opens something (' + (c.name || e.o.name) + ')'); else if (wanted.has(n) || (msg && heard.has(msg))) push(e.o, 'item', 2.5, 'is used somewhere (' + (c.name || e.o.name) + ')'); else push(e.o, 'item', 3, 'might be useful'); }
       else if (t === 'ItemLock' && !(e.st && e.st.done) && c.item) push(e.o, 'use', has(c.item) ? 0.5 : 2.5, has(c.item) ? 'takes the ' + c.item + ' (got it!)' : 'needs the ' + c.item, { needs: c.item });
       else if (t === 'Door' && e.st && e.st.locked && c.key && has(c.key)) push(e.o, 'door', 0.5, 'opens with the ' + c.key + ' (got it!)');
       else if (t === 'Keypad' && c.code && !(e.st && e.st.done)) push(e.o, 'keypad', 1, 'opens with code ' + c.code, { code: String(c.code) });
@@ -234,7 +247,7 @@ function FizzKit15Module(Fizz) {
     if (!cands.length) return null;
     // score: how important × how far (floors count extra; enemies nearby count a lot)
     const ch = K3.world ? K3.world(rt).chasers.filter(h => !h.destroyed).map(h => rt.posOf(h)) : [];
-    const W = [0, 22, 40, 60];
+    const W = [0, 45, 65, 85]; // the plan to win comes first; side jobs only when they're close by or the plan is stuck
     let best = null, bd = Infinity;
     for (const s of cands) {
       const q = rt.posOf(s.o), dy = q.y - p.y;
@@ -243,15 +256,28 @@ function FizzKit15Module(Fizz) {
       const cls = Math.min(3, s.cls || 0); d += W[Math.floor(cls)] + (cls % 1) * 20;
       if (s.cls === 0 && s.order < 999) d += s.order * 0.5; // follow the plan's order a little
       if (s.script && done.has(s.goal + ':' + s.o.id)) d += 25;
-      const fl = k.fails && k.fails.get(s.o.id); if (fl) d += Math.min(6, fl) * 40; // unreachable so far: try other things first // tried it before: only again after something changed
+      const fl = k.fails && k.fails.get(s.o.id); if (fl) d += Math.min(4, fl.n) * (fl.inv === invCount(rt) ? 40 : 12); // couldn't get there yet: other things first, but come back once something changed // unreachable so far: try other things first // tried it before: only again after something changed
       if (d < bd) { bd = d; best = s; }
     }
     if (best.goal === 'plate') { if (P.lastWhy !== best.o.id + 'plate' && K3.log) K3.log(rt, '🟥 "' + best.o.name + '" ' + best.why + ': bringing a box'); P.lastWhy = best.o.id + 'plate'; return { o: best.o, goal: 'plate', step: best }; }
     if (P.lastWhy !== best.o.id + best.goal) { P.lastWhy = best.o.id + best.goal; if (K3.log) K3.log(rt, (best.cls === 0 ? '🧠 Plan: "' : '🧩 Useful: "') + best.o.name + '" ' + best.why); }
     return { o: best.o, goal: best.goal === 'touch' ? 'goal' : best.goal === 'keypad' ? 'use' : best.goal, code: best.code, step: best };
   };
+  /** 🧠 before starting: read the code, make the plan, show it */
+  K3.think = function (rt, P) {
+    const k = rt.k3 = rt.k3 || {}; k.planCache = {}; k.actCache = null;
+    let steps = []; try { steps = K3.plan(rt, P.mode === 'lose' ? 'lose' : 'win'); } catch (e) { if (K3.log) K3.log(rt, '⚠️ Test Monkey brain error: ' + e.message); }
+    const main = steps.filter(s => !s.extra);
+    if (K3.log) { K3.log(rt, '🧠 Read your code. Plan to ' + (P.mode === 'lose' ? 'lose' : 'win') + ' (' + main.length + ' steps):'); main.slice(0, 14).forEach((s, i) => K3.log(rt, '   ' + (i + 1) + '. ' + ({ item: 'get', use: 'use', touch: 'go to', keypad: 'type the code at', door: 'open', plate: 'put a box on', tap: 'tap' }[s.goal] || s.goal) + ' "' + s.o.name + '"' + (s.code ? ' (' + s.code + ')' : ''))); if (main.length > 14) K3.log(rt, '   …and ' + (main.length - 14) + ' more'); }
+    if (rt.kit && rt.kit.ui) {
+      const el = document.createElement('div'); el.style.cssText = 'position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);background:#000c;color:#fff;font:800 18px Nunito,sans-serif;padding:14px 22px;border-radius:14px;z-index:80;text-align:center;pointer-events:none';
+      el.textContent = '🐒🧠 Test Monkey is reading your code and making a plan…'; const sub = document.createElement('div'); sub.style.cssText = 'font-size:13px;font-weight:700;opacity:.8;margin-top:6px'; sub.textContent = main.length ? main.length + ' steps to ' + (P.mode === 'lose' ? 'lose' : 'win') + ' found' : 'no clear plan: it will explore'; el.appendChild(sub);
+      rt.kit.ui.appendChild(el); setTimeout(() => el.remove(), 1600);
+    }
+  };
   /** how often each thing was tried without luck (unreachable things sink down the list) */
-  K3.noteTry = function (rt, o, P) { const k = rt.k3 = rt.k3 || {}; k.fails = k.fails || new Map(); const done = P && P.step && P.step.goal === 'item' ? !visible(o) : false; if (!done) k.fails.set(o.id, (k.fails.get(o.id) || 0) + 1); };
+  K3.noteTry = function (rt, o, P) { const k = rt.k3 = rt.k3 || {}; k.fails = k.fails || new Map(); const done = P && P.step && P.step.goal === 'item' ? !visible(o) : false; if (!done) { const f = k.fails.get(o.id) || { n: 0, inv: -1 }; f.n++; f.inv = invCount(rt); k.fails.set(o.id, f); } };
+  const invCount = rt => { const inv = K.inv ? K.inv(rt) : null; return inv ? inv.items.reduce((a, x) => a + (x.count || 1), 0) : 0; };
   /** remember what's been done (scripts and zones may be worth redoing after the game changes) */
   K3.markDone = function (rt, step) { const k = rt.k3 = rt.k3 || {}; (k.doneAct = k.doneAct || new Map()).set(step.goal + ':' + step.o.id, k.gen || 0); };
 
@@ -299,7 +325,7 @@ function FizzKit15Module(Fizz) {
       const nx = route[i + 1] ? (route[i + 1].min.x + route[i + 1].max.x) / 2 : lx, nz = route[i + 1] ? (route[i + 1].min.z + route[i + 1].max.z) / 2 : lz;
       if (onLad) { pk.lad = true; return { wp: new L.Vec(nx, p.y, nz), jump: false, run: false, climb: true, near: true }; }
       const toL = Math.hypot(lx - p.x, lz - p.z);
-      return { wp: new L.Vec(lx, p.y, lz), jump: false, run: toL > 3, climb: toL < 1.6, near: toL < 4 };
+      return { wp: new L.Vec(lx, p.y, lz), jump: false, run: toL > 3, climb: toL < 1.6, near: toL < 4, walk: toL > 1.6 };
     }
     if (N.ramp && pk.dirs[i]) {
       // ⬇ downhill: in at the top end, out at the bottom
@@ -309,7 +335,7 @@ function FizzKit15Module(Fizz) {
       if (P.pkLog !== N.o.id + ':d' + i) { P.pkLog = N.o.id + ':d' + i; if (K3.log) K3.log(rt, '⬇ Going down "' + N.o.name + '"'); }
       const aim = lined ? { x: R.low.x - ux * 1.2, z: R.low.z - uz * 1.2 } : { x: R.high.x + ux * 1.3, z: R.high.z + uz * 1.3 };
       const toAim = Math.hypot(aim.x - p.x, aim.z - p.z);
-      return { wp: new L.Vec(aim.x, p.y, aim.z), jump: false, run: true, near: lined || toAim < 3 };
+      return { wp: new L.Vec(aim.x, p.y, aim.z), jump: false, run: true, near: lined || toAim < 3, walk: !lined };
     }
     if (N.ramp) {
       // line up with the low end, then run up to the high end
@@ -317,11 +343,15 @@ function FizzKit15Module(Fizz) {
       const rx = p.x - R.low.x, rz = p.z - R.low.z, along = rx * ux + rz * uz, side = Math.abs(rx * uz - rz * ux);
       const lined = pk.onRamp || (side < R.halfW * 0.7 && along > -2.5 && along < 0.5);
       if (!lined) {
-        // get on from the side near the low end (the low end itself may be up against a wall)
+        // walk round to the bottom end if there's floor there…
+        const A = { x: R.low.x - ux * 1.2, z: R.low.z - uz * 1.2 };
+        let freeA = true; try { const g = K.nav(rt, Math.abs(feet) < 1 ? undefined : Math.round(feet), true); freeA = g.free(g.idx(A.x, A.z)) && g.free(g.idx(R.low.x - ux * 0.5, R.low.z - uz * 0.5)); } catch (e) { /* no grid */ }
+        if (freeA) { const dA = Math.hypot(A.x - p.x, A.z - p.z); return { wp: new L.Vec(A.x, p.y, A.z), jump: false, run: dA > 4, near: dA < 6, walk: true }; }
+        // …otherwise get on from the side near the low end (the low end may be up against a wall)
         const nSign = (rx * uz - rz * ux) >= 0 ? 1 : -1, nx = uz * nSign, nz = -ux * nSign, t = 0.7;
         const S2 = { x: R.low.x + ux * t + nx * (R.halfW + 0.9), z: R.low.z + uz * t + nz * (R.halfW + 0.9) }, E = { x: R.low.x + ux * t, z: R.low.z + uz * t };
         const dS = Math.hypot(S2.x - p.x, S2.z - p.z), beside = Math.abs(rx * ux + rz * uz - t) < 0.8 && side < R.halfW + 1.4;
-        if (!beside && dS > 0.5) return { wp: new L.Vec(S2.x, p.y, S2.z), jump: false, run: dS > 4, near: dS < 6 };
+        if (!beside && dS > 0.5) return { wp: new L.Vec(S2.x, p.y, S2.z), jump: false, run: dS > 4, near: dS < 6, walk: true };
         return { wp: new L.Vec(E.x, p.y, E.z), jump: grounded && side < R.halfW + 0.7, run: false, near: true };
       }
       const last = i === route.length - 1, aim = lined ? (last ? { x: R.high.x + ux * 0.6, z: R.high.z + uz * 0.6 } : { x: R.high.x - ux * 0.7, z: R.high.z - uz * 0.7 }) : { x: R.low.x - ux * 1.2, z: R.low.z - uz * 1.2 };
