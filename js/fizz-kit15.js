@@ -74,7 +74,7 @@ function FizzKit15Module(Fizz) {
   /** Work out the steps to win: [{ o, goal: 'item'|'use'|'touch'|'keypad'|'tap'|'door', code, why }] */
   /** the if/elif/while conditions that must be true for the first line matching rx to run (null: line not found) */
   function guards(h, rx) {
-    const stack = [];
+    const stack = [], exits = [];
     for (const raw of h.full.split('\n')) {
       const line = raw.replace(/#.*$/, ''); if (!line.trim()) continue;
       const ind = line.match(/^\s*/)[0].replace(/\t/g, '    ').length, t = line.trim();
@@ -84,7 +84,8 @@ function FizzKit15Module(Fizz) {
       if (/^else\b/.test(t)) { while (stack.length && stack[stack.length - 1].ind > ind) stack.pop(); if (stack.length && stack[stack.length - 1].ind === ind) stack[stack.length - 1].cond = null; continue; }
       while (stack.length && stack[stack.length - 1].ind >= ind) stack.pop();
       if ((m = t.match(/^(?:if|while)\s+(.*)$/))) { stack.push({ ind, cond: m[1] }); continue; }
-      if (rx.test(t)) return stack.map(x => x.cond).filter(Boolean);
+      if (/^return\b/.test(t) && stack.length) { for (const x of stack) if (x.cond) exits.push(x.cond); continue; }
+      if (rx.test(t)) return stack.map(x => x.cond).filter(Boolean).concat(exits);
     }
     return null;
   }
@@ -100,9 +101,15 @@ function FizzKit15Module(Fizz) {
     const H = handlers(rt), steps = [], seen = new Set(), endRx = new RegExp('^' + want + '\\b');
     const comps = []; for (const e of rt.kit.entries) if (visible(e.o)) comps.push(e);
     const pp = rt.player ? rt.posOf(rt.player) : null;
-    const add = (o, goal, why, x) => { if (!o || !visible(o)) return; if (pp && rt.posOf(o).y > pp.y + 60) return; const key = goal + ':' + o.id; if (seen.has(key)) return; seen.add(key); steps.push(Object.assign({ o, goal, why }, x || {})); };
+    const add = (o, goal, why, x) => { if (!o || !visible(o)) return; { const qy = rt.posOf(o).y; if (pp && (qy > pp.y + 60 || qy < pp.y - 30)) return; } const key = goal + ':' + o.id; if (seen.has(key)) return; seen.add(key); steps.push(Object.assign({ o, goal, why }, x || {})); };
     const itemNamed = name => comps.find(e => e.c.type === 'Item' && L.sameText(e.c.name || e.o.name, name));
-    const satisfyItem = (name, depth, why) => { const it = itemNamed(name); if (it) add(it.o, 'item', why || 'needs the ' + name); };
+    const hidden = o => { const q = rt.posOf(o); return pp && (q.y < pp.y - 30 || q.y > pp.y + 60); };
+    const reveal = (o, depth) => {
+      // "SilverKey.goTo DrawerSpot.position", "MemoryChip.glideTo …", "show X": do whatever runs that line
+      const nm = escRx(String(o.name || '').replace(/\s+/g, '')), rx = new RegExp('^(' + nm + '\\.(goTo|glideTo|position|y|show|visible)|show\\s+' + nm + ')\\b', 'i');
+      for (const h of H) if (rx.test(h.full.split('\n').map(x => x.trim()).find(x => rx.test(x)) || '')) { if (K3.log && !k.planLogged) K3.log(rt, '🧠 "' + o.name + '" is hidden away: "' + h.o.name + '" brings it out'); satisfyHandler(h, depth + 1, rx); }
+    };
+    const satisfyItem = (name, depth, why) => { const it = itemNamed(name); if (!it) return; if (hidden(it.o)) reveal(it.o, depth); add(it.o, 'item', why || 'needs the ' + name); };
     const satisfyMessage = (msg, depth) => {
       if (depth > 7) return; msg = msg.toLowerCase();
       // 1. parts that send this message
@@ -154,7 +161,7 @@ function FizzKit15Module(Fizz) {
     // locked doors whose key is lying around: get the key, open the door
     if (want === 'win') for (const e of comps) {
       if (e.c.type !== 'Door' || !e.st || !e.st.locked) continue;
-      if (e.c.key && itemNamed(e.c.key)) { const it = itemNamed(e.c.key); add(it.o, 'item', 'opens the ' + e.o.name, { extra: true }); add(e.o, 'door', 'locked with the ' + e.c.key, { extra: true }); continue; }
+      if (e.c.key && itemNamed(e.c.key)) { const it = itemNamed(e.c.key); if (hidden(it.o)) reveal(it.o, 1); add(it.o, 'item', 'opens the ' + e.o.name, { extra: true }); add(e.o, 'door', 'locked with the ' + e.c.key, { extra: true }); continue; }
       const pad = comps.find(x => x.c.type === 'Keypad' && /door/i.test(x.c.success || '') && L.sameText(x.c.target || '', e.o.name));
       if (pad) add(pad.o, 'keypad', 'unlocks the ' + e.o.name, { code: String(pad.c.code || ''), extra: true });
     }
@@ -172,26 +179,75 @@ function FizzKit15Module(Fizz) {
     out.t = rt.time; k.dangerCache = out; return out;
   };
   /** which planned step to do next (nearest one that isn't done yet) */
+  /** 🧩 everything useful you can do in this level right now (picked up keys open doors, items go in locks, codes in keypads…) */
+  K3.actions = function (rt) {
+    const k = rt.k3 = rt.k3 || {}; if (k.actCache && rt.time - k.actCache.t < 1.5) return k.actCache.list;
+    const H = handlers(rt), list = [], pp = rt.player ? rt.posOf(rt.player) : null;
+    const ok = o => { if (!o || !visible(o)) return false; const qy = rt.posOf(o).y; return !pp || (qy < pp.y + 60 && qy > pp.y - 30); };
+    const inv = K.inv ? K.inv(rt) : null, has = n => !!(inv && inv.items.some(x => L.sameText(x.name, n)));
+    // which messages does the game listen for? which items does it ask about?
+    const heard = new Set(), wanted = new Set();
+    for (const h of H) { if (h.trig === 'message' && h.arg) heard.add(h.arg.toLowerCase()); for (const m of h.full.matchAll(/(?:has|take|count)\(\s*"([^"]+)"/g)) wanted.add(m[1].toLowerCase()); }
+    const ents = rt.kit.entries.filter(e => ok(e.o) && !e.off);
+    for (const e of ents) { if (e.c.type === 'ItemLock' && e.c.item) wanted.add(String(e.c.item).toLowerCase()); if (e.c.type === 'Door' && e.c.key) wanted.add(String(e.c.key).toLowerCase()); }
+    const push = (o, goal, cls, why, x) => list.push(Object.assign({ o, goal, cls, why }, x || {}));
+    for (const e of ents) {
+      const c = e.c, t = c.type, msg = String(c.message || '').toLowerCase();
+      if (t === 'Item') { const n = String(c.name || e.o.name).toLowerCase(); if (wanted.has(n) || (msg && heard.has(msg))) push(e.o, 'item', 1, 'is needed (' + (c.name || e.o.name) + ')'); else push(e.o, 'item', 3, 'might be useful'); }
+      else if (t === 'ItemLock' && !(e.st && e.st.done) && c.item) push(e.o, 'use', has(c.item) ? 0.5 : 2.5, has(c.item) ? 'takes the ' + c.item + ' (got it!)' : 'needs the ' + c.item, { needs: c.item });
+      else if (t === 'Door' && e.st && e.st.locked && c.key && has(c.key)) push(e.o, 'door', 0.5, 'opens with the ' + c.key + ' (got it!)');
+      else if (t === 'Keypad' && c.code && !(e.st && e.st.done)) push(e.o, 'keypad', 1, 'opens with code ' + c.code, { code: String(c.code) });
+      else if (t === 'Breakable' && msg && heard.has(msg) && !(e.st && e.st.broken)) push(e.o, 'use', 2, 'breaking it does something');
+      else if ((t === 'Trigger' || t === 'TriggerZone') && msg && heard.has(msg)) push(e.o, 'touch', 1.5, 'tells the game "' + msg + '"');
+    }
+    // scripts: press-E things and touch zones that do something (and don't just catch you)
+    const globals = new Set(); for (const sc of rt.project.scripts || []) for (const m of String(sc.code || '').matchAll(/^\s*global\s+(\w+)/gm)) globals.add(m[1].toLowerCase());
+    const DOES0 = /^\s*(broadcast|give|win|open|unlock|show|setComponent|\w+\.(goTo|glideTo|glideBy))\b/m;
+    const DOES = { test: t => DOES0.test(t) || [...t.matchAll(/^\s*(\w+)\s*(=|\+=|-=)/gm)].some(m => globals.has(m[1].toLowerCase()) && !/^\s*\w+\s*=\s*\1/.test(m[0])) };
+    for (const h of H) {
+      if (!ok(h.o) || h.trig === 'message' || h.trig === 'start' || h.trig === 'every' || h.trig === 'other') continue;
+      if (h.trig === 'touch' && !/player/i.test(h.arg)) continue;
+      if (/^\s*lose\b|Player\.(goTo|position)\s|CaughtSpot|^\s*restart\b/m.test(h.full)) continue;
+      if (h.trig === 'touch' && movers(rt).has(h.o)) continue; // bumping into people (hall monitors, janitors…) is never the plan unless the code says so
+      const bc = broadcastsOf(h), mine = h.vars && h.vars.message ? [String(h.vars.message).toLowerCase()] : [];
+      const useful = bc.concat(mine).some(m => heard.has(m)) || DOES.test(h.full);
+      if (!useful) continue;
+      push(h.o, h.trig === 'touch' ? 'touch' : h.trig === 'tap' ? 'tap' : 'use', h.trig === 'touch' ? 1.5 : 2, 'its script does something', { script: true });
+    }
+    k.actCache = { t: rt.time, list }; return list;
+  };
+  /** which thing to do next: the plan to win first, useful things on the way, everything else when stuck */
   K3.planPick = function (rt, P, p, want) {
-    let steps = K3.plan(rt, want); if (!steps.length) return null;
-    // losing fast: go straight for the nearest thing that ends it (unguarded first)
+    const k = rt.k3 = rt.k3 || {};
+    const done = k.doneAct = k.doneAct || new Map(), gen = k.gen || 0, now = rt.time;
+    const fresh = o => !P.tried.has(o) || now - P.tried.get(o) > 20;
+    const isDone = (s) => { const d = done.get(s.goal + ':' + s.o.id); if (d === undefined) return false; return !(s.script || s.goal === 'touch' || s.final) || d === gen; };
+    const inv = K.inv ? K.inv(rt) : null, has = n => !!(inv && inv.items.some(x => L.sameText(x.name, n)));
+    const doorOpen = s => { if (s.goal !== 'door') return false; const d = K.entry(s.o, 'Door'); if (!d || !d.st) return false; if (d.st.open || d.st.target === 1) return true; return d.st.locked && d.c.key && !has(d.c.key); };
+    let steps = K3.plan(rt, want);
     if (want === 'lose') { const fin = steps.filter(s => s.final && visible(s.o)); const easy = fin.filter(s => !s.guarded); steps = easy.length ? easy : fin.length ? fin : steps; }
-    P.done = P.done || new Set();
-    const now = rt.time, fresh = o => !P.tried.has(o) || now - P.tried.get(o) > 20;
-    // items first (they unlock things), then the rest in plan order
-    const left = steps.filter(s => visible(s.o) && !P.done.has(s.goal + ':' + s.o.id) && fresh(s.o) && !(s.goal === 'door' && (() => { const d = K.entry(s.o, 'Door'); return d && d.st && (d.st.open || d.st.target === 1); })()));
-    if (!left.length) return null;
-    // the main plan in order (nearest of the same kind first, e.g. the closest page); spare keys/doors only when the rest is stuck
-    const main = left.filter(s => !s.extra), extras = left.filter(s => s.extra);
-    const stuck = steps.some(s => !s.extra && P.tried.has(s.o) && now - P.tried.get(s.o) <= 20 && visible(s.o));
-    const list = (stuck && extras.length) || !main.length ? extras.concat(main) : main, head = list[0];
-    const pool = want === 'lose' ? left : list.filter(s => s.goal === head.goal && s.why === head.why && s.o.name === head.o.name);
-    let best = pool[0], bd = Infinity;
+    let cands = steps.map((s, i) => Object.assign({}, s, { cls: s.extra ? 1 : 0, order: i }));
+    if (want !== 'lose') { const seen = new Set(cands.map(s => s.goal + ':' + s.o.id)); for (const a of K3.actions(rt)) { const key = a.goal + ':' + a.o.id; if (!seen.has(key)) { seen.add(key); cands.push(Object.assign({ order: 999 }, a)); } } }
+    cands = cands.filter(s => visible(s.o) && fresh(s.o) && !isDone(s) && !doorOpen(s));
+    if (!cands.length) return null;
+    // score: how important × how far (floors count extra; enemies nearby count a lot)
     const ch = K3.world ? K3.world(rt).chasers.filter(h => !h.destroyed).map(h => rt.posOf(h)) : [];
-    for (const s of pool) { const q = rt.posOf(s.o); let d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 3 + (q.y - p.y > 1.6 ? 25 : 0); if (want !== 'lose') for (const c of ch) { const cd = Math.hypot(c.x - q.x, c.z - q.z); if (cd < 9 && Math.abs(c.y - q.y) < 2) d += (9 - cd) * 6; } if (d < bd) { bd = d; best = s; } }
-    if (P.lastWhy !== best.o.id + best.goal) { P.lastWhy = best.o.id + best.goal; if (K3.log) K3.log(rt, '🧠 Read the code: "' + best.o.name + '" ' + best.why); }
+    const W = [0, 22, 40, 60];
+    let best = null, bd = Infinity;
+    for (const s of cands) {
+      const q = rt.posOf(s.o), dy = q.y - p.y;
+      let d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(dy) * 4 + (dy > 1.6 ? 15 : 0);
+      if (want !== 'lose') for (const c of ch) { const cd = Math.hypot(c.x - q.x, c.z - q.z); if (cd < 9 && Math.abs(c.y - q.y) < 2) d += (9 - cd) * 6; }
+      const cls = Math.min(3, s.cls || 0); d += W[Math.floor(cls)] + (cls % 1) * 20;
+      if (s.cls === 0 && s.order < 999) d += s.order * 0.5; // follow the plan's order a little
+      if (s.script && done.has(s.goal + ':' + s.o.id)) d += 25; // tried it before: only again after something changed
+      if (d < bd) { bd = d; best = s; }
+    }
+    if (P.lastWhy !== best.o.id + best.goal) { P.lastWhy = best.o.id + best.goal; if (K3.log) K3.log(rt, (best.cls === 0 ? '🧠 Plan: "' : '🧩 Useful: "') + best.o.name + '" ' + best.why); }
     return { o: best.o, goal: best.goal === 'touch' ? 'goal' : best.goal === 'keypad' ? 'use' : best.goal, code: best.code, step: best };
   };
+  /** remember what's been done (scripts and zones may be worth redoing after the game changes) */
+  K3.markDone = function (rt, step) { const k = rt.k3 = rt.k3 || {}; (k.doneAct = k.doneAct || new Map()).set(step.goal + ':' + step.o.id, k.gen || 0); };
 
   /* ---------- 🧗 parkour: hop from box to box to reach high places */
   /** objects whose scripts make them walk around (janitors, students…) */
@@ -205,7 +261,9 @@ function FizzKit15Module(Fizz) {
   K3.parkour = function (rt, P, p, feet, tp, c) {
     const jh = (c && c.jumpHeight) || 1.6, grounded = !c || c.grounded, runSpd = (c && c.runSpeed) || 9;
     const onLadder = rt.k5 && rt.k5.mode && rt.k5.mode.type === 'ladder';
-    if (tp.y - feet < 0.9 && !(P.pk && P.pk.route && P.pk.i > 0) && !onLadder) { P.pk = null; return null; }
+    const below = tp.y < feet - 1.8;
+    const midRoute = P.pk && P.pk.route && P.pk.target === P.target && (P.pk.i > 0 || P.pk.onRamp);
+    if (tp.y - feet < 0.9 && !below && !midRoute && !onLadder) { P.pk = null; return null; }
     if (onLadder && P.pk && P.pk.route) { const li = P.pk.route.findIndex(x => x.ladder && x.o === rt.k5.mode.o); if (li >= 0) P.pk.i = li; }
     if ((!P.pk || P.pk.target !== P.target) && !grounded) return null; // plan from the ground, not mid-jump
     // stuck on the same step for 6 s? plan again
@@ -235,6 +293,17 @@ function FizzKit15Module(Fizz) {
       if (onLad) { pk.lad = true; return { wp: new L.Vec(nx, p.y, nz), jump: false, run: false, climb: true, near: true }; }
       const toL = Math.hypot(lx - p.x, lz - p.z);
       return { wp: new L.Vec(lx, p.y, lz), jump: false, run: toL > 3, climb: toL < 1.6, near: toL < 4 };
+    }
+    if (N.ramp) { pk.dirs = pk.dirs || {}; if (pk.dirs[i] === undefined) pk.dirs[i] = ((route[i + 1] ? route[i + 1].top : tp.y) < N.bottom + 0.6) && feet > N.bottom + 0.8; }
+    if (N.ramp && pk.dirs[i]) {
+      // ⬇ downhill: in at the top end, out at the bottom
+      const R = N.ramp, dx = R.high.x - R.low.x, dz = R.high.z - R.low.z, L2 = Math.hypot(dx, dz) || 1, ux = dx / L2, uz = dz / L2;
+      const rx = p.x - R.high.x, rz = p.z - R.high.z, along = -(rx * ux + rz * uz), side = Math.abs(rx * uz - rz * ux);
+      const lined = pk.onRamp || (side < R.halfW * 0.7 && along > -2.5);
+      if (P.pkLog !== N.o.id + ':d' + i) { P.pkLog = N.o.id + ':d' + i; if (K3.log) K3.log(rt, '⬇ Going down "' + N.o.name + '"'); }
+      const aim = lined ? { x: R.low.x - ux * 1.2, z: R.low.z - uz * 1.2 } : { x: R.high.x + ux * 1.3, z: R.high.z + uz * 1.3 };
+      const toAim = Math.hypot(aim.x - p.x, aim.z - p.z);
+      return { wp: new L.Vec(aim.x, p.y, aim.z), jump: false, run: true, near: lined || toAim < 3 };
     }
     if (N.ramp) {
       // line up with the low end, then run up to the high end
@@ -345,7 +414,7 @@ function FizzKit15Module(Fizz) {
   }
   function buildParkour(rt, p, feet, tp, jh, target, runSpd, grav) {
     const out = { t: rt.time, target, route: null, i: 0 };
-    const THREE = T(), lo = feet - 0.5, hi = tp.y + 1.2, minX = Math.min(p.x, tp.x) - 25, maxX = Math.max(p.x, tp.x) + 25, minZ = Math.min(p.z, tp.z) - 25, maxZ = Math.max(p.z, tp.z) + 25;
+    const THREE = T(), lo = Math.min(feet - 0.5, tp.y - 1.6), hi = Math.max(tp.y + 1.2, feet + 0.5), minX = Math.min(p.x, tp.x) - 25, maxX = Math.max(p.x, tp.x) + 25, minZ = Math.min(p.z, tp.z) - 25, maxZ = Math.max(p.z, tp.z) + 25;
     const S = [];
     for (const o of rt.objects) {
       if (o.destroyed || o.isPlayer || !o.body || o.isTrigger || !o.shapeInfo || o === target || !visible(o)) continue;
@@ -356,7 +425,7 @@ function FizzKit15Module(Fizz) {
       const top = b.max.y; if (top < lo || top > hi) continue;
       if (b.max.x < minX || b.min.x > maxX || b.max.z < minZ || b.min.z > maxZ) continue;
       const w = b.max.x - b.min.x, d = b.max.z - b.min.z;
-      if (w < 0.45 || d < 0.45 || w > 30 || d > 30) continue;
+      if (w < 0.45 || d < 0.45 || w > 120 || d > 120) continue;
       const st = { o, top, bottom: b.min.y, min: { x: b.min.x, z: b.min.z }, max: { x: b.max.x, z: b.max.z } };
       if (o.shapeInfo.kind === 'ramp' && THREE) {
         // the ramp's high end is its local +z side
@@ -369,7 +438,8 @@ function FizzKit15Module(Fizz) {
     }
     // only climb when the target is really up high (sits on something tall, or floats out of reach)
     const support = S.find(st => !st.ramp && inXZ(st, tp.x, tp.z, 0.2) && st.top <= tp.y + 0.2 && st.top > feet + 0.6);
-    if (!support && tp.y - feet < 1.75) return out;
+    const down = tp.y < feet - 1.8;
+    if (!support && tp.y - feet < 1.75 && !down) return out;
     out.support = support || null; out.feet = feet;
     const boxGap = (a, x, z) => Math.hypot(Math.max(a.min.x - x, 0, x - a.max.x), Math.max(a.min.z - z, 0, z - a.max.z));
     const gapOf = (a, b) => Math.hypot(Math.max(b.min.x - a.max.x, 0, a.min.x - b.max.x), Math.max(b.min.z - a.max.z, 0, a.min.z - b.max.z));
@@ -378,6 +448,16 @@ function FizzKit15Module(Fizz) {
     const flyFar = (h1, h2) => Math.min(14, runSpd * (Math.sqrt(2 * jh / grav) + Math.sqrt(2 * Math.max(0.05, jh + h1 - h2) / grav)) * 0.85);
     // can you get from stone a (or the floor) onto stone b?
     const link = (a, b) => {
+      // ⬇ going down: walk onto a ramp at its high end, off at its low end
+      if (down) {
+        if (b.ramp && Math.abs(b.top - (a ? a.top : feet)) < 0.7 && (!a || boxGap(a, b.ramp.high.x, b.ramp.high.z) < far)) return true;
+        if (a && a.ramp && !b.ramp && Math.abs(b.top - a.bottom) < 0.7 && boxGap(b, a.ramp.low.x, a.ramp.low.z) < far) return true;
+        if (!a && !b.ramp && !b.ladder) { const dn = feet - b.top; if (dn > 0.2 && dn < 3) return true; }
+        if (a && !a.ramp && !b.ramp && !b.ladder) { const dn = a.top - b.top; if (dn > -0.4 && dn < 3 && gapOf(a, b) < far) return true; }
+        if (b.ladder && Math.abs(b.top - (a ? a.top : feet)) < 1 && (!a || gapOf(a, b) < 1.2)) return true;
+        if (a && a.ladder && Math.abs(b.top - a.bottom) < 0.8 && gapOf(a, b) < 1.8) return true;
+        return false;
+      }
       // 🪜 ladders: grab from the floor at their bottom, step off at the top onto something next to it
       if (b.ladder) { const base = a ? a.top : feet; return b.bottom - base <= reach && b.top > base + 0.5 && (!a || gapOf(a, b) < 1.2); }
       if (a && a.ladder) { if (b.ramp) return false; const up = b.top - a.top; return up <= 0.7 && up > -2.5 && gapOf(a, b) < 1.8; }
@@ -447,6 +527,18 @@ function FizzKit15Module(Fizz) {
       }
     }
     return best ? { x: best.x, z: best.z, threat: T0.h, d: T0.d } : null;
+  };
+
+  /* ---------- 🐛 crawl under things (garage doors, desks, vents) */
+  K3.crawl = function (rt, P, p, feet, dx, dz) {
+    const pl = rt.player, c = pl && pl.ctrl; if (!c || !rt.setCrawl || c.canCrawl === false || !rt.world) return;
+    P.crT = (P.crT || 0) - 1 / 60; if (P.crT > 0) return; P.crT = 0.2;
+    const CANNON = rt.CANNON || (Fizz.libs && Fizz.libs.CANNON); if (!CANNON) return;
+    const hit = (h, dist) => { const r = new CANNON.RaycastResult(), a = new CANNON.Vec3(p.x, feet + h, p.z), b = new CANNON.Vec3(p.x + dx * dist, feet + h, p.z + dz * dist); rt.world.raycastClosest(a, b, { skipBackfaces: true, collisionFilterMask: -1 }, r); return r.hasHit && r.body !== pl.body; };
+    if (!c.crawling) {
+      // something at head height in front, but room near the floor: get down and crawl
+      if (Math.hypot(dx, dz) > 0.1 && hit(1.3, 1.1) && !hit(0.35, 1.4)) { rt.setCrawl(pl, true); P.crawlT = rt.time; if (K3.log) K3.log(rt, '🐛 Test Monkey crawls under it'); }
+    } else if (rt.time - (P.crawlT || 0) > 1.2 && !hit(1.3, 0.8)) rt.setCrawl(pl, false); // room to stand again (setCrawl checks the ceiling too)
   };
 
   /* ---------- 🎯 your own monkey goals:  when monkey "get the best grade" … end */
@@ -600,7 +692,7 @@ function FizzKit15Module(Fizz) {
     // listen for game events
     if (!rt.vm || rt._k15wrap) return; rt._k15wrap = true;
     const bc = rt.vm.broadcast.bind(rt.vm);
-    rt.vm.broadcast = function (m, ...a) { const k = rt.k15; if (k && k.on && Math.random() < 0.35 && !/^(guards|story|spotted|duck|hoop)/i.test(String(m))) event(rt, 'msg'); if (k && k.on && /caught/i.test(String(m))) event(rt, 'caught'); if (k && k.on && /spotted|chase/i.test(String(m))) event(rt, 'chase'); return bc(m, ...a); };
+    rt.vm.broadcast = function (m, ...a) { if (rt.k3) rt.k3.gen = (rt.k3.gen || 0) + 1; const k = rt.k15; if (k && k.on && Math.random() < 0.35 && !/^(guards|story|spotted|duck|hoop)/i.test(String(m))) event(rt, 'msg'); if (k && k.on && /caught/i.test(String(m))) event(rt, 'caught'); if (k && k.on && /spotted|chase/i.test(String(m))) event(rt, 'chase'); return bc(m, ...a); };
     const end = rt.endGame.bind(rt);
     rt.endGame = function (won, text) { if (rt.k15 && rt.k15.on) { event(rt, won ? 'win' : 'lose'); for (let i = 0; i < 6; i++) setTimeout(() => say(rt, won ? 'win' : 'lose'), i * 250); } return end(won, text); };
   });

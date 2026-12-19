@@ -802,7 +802,7 @@ function FizzKit3Module(Fizz) {
     if (P.mode === 'lose') { const h = nearest(W.hazards); if (h) return { o: h, goal: 'hazard' }; return { o: edgePoint(rt, p), goal: 'edge' }; }
     if (P.mode === 'explore') return { o: unvisited(rt, p), goal: 'walk' };
     let o;
-    if (P.mode === 'win' && K3.planPick) { try { const pp = K3.planPick(rt, P, p); if (pp) return pp; } catch (e) { console.warn('monkey plan', e); } }
+    if (P.mode === 'win' && K3.planPick) { try { const pp = K3.planPick(rt, P, p, 'win'); if (pp) return pp; } catch (e) { console.warn('monkey plan', e); if (!P.planErr) { P.planErr = true; log(rt, '⚠️ Test Monkey brain error: ' + (e && e.message) + ' (tell Claude!)'); } } }
     if ((o = nearest(W.items))) return { o, goal: 'item' };
     if ((o = nearest(W.doors, d => { const e = K.entry(d, 'Door'); return !e || !e.st || e.st.target !== 1; }))) return { o, goal: 'door' };
     if ((o = nearest(W.inter))) return { o, goal: 'use' };
@@ -837,7 +837,7 @@ function FizzKit3Module(Fizz) {
     if (dist < stopAt && Math.abs(tp.y - p.y) < 2.5) {
       rt.autoMove = { x: 0, z: 0 };
       if (L.isObj(tgt)) {
-        P.tried.set(tgt, rt.time); if (P.step && P.step.goal !== 'touch') { P.done = P.done || new Set(); P.done.add(P.step.goal + ':' + tgt.id); }
+        P.tried.set(tgt, rt.time); if (P.step && K3.markDone) K3.markDone(rt, P.step);
         if (P.goal === 'item' || P.goal === 'door' || P.goal === 'use') { try { const r = useObj(rt, tgt); if (r) { log(rt, `👆 Test Monkey used "${tgt.name}"`); if (P.goal === 'door') k.chaosStats.doors++; if (P.goal === 'item') k.chaosStats.items++; } } catch (e) { k.chaosStats.errors++; log(rt, `❌ "${tgt.name}" broke when used: ${e.message}`); } }
         if (P.goal === 'tap') { try { rt.fireObj(tgt, 'clicked', { other: null }); log(rt, `👆 Test Monkey tapped "${tgt.name}"`); } catch (e) { log(rt, `❌ "${tgt.name}" broke when tapped: ${e.message}`); } }
         if (P.goal === 'goal') log(rt, `🏁 Test Monkey reached "${tgt.name}"`);
@@ -851,7 +851,7 @@ function FizzKit3Module(Fizz) {
     const pkr = P.mode !== 'lose' && K3.parkour ? K3.parkour(rt, P, p, feet, tp, c) : null, aim = pkr ? pkr.wp : tp;
     if (pkr && !P.st.pk) { P.st.pk = true; P.st.pathT = 0; }
     // don't start a climb with an enemy close by: come back to it later
-    if (pkr && P.mode !== 'lose' && L.isObj(tgt) && feet < 1.2 && c && c.grounded) { for (const h of world(rt).chasers) { if (h.destroyed) continue; const q = rt.posOf(h); if (Math.hypot(q.x - p.x, q.z - p.z) < 13 && Math.abs(q.y - p.y) < 2) { P.tried.set(tgt, rt.time); log(rt, `⏳ Too risky to climb up to "${tgt.name}" with "${h.name}" nearby: doing something else first`); P.target = null; P.pk = null; return; } } }
+    if (pkr && P.mode !== 'lose' && L.isObj(tgt) && tp.y > feet + 1.2 && c && c.grounded) { for (const h of world(rt).chasers) { if (h.destroyed) continue; const q = rt.posOf(h); if (Math.hypot(q.x - p.x, q.z - p.z) < 13 && Math.abs(q.y - p.y) < 2) { P.tried.set(tgt, rt.time); log(rt, `⏳ Too risky to climb up to "${tgt.name}" with "${h.name}" nearby: doing something else first`); P.target = null; P.pk = null; return; } } }
     if (pkr && pkr.near) P.st.path = null; else if (!P.st.path || P.st.pathT <= 0) { try { P.st.path = K.nav(rt, Math.abs(feet) < 1 ? undefined : Math.round(feet), true).find(p, aim); } catch (e) { P.st.path = null; } P.st.pathT = 0.5; }
     // open unlocked doors on the way (the path goes through them)
     P.doorT = (P.doorT || 0) - dt;
@@ -894,6 +894,8 @@ function FizzKit3Module(Fizz) {
     if (dist < 2.2 && !touchGoal && !esc) run = false;
     if (jump && c && c.grounded) P.jumps++;
     P.last = { x: p.x, z: p.z };
+    if (K3.crawl && !(pkr && pkr.near)) { try { K3.crawl(rt, P, p, feet, dx, dz); } catch (e) { /* no physics raycast */ } }
+    if (pl.ctrl && pl.ctrl.crawling) { run = false; jump = false; }
     rt.autoMove = { x: dx * speed, z: dz * speed, jump, run, climb: !!(pkr && pkr.climb) };
     if (c && (c.view === 'first' || c.view === 'third')) { const want = Math.atan2(-dx, -dz); let dd = want - c.yaw; while (dd > Math.PI) dd -= Math.PI * 2; while (dd < -Math.PI) dd += Math.PI * 2; c.yaw += dd * Math.min(1, dt * 4); }
     if (k.pilotEl) k.pilotEl.textContent = `🐒 ${{ win: 'Beating the game', lose: 'Trying to lose', explore: 'Exploring', order: 'Following orders' }[P.mode]} · ${L.isObj(tgt) ? P.goal + ' "' + tgt.name + '"' : P.goal} · ${dist.toFixed(1)} m${run ? ' · 🏃' : ''}${speed < 1 ? ' · careful' : ''} · ${Math.round(rt.time - P.startT)} s`;
