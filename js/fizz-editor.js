@@ -1679,7 +1679,8 @@ function scriptCard(o, c, idx, menu) {
       for (const p of info.props) { const ln = srcLines[(p.line || 1) - 1] || ''; const rg = ln.match(/#\s*(-?[\d.]+)\s*(?:to|-|\.\.)\s*(-?[\d.]+)/); if (rg) p.range = [+rg[1], +rg[2]]; const cm = ln.match(/#\s*(.+)$/); if (cm) p.tip = cm[1].trim(); body.push(varRow(o, c, p)); }
     }
   } else body.push(h('div', { class: 'card-desc', text: 'Pick a script, or make a new one from the Project panel.' }));
-  return card('Script' + idx, s ? s.name : 'Script', 'script', 'var(--grape)', body, menu, null, c, o);
+  let partName = null; if (s && /^\s*component\s+"/m.test(s.code || '')) { try { const pg = L.parse(s.code); if (pg.component) { partName = '🧩 ' + pg.component.name; if (pg.component.desc) body.unshift(h('div', { class: 'card-desc', text: pg.component.desc })); } } catch (e) { /* mistake shown below */ } }
+  return card('Script' + idx, partName || (s ? s.name : 'Script'), 'script', 'var(--grape)', body, menu, null, c, o);
 }
 function varRow(o, c, p) {
   c.vars = c.vars || {};
@@ -1724,6 +1725,9 @@ function addComponentItems(o) {
       for (const t of cats[cat]) { const sp = Fizz.Kit.specs[t]; items.push({ label: sp.label, icon: sp.icon || 'gear', desc: sp.desc, disabled: has(t), action: () => { o.components.push(Fizz.makeComponent(t)); if (t === 'Rig' && Fizz.Library) autoRig(o, o.components[o.components.length - 1]); refreshNode(o); renderInspector(); renderTree(); commit(); } }); }
     }
   }
+  // scripts that start with  component "Name"  are parts you made in code
+  const mine = []; for (const s of S.project.scripts) { if (s.lang === 'js' || !/^\s*component\s+"/m.test(s.code || '')) continue; try { const pg = Fizz.Lang.parse(s.code); if (pg.component) mine.push({ s, c: pg.component }); } catch (e) { /* has a mistake */ } }
+  if (mine.length) { items.push({ sep: true }, { head: '🧩 My parts (from code)' }); for (const m of mine) items.push({ label: m.c.name, icon: 'sparkle', desc: m.c.desc || 'Made with code in "' + m.s.name + '"', disabled: o.components.some(c => c.type === 'Script' && c.script === m.s.id), action: () => attachScript(o.id, m.s.id) }); }
   items.push({ sep: true }, { head: 'Scripts' });
   items.push({ label: 'New script', icon: 'plus', desc: 'Start fresh with an empty Fizz script', action: () => { const s = newScript(o.name); o.components.push({ type: 'Script', script: s.id, vars: {} }); renderInspector(); renderTree(); commit(); openScript(s.id); } });
   for (const s of S.project.scripts) items.push({ label: s.name, icon: 'script', action: () => attachScript(o.id, s.id) });
@@ -1970,15 +1974,18 @@ function projectGlobals() { const out = []; for (const s of S.project.scripts) {
 function allObjectNames() { const out = new Set(); for (const sc of S.project.scenes) for (const o of sc.objects) out.add(o.name); return [...out]; }
 function checkScript(s) {
   const engineCmds = Fizz.libs && S.rt ? Object.keys(S.rt.commands) : [];
-  return L.check(s.code, { commands: D.commandNames().concat(engineCmds, ['moveBackward', 'turnLeft', 'turnRight', 'glideBy', 'follow', 'clone', 'stop', 'freeze', 'log', 'teleport', 'scaleTo', 'gameOver', 'effect', 'bob', 'animate', 'sound', 'music', 'message', 'think', 'nearest']), values: D.valueNames(), objects: allObjectNames(), globals: projectGlobals() });
+  // functions and classes borrowed with  use "Other script"
+  const borrowed = []; const seen = new Set(); const take = code => { let pg; try { pg = L.parse(code); } catch (e) { return; } for (const u of pg.uses || []) { const us = S.project.scripts.find(x => x.name.toLowerCase() === String(u).toLowerCase()); if (!us || seen.has(us.id)) continue; seen.add(us.id); try { const up = L.parse(us.code); borrowed.push(...Object.keys(up.functions), ...Object.keys(up.classes || {})); } catch (e) { /* its own mistake */ } take(us.code); } };
+  if (/^\s*use\s+"/m.test(s.code || '')) take(s.code);
+  return L.check(s.code, { functions: borrowed, commands: D.commandNames().concat(engineCmds, ['moveBackward', 'turnLeft', 'turnRight', 'glideBy', 'follow', 'clone', 'stop', 'freeze', 'log', 'teleport', 'scaleTo', 'gameOver', 'effect', 'bob', 'animate', 'sound', 'music', 'message', 'think', 'nearest']), values: D.valueNames(), objects: allObjectNames(), globals: projectGlobals() });
 }
 function defineFizzMode(CM) {
-  const KW = new Set(['when', 'end', 'if', 'else', 'elif', 'elseif', 'while', 'repeat', 'forever', 'for', 'each', 'in', 'function', 'return', 'break', 'continue', 'and', 'or', 'not', 'is', 'global', 'every', 'then', 'until', 'times', 'from', 'to', 'step', 'seconds', 'second']);
+  const KW = new Set(['class', 'use', 'saved', 'component', 'after', 'cancel', 'expect', 'until', 'with', 'when', 'end', 'if', 'else', 'elif', 'elseif', 'while', 'repeat', 'forever', 'for', 'each', 'in', 'function', 'return', 'break', 'continue', 'and', 'or', 'not', 'is', 'global', 'every', 'then', 'until', 'times', 'from', 'to', 'step', 'seconds', 'second']);
   const ATOM = new Set(['true', 'false', 'yes', 'no', 'nothing']);
   const EVENTS = new Set(['start', 'update', 'clicked', 'touch', 'leave', 'key', 'pressed', 'released', 'mouse', 'message']);
   const BUILT = new Set(D.commandNames().map(n => n.toLowerCase()).concat(Object.keys(L.FUNCS)));
   const VALS = new Set(['me', 'other', 'delta', 'time', 'player', 'camera', 'pi', 'mousex', 'mousey', 'key', 'data']);
-  const openers = /^\s*(when|if|while|repeat|forever|for|function|every)\b/i;
+  const openers = /^\s*(when|if|while|repeat|forever|for|function|every|class|after)\b/i;
   CM.defineMode('fizz', () => ({
     startState: () => ({ afterWhen: false, inStr: null }),
     token(stream, state) {
@@ -2741,6 +2748,7 @@ const MENUS = {
       { label: 'Add sticky note here', icon: 'plus', desc: 'A note in the scene that players never see', action: () => Fizz.Tools5.addNote() },
       { label: 'TODO list…', icon: 'check', action: () => Fizz.Tools5.todos() },
       { label: 'Project stats…', icon: 'info', action: () => Fizz.Tools5.stats() },
+      ...(window.Fizz.Tools7 ? [{ label: 'Data tables…', icon: 'grid', desc: 'Spreadsheets your code can read', action: () => Fizz.Tools7.tables() }, { label: 'Plugins…', icon: 'sparkle', desc: 'Add new parts, commands and tools', action: () => Fizz.Tools7.plugins() }] : []),
       { sep: true }] : []),
     { label: 'Undo', icon: 'undo', shortcut: 'Ctrl+Z', action: undo, disabled: !S.history.length },
     { label: 'Redo', icon: 'redo', shortcut: 'Ctrl+Y', action: redo, disabled: !S.future.length },
@@ -2984,5 +2992,5 @@ function boot() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 window.FizzStudio = { S, V, undo, redo, groundPoint, autosave, select, breakApart, cutBoxStart, cutBoxApply, undoCuts, startPlay, stopPlay, loadProject, addObject, importFiles, openScript, showHub, hideHub, exportGame, openLibrary, insertList, playInNewTab,
-  ed: { openScript, switchScene, card, numInput, h, icon, toast, modal, askText, confirmBox, showMenu, commit, renderAll, renderInspector, renderBottom, renderTree, objs, byId, scene, insertList, select, uniqueName, addAsset, saveFile, refreshNode, startPlay, stopPlay, spawnPoint, log, markDirty, rebuildScene, bytesToDataURL, pickFile, importPicture, safeName, newStory, cloneSubtree, Store, snapTemplate, setSaveChip, get THREE() { return THREE; }, get project() { return S.project; }, Code, setTab, get MENUS() { return MENUS; }, camUpdate, focusSelected, multiIds, multiClick, addMenuItems, scriptById, newScene, deleteSelected, duplicateSelected } };
+  ed: { openScript, switchScene, card, numInput, h, icon, toast, modal, askText, confirmBox, showMenu, commit, renderAll, renderInspector, renderBottom, renderTree, objs, byId, scene, insertList, select, uniqueName, addAsset, saveFile, refreshNode, startPlay, stopPlay, spawnPoint, log, markDirty, rebuildScene, bytesToDataURL, pickFile, importPicture, safeName, newStory, cloneSubtree, Store, snapTemplate, setSaveChip, get THREE() { return THREE; }, get project() { return S.project; }, Code, setTab, get MENUS() { return MENUS; }, camUpdate, focusSelected, multiIds, multiClick, addMenuItems, addComponentItems, scriptById, newScene, deleteSelected, duplicateSelected } };
 })();

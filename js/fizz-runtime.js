@@ -265,6 +265,7 @@ function FizzRuntimeModule(Fizz) {
       this.mouse = { x: 0.5, y: 0.5, dx: 0, dy: 0, dragging: false, lx: 0, ly: 0 };
       this.listeners = []; this.errorsSeen = new Map();
       this.paused = false; this.ended = false; this.time = 0; this.dt = 1 / 60;
+      if (Fizz.Plugins) try { Fizz.Plugins.loadProject(this.project); } catch (e) { console.error('plugin', e); }
       injectCSS();
       this.overlay = document.createElement('div');
       this.overlay.className = 'fz-overlay';
@@ -444,7 +445,7 @@ function FizzRuntimeModule(Fizz) {
         if (!s) continue;
         if (s.lang === 'js') { this.attachJS(o, s); continue; }
         let prog;
-        try { prog = L.parse(s.code); }
+        try { prog = L.parse(s.code); if (prog.uses) prog = this.withUses(prog, s); }
         catch (e) { this.reportError(e, { name: s.name, obj: o, scriptId: s.id }); continue; }
         const inst = this.vm.addInstance(prog, o, s.name, c.vars);
         inst.scriptId = s.id; inst.comp = c; if (c.enabled === false) inst.off = true;
@@ -457,6 +458,70 @@ function FizzRuntimeModule(Fizz) {
           }
         }
       }
+    }
+
+    /** use "Helpers": this script also gets the functions, classes and globals of the scripts it uses */
+    withUses(prog, s, depth) {
+      this._useCache = this._useCache || new WeakMap();
+      if (this._useCache.has(prog)) return this._useCache.get(prog);
+      const out = Object.assign({}, prog, { functions: Object.assign(Object.create(null), prog.functions), classes: Object.assign(Object.create(null), prog.classes || {}), globals: prog.globals.slice() });
+      for (const name of prog.uses) {
+        const u = (this.project.scripts || []).find(x => L.sameText(x.name, name));
+        if (!u) throw new L.FizzError(`\`use "${name}"\`: there's no script called "${name}".`, 1, 0, 'Make a script with that name, or check the spelling.');
+        if (u === s || (depth || 0) > 6) continue;
+        let up = L.parse(u.code); if (up.uses) up = this.withUses(up, u, (depth || 0) + 1);
+        for (const k of Object.keys(up.functions)) if (!out.functions[k]) out.functions[k] = up.functions[k];
+        for (const k of Object.keys(up.classes || {})) if (!out.classes[k]) out.classes[k] = up.classes[k];
+        for (const g of up.globals) out.globals.push(g);
+      }
+      this._useCache.set(prog, out); return out;
+    }
+
+    /** 💾 saved globals: remembered on this device between plays */
+    savedKey() { return 'fizz.saved.' + (this.project.id || this.project.name || 'game'); }
+    savedStore() { if (this._saved) return this._saved; try { this._saved = JSON.parse(localStorage.getItem(this.savedKey()) || '{}'); } catch (e) { this._saved = {}; } return this._saved; }
+    saveSaved(force) {
+      const names = this.vm && this.vm.savedNames; if (!names || !names.size) return;
+      const st = this.savedStore(); let changed = false;
+      for (const n of names) { const v = this.vm.globals.get(n); let j; try { j = JSON.stringify(v, (k, x) => (x && x.__fizzObj ? undefined : x)); } catch (e) { continue; } if (j === undefined) continue; if (JSON.stringify(st[n]) !== j) { st[n] = JSON.parse(j); changed = true; } }
+      if (changed || force) try { localStorage.setItem(this.savedKey(), JSON.stringify(st)); } catch (e) { /* storage full or blocked */ }
+    }
+
+    /** ♻️ object pooling: make copies ahead of time, then spawn/destroy just reuse them */
+    makePool(name, n) {
+      const key = String(name).toLowerCase(); this.pools = this.pools || new Map();
+      const pl = this.pools.get(key) || { name, free: [] }; this.pools.set(key, pl);
+      this._poolFill = true;
+      try { for (let i = 0; i < n; i++) { const o = this.spawn(name, new L.Vec(0, -500, 0)); if (!o) break; this.markPooled(o); this.parkObj(o); pl.free.push(o); } }
+      finally { this._poolFill = false; }
+      return pl.free.length;
+    }
+    markPooled(o) { o.pooled = true; for (const c of o.children) this.markPooled(c); }
+    parkObj(o) {
+      o.parked = true; o.destroyed = true;
+      for (const inst of o.scripts) this.vm.removeInstance(inst); o.scripts = [];
+      if (o.body && o.bodyInWorld) { this.world.removeBody(o.body); o.bodyInWorld = false; }
+      o.node.visible = false; this.tweens = this.tweens.filter(t => t.o !== o);
+      for (const c of o.children) this.parkObj(c);
+    }
+    unparkObj(o, pos) {
+      const all = []; const walk = x => { all.push(x); for (const c of x.children) walk(c); }; walk(o);
+      for (const x of all) { x.parked = false; x.destroyed = false; if (!this.objects.includes(x)) this.objects.push(x); this.byId.set(x.id, x); x.node.visible = x.data.active !== false; }
+      if (pos) o.node.position.set(pos.x, pos.y, pos.z);
+      this.scene.updateMatrixWorld(true);
+      for (const x of all) if (x.body) { const wp = new this.THREE.Vector3(); x.node.getWorldPosition(wp); x.body.position.set(wp.x, wp.y, wp.z); x.body.velocity.set(0, 0, 0); if (x.body.angularVelocity) x.body.angularVelocity.set(0, 0, 0); if (!x.bodyInWorld) { this.world.addBody(x.body); x.bodyInWorld = true; } }
+      if (Fizz.Kit && this.kit) { const fresh = all.filter(x => !this.kit.entries.some(e => e.o === x)); if (fresh.length) Fizz.Kit.attach(this, fresh); }
+      for (const x of all) { x.scripts = []; this.attachScripts(x); }
+      for (const x of all) if (x.visible !== false) this.startObject(x);
+      return o;
+    }
+
+    /** 📋 data tables (Project › Tables): rows become records */
+    tableRows(name) {
+      const t = (this.project.tables || []).find(x => L.sameText(x.name, name));
+      if (!t) return null;
+      const conv = v => { const s = String(v == null ? '' : v).trim(); if (s === '') return null; if (/^-?\d+(\.\d+)?$/.test(s)) return +s; if (/^(yes|true)$/i.test(s)) return true; if (/^(no|false)$/i.test(s)) return false; return s; };
+      return (t.rows || []).map(r => { const rec = {}; (t.cols || []).forEach((c, i) => { rec[c || ('col' + (i + 1))] = conv(r[i]); }); return rec; });
     }
 
     /** 🔥 hot reload: swap in new code for a script while the game keeps running (variables are kept) */
@@ -1334,6 +1399,7 @@ function FizzRuntimeModule(Fizz) {
         this.time += dt;
         this.processInput();
         this.vm.update(dt);
+        if (this.vm.savedNames && (this._saveT = (this._saveT || 0) + dt) > 1) { this._saveT = 0; this.saveSaved(); }
         this.runJS('update', dt);
         if (this.pendingLoad) return;
         this.updateBehaviors(dt);
@@ -1827,6 +1893,7 @@ function FizzRuntimeModule(Fizz) {
     }
     destroyObj(o) {
       if (!o || o.destroyed || o.isCamera) return;
+      if (o.pooled && this.pools) { const pl = this.pools.get(String(o.cloneOf || o.data._cloneOf || o.name).toLowerCase()); if (pl && !(o.parent && o.parent.pooled)) { this.parkObj(o); pl.free.push(o); return; } }
       for (const c of o.children.slice()) this.destroyObj(c);
       o.destroyed = true;
       for (const inst of o.scripts) this.vm.removeInstance(inst);
@@ -1841,6 +1908,8 @@ function FizzRuntimeModule(Fizz) {
       this.tweens = this.tweens.filter(t => t.o !== o);
     }
     spawn(name, pos, nodeForErr) {
+      const pl = this.pools && this.pools.get(String(name).toLowerCase());
+      if (pl && pl.free.length && !this._poolFill) { const o = pl.free.pop(); if (!pos) { const tpl = this.objects.find(x => x.data && L.sameText(x.data.name, pl.name) && !x.pooled); if (tpl) pos = this.posOf(tpl); } return this.unparkObj(o, pos); }
       const sd = this.sceneData;
       let src = (sd.objects || []).find(d => L.sameText(d.name, name)) || (sd.objects || []).find(d => L.sameText(baseName(d.name), name));
       let pool = sd.objects || [];
@@ -1929,6 +1998,8 @@ function FizzRuntimeModule(Fizz) {
         objectNames: () => rt.objects.filter(o => !o.destroyed).map(o => o.name),
         matches,
         reportError: (e, inst) => rt.reportError(e, inst),
+        loadSaved: name => { const st = rt.savedStore(); return Object.prototype.hasOwnProperty.call(st, name) ? st[name] : undefined; },
+        onExpect: (ok, msg, line, inst) => { rt.expects = rt.expects || { pass: 0, fail: 0, seen: new Set() }; const key = (inst && inst.scriptId) + ':' + line; if (ok) { rt.expects.pass++; if (!rt.expects.seen.has(key)) { rt.expects.seen.add(key); rt.log('✅ Expect passed: ' + msg + ' (line ' + line + ')', 'tip', inst); } } else { rt.expects.fail++; rt.log('❌ Expect FAILED: ' + msg + ' (line ' + line + ')', 'error', inst); } },
         onBreak: info => { rt.paused = true; rt.dbgPaused = info; if (Fizz.onDebugBreak) Fizz.onDebugBreak(rt, info); },
         builtinValue(n) {
           switch (n) {
@@ -2063,6 +2134,7 @@ function FizzRuntimeModule(Fizz) {
       Fizz.Audio.stopMusic();
     }
     dispose() {
+      try { this.saveSaved(true); } catch (e) { /* nothing to save */ }
       this.teardown();
       if (this.k6p && Fizz.Kit6 && Fizz.Kit6.shutdown) { try { Fizz.Kit6.shutdown(this); } catch (e) { /* */ } }
       if (this.net) { try { this.net.close(); } catch (e) { /* */ } this.net = null; }
@@ -2278,7 +2350,18 @@ function FizzRuntimeModule(Fizz) {
     def('stopMusic', () => { Fizz.Audio.stopMusic(); }, { global: true });
     // game
     def('wait,sleep,pause', (ctx, t, a, n) => wait(Math.max(0, num(a, 0, 'wait', 'a number of seconds', n, 1))), { global: true });
-    def('broadcast,send,shout', (ctx, t, a, n) => { rt.vm.broadcast(L.argText(a, 0, 'broadcast', 'a message in quotes', n), a[1]); }, { global: true });
+    def('broadcast,send,shout', (ctx, t, a, n) => { rt.vm.broadcast(L.argText(a, 0, 'broadcast', 'a message in quotes', n), a.length > 2 ? a.slice(1) : a[1]); }, { global: true });
+    // ♻️ pooling
+    def('pool,makePool', (ctx, t, a, n) => { const name = L.isObj(a[0]) ? a[0].name : L.argText(a, 0, 'pool', 'the name of something to copy', n); return rt.makePool(name, Math.max(1, Math.min(500, Math.round(+a[1] || 10)))); }, { global: true });
+    // 💾 saved globals
+    def('resetSaved,clearSaved', () => { rt._saved = {}; try { localStorage.removeItem(rt.savedKey()); } catch (e) { /* blocked */ } }, { global: true });
+    def('saveNow', () => { rt.saveSaved(true); }, { global: true });
+    // 📋 data tables
+    const needTable = (a, n, cmd) => { const nm = L.argText(a, 0, cmd, 'the name of a table in quotes', n); const rows = rt.tableRows(nm); if (!rows) { const s2 = L.suggest(nm, (rt.project.tables || []).map(x => x.name)); throw E(`There's no table called "${nm}".`, n, s2 ? `Did you mean "${s2}"?` : 'Make one in Edit › Data tables.'); } return rows; };
+    def('table', (ctx, t, a, n) => needTable(a, n, 'table'), { global: true });
+    def('tableRow', (ctx, t, a, n) => { const rows = needTable(a, n, 'tableRow'); const key = L.toText(a[1]).toLowerCase(); return rows.find(r => L.toText(Object.values(r)[0]).toLowerCase() === key) || null; }, { global: true });
+    def('tableValue', (ctx, t, a, n) => { const rows = needTable(a, n, 'tableValue'); const key = L.toText(a[1]).toLowerCase(); const r = rows.find(x => L.toText(Object.values(x)[0]).toLowerCase() === key); if (!r) return null; const col = Object.keys(r).find(k => L.sameText(k, L.toText(a[2]))); return col ? r[col] : null; }, { global: true });
+    def('tableNames', () => (rt.project.tables || []).map(x => x.name), { global: true });
     def('showMessage,message,announce', (ctx, t, a, n) => { rt.showMessage(L.argText(a, 0, 'showMessage', 'some text', n, ''), a[1] !== undefined ? num(a, 1, 'showMessage', 'a number of seconds', n) : 2.5); }, { global: true });
     def('win,youWin', (ctx, t, a) => { rt.endGame(true, a.length ? L.toText(a[0]) : ''); return new L.WaitRequest('until', { done: () => false }); }, { global: true });
     def('lose,gameOver,youLose', (ctx, t, a) => { rt.endGame(false, a.length ? L.toText(a[0]) : ''); return new L.WaitRequest('until', { done: () => false }); }, { global: true });

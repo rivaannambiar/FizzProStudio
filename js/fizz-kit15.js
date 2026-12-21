@@ -821,7 +821,7 @@ function FizzKit15Module(Fizz) {
 
   /* ---------- 💬 Chat Trigger part: chat says something when you get close (no code needed) */
   K.def('ChatTrigger', {
-    label: 'Stream Chat Trigger', icon: '💬', cat: 'Fun',
+    label: 'Stream Chat Trigger', icon: 'sparkle', cat: 'Fun',
     desc: 'Livestream mode: when the player gets close, most of the stream chat says these lines.',
     defaults: { radius: 10, lines: 'BRO LOOK BEHIND YOU\nYOOOO\nlook at that!!\nlolololol', seconds: 4, once: true },
     fields: [{ k: 'radius', label: 'How close (m)', type: 'number', step: 1, min: 1 }, { k: 'lines', label: 'Chat says', type: 'textarea', hint: 'One message per row' }, { k: 'seconds', label: 'For how long (s)', type: 'number', step: 1, min: 1 }, { k: 'once', label: 'Only once', type: 'bool' }],
@@ -858,6 +858,20 @@ function FizzKit15Module(Fizz) {
       Cm('viewers', 'viewers()', 'How many (pretend) viewers are watching.', 'every 10 seconds\n    if viewers() > 1000\n        give "Streamer Trophy"\n    end\nend'),
       Cm('setViewers', 'setViewers 5000', 'Change the viewer count.', 'when message "boss"\n    setViewers 99999\nend')
     ] });
+    F.Docs.addCategory({ id: 'k15lang', title: '🧠 More code power', blurb: 'Waiting for things, timers, tests, classes, sharing code between scripts, saving, data tables and pooling.', items: [
+      Cm('wait until', 'wait until pages >= 7', 'Waits right here until it\'s true.', 'when start\n    wait until pages >= 7\n    say "Got them all!", 2\nend'),
+      Cm('wait for message', 'wait for message "door open"', 'Waits until that message is sent (the value sent with it is in `data`).', 'when start\n    wait for message "door open"\n    playSound "creak"\nend'),
+      Cm('after', 'after 5 seconds as "boom"', 'Runs the code inside later, without stopping the rest of the script. Give it a name to cancel it.', 'when touch "Player"\n    after 3 seconds as "boom"\n        say "BOOM!", 1\n    end\n    say "Run!", 1\nend'),
+      Cm('cancel', 'cancel "boom"', 'Stops an `after` that hasn\'t happened yet.', 'when message "defused"\n    cancel "boom"\nend'),
+      Cm('expect', 'expect pages == 0, "starts with no pages"', 'A test: shows ✅ or ❌ in the Console, so you know nothing broke.', 'when start\n    expect pages == 0, "starts with no pages"\n    expect Player.y > 0\nend'),
+      Cm('message with data', 'when message "hit" with damage', 'Send a value along with a message: broadcast "hit", 25', 'when message "hit" with damage\n    health = health - damage\nend'),
+      Cm('saved global', 'saved global coins = 0', 'Remembered on this device even after you close the game. resetSaved forgets them.', 'saved global coins = 0\nsaved global bestTime = 999'),
+      Cm('use', 'use "Helpers"', 'Borrow the functions and classes of another script, so you write them once.', 'use "Helpers"\n\nwhen start\n    celebrate()\nend'),
+      Cm('class', 'class Enemy … end', 'Your own kind of thing, with values and functions. Make one with Enemy(). A function called setup runs when it\'s made.', 'class Pet\n    name = "Rex"\n    hunger = 5\n    function feed(n)\n        hunger = hunger - n\n    end\nend\n\nwhen start\n    dog = Pet()\n    dog.feed(2)\n    say dog.name + " hunger: " + dog.hunger, 2\nend'),
+      Cm('component', 'component "Spinner", "Spins things"', 'Put at the top of a script: it shows up in Add part › My parts, and its settings (like speed = 90) appear in the Inspector.', 'component "Spinner", "Spins things around"\nspeed = 90\n\nevery frame\n    me.turn 0, speed * delta, 0\nend'),
+      Cm('table', 'table("Items")', 'Every row of a data table (Edit › Data tables) as a list. Also tableRow("Items", "Sword") and tableValue("Items", "Sword", "damage").', 'when start\n    for item in table("Items")\n        print item.name + ": " + item.damage\n    end\nend'),
+      Cm('pool', 'pool "Bullet", 30', 'Makes copies ahead of time. After this, spawn and destroy just reuse them, which is much faster for bullets and effects.', 'when start\n    pool "Bullet", 30\nend')
+    ] });
     F.Docs.addCategory({ id: 'k15monkey', title: '🐒 Your own Test Monkey goals', blurb: 'Write  when monkey "goal name"  and it shows up as a 🎯 button in the 🐒 Chaos Monkeys window (or type the name in its order box). The monkey commands wait until each step is done.', items: [
       Cm('when monkey', 'when monkey "get the best grade"', 'A goal for the Test Monkey. Put monkey commands inside.', 'when monkey "get the best grade"\n    monkeyCollect "Homework Page"\n    monkeyType code\n    monkeyUse "Keypad"\n    monkeyGoTo "Exit Zone"\nend'),
       Cm('monkeyGoTo', 'monkeyGoTo "Name"', 'Walks (and parkours) to an object or a position and touches it.', 'monkeyGoTo "Exit Zone"'),
@@ -874,4 +888,44 @@ function FizzKit15Module(Fizz) {
       Cm('isMonkey', 'isMonkey()', 'yes while the Test Monkey is playing.', 'if isMonkey()\n    timeLeft = 999\nend')
     ] });
   } catch (e) { console.error(e); }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* 🔌 plugins: bits of JavaScript saved in the project that add new parts, commands and tools.
+   They run in the editor and in exported games. */
+(function (root) {
+  'use strict';
+  const F = root.Fizz = root.Fizz || {}; if (F.Plugins) return;
+  const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
+  F.Plugins = {
+    loaded: new Map(), errors: new Map(),
+    loadProject(P) { for (const pl of (P && P.plugins) || []) if (pl && pl.on !== false) this.load(pl); },
+    load(pl) {
+      const key = pl.name + ':' + hash(String(pl.code || ''));
+      if (this.loaded.has(key)) return this.loaded.get(key);
+      let ok = true;
+      try { new Function('Fizz', 'K', 'L', 'plugin', String(pl.code || ''))(F, F.Kit, F.Lang, { name: pl.name }); this.errors.delete(pl.name); }
+      catch (e) { ok = false; this.errors.set(pl.name, e.message); console.error('Plugin "' + pl.name + '" has a problem:', e); }
+      this.loaded.set(key, ok); return ok;
+    },
+    starter: `// 🔌 A Fizz plugin. It runs when your game loads (in the editor and in exported games).
+// Fizz = the engine, K = parts & commands, L = the Fizz language.
+
+// 1) a new command anyone can use in code:   sparkle 20
+K.command((rt, def) => {
+    def('sparkle', (ctx, me, args) => {
+        const n = Math.round(args[0] || 10);
+        rt.log('✨ sparkle x' + n);
+    }, { global: true });
+});
+
+// 2) a new part you can add from "Add part" (Fun section)
+K.def('Spinner', {
+    label: 'Spinner', icon: 'sparkle', cat: 'Fun',
+    desc: 'Spins the object around (made by a plugin)',
+    defaults: { speed: 90 },
+    fields: [{ k: 'speed', label: 'Degrees per second', type: 'number', step: 10 }],
+    update(rt, o, c, st, dt) { o.node.rotation.y += (c.speed || 0) * Math.PI / 180 * dt; }
+});
+`
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

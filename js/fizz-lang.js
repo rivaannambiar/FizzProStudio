@@ -337,6 +337,14 @@ function FizzLangModule(Fizz) {
           prog.functions[f.name] = f;
         }
         else if (this.isKw('global')) prog.globals.push(...this.parseGlobal());
+        // use "Helpers": borrow the functions and classes of another script
+        else if (t.t === 'id' && t.v === 'use' && this.peek(1).t === 'str') { this.next(); const n = this.next(); (prog.uses = prog.uses || []).push(String(n.v)); this.expectNl('the `use` line'); }
+        // saved global coins = 0: remembered between plays
+        else if (t.t === 'id' && t.v === 'saved' && this.isKw('global', this.peek(1))) { this.next(); const gs = this.parseGlobal(); for (const g of gs) g.saved = true; prog.globals.push(...gs); }
+        // component "Spinner", "Spins things": this script shows up as a part you can add
+        else if (t.t === 'id' && t.v === 'component' && this.peek(1).t === 'str') { this.next(); const n = this.next(); let desc = ''; if (this.isOp(',')) { this.next(); const d = this.next(); desc = d.t === 'str' ? String(d.v) : ''; } prog.component = { name: String(n.v), desc }; this.expectNl('the `component` line'); }
+        // class Enemy ... end
+        else if (t.t === 'id' && t.v === 'class' && this.peek(1).t === 'id' && !this.isOp('=', this.peek(1))) { const c = this.parseClass(); prog.classes = prog.classes || Object.create(null); if (prog.classes[c.name]) throw this.err('There are two classes called `' + c.name + '`.', t); prog.classes[c.name] = c; }
         else if (t.t === 'id' && this.isOp('=', this.peek(1))) {
           this.next(); this.next();
           if (this.atLineEnd()) throw this.err(`\`${t.v} =\` needs a value after the "=".`, t, `Example: ${t.v} = 5`);
@@ -422,12 +430,15 @@ function FizzLangModule(Fizz) {
       }
       if ((name === 'touch' || name === 'leave' || name === 'message' || name === 'monkey') && !this.atLineEnd()) arg = this.parseNameArg();
       if (name === 'message' && !arg) throw this.err('Which message? Put it in quotes.', this.peek(), 'Example: when message "door open"');
+      // when message "hit" with damage   (the value sent with: broadcast "hit", 25)
+      let withNames = null;
+      if (name === 'message' && this.peek().t === 'id' && String(this.peek().v).toLowerCase() === 'with') { this.next(); withNames = []; while (this.peek().t === 'id') { withNames.push(this.next().v); if (this.isOp(',')) this.next(); else break; } if (!withNames.length) throw this.err('`with` needs a name for the value.', this.peek(), 'Example: when message "hit" with damage'); }
       this.skipColon();
       this.expectNl('the `when` line');
       const label = '`when ' + (name === 'keypressed' ? 'key pressed' : name === 'keyreleased' ? 'key released' : name === 'mousepressed' ? 'mouse pressed' : name === 'mousereleased' ? 'mouse released' : name) + '`';
       const body = this.parseBlock(['end'], label, wt.line);
       this.parseEnd();
-      return { type: 'Event', name, arg, body, line: wt.line };
+      return { type: 'Event', name, arg, body, line: wt.line, withNames };
     }
 
     /** After `when touch` or `when key pressed`, a bare word like Coin or space means the text "Coin". */
@@ -456,6 +467,23 @@ function FizzLangModule(Fizz) {
       const body = this.parseBlock(['end'], '`every`', t.line);
       this.parseEnd();
       return { type: 'Every', interval, body, line: t.line };
+    }
+
+    parseClass() {
+      const t = this.next(), nt = this.next();
+      this.skipColon(); this.expectNl('the `class` line');
+      const cls = { type: 'Class', name: nt.v, props: [], methods: Object.create(null), line: t.line };
+      this.skipNl();
+      while (!this.isKw('end')) {
+        const x = this.peek();
+        if (x.t === 'eof') throw this.err('The `class ' + nt.v + '` that starts on line ' + t.line + ' is missing its `end`.', x);
+        if (this.isKw('function')) { const f = this.parseFunction(); cls.methods[f.name] = f; }
+        else if (x.t === 'id' && this.isOp('=', this.peek(1))) { this.next(); this.next(); const expr = this.parseExpr(); this.expectNl('this class value'); cls.props.push({ name: x.v, expr, line: x.line }); }
+        else throw this.err('Inside a class you can only set values (like health = 100) and write functions.', x, 'Example:\nclass Enemy\n    health = 100\n    function hurt(n)\n        health = health - n\n    end\nend');
+        this.skipNl();
+      }
+      this.parseEnd();
+      return cls;
     }
 
     parseFunction() {
@@ -551,6 +579,26 @@ function FizzLangModule(Fizz) {
             throw this.err(`A line can't start with \`${t.v}\`.`, t);
           default: break;
         }
+      }
+      if (t.t === 'id' && !this.isOp('=', this.peek(1)) && !this.isOp('.', this.peek(1)) && !this.isOp('(', this.peek(1))) {
+        const w0 = String(t.v).toLowerCase(), nx = this.peek(1), nxw = nx && (nx.t === 'id' || nx.t === 'kw') ? String(nx.v).toLowerCase() : '';
+        // wait until pages >= 7
+        if (w0 === 'wait' && nxw === 'until') { this.next(); this.next(); const cond = this.parseCondition('wait until'); this.expectNl('`wait until`'); return { type: 'WaitUntil', cond, line: t.line }; }
+        // wait for message "door open"
+        if (w0 === 'wait' && nxw === 'for' && this.peek(2) && /^(message|broadcast)$/i.test(String(this.peek(2).v))) { this.next(); this.next(); this.next(); const msg = this.parseExpr(); this.expectNl('`wait for message`'); return { type: 'WaitMsg', msg, line: t.line }; }
+        // after 5 seconds [as "boom"] ... end   (runs later, without stopping this script)
+        if (w0 === 'after' && !(nx.t === 'nl' || nx.t === 'eof')) {
+          this.next(); const delay = this.parseExpr();
+          if (this.peek().t === 'id' && /^(seconds?|secs?|s)$/i.test(String(this.peek().v))) this.next();
+          let name = null; if (this.peek().t === 'id' && String(this.peek().v).toLowerCase() === 'as') { this.next(); name = this.parseExpr(); }
+          this.skipColon(); this.expectNl('the `after` line');
+          const body = this.parseBlock(['end'], '`after`', t.line); this.parseEnd();
+          return { type: 'After', delay, name, body, line: t.line };
+        }
+        // cancel "boom"   (stops an `after` that hasn't happened yet)
+        if (w0 === 'cancel' && !(nx.t === 'nl' || nx.t === 'eof')) { this.next(); const name = this.parseExpr(); this.expectNl('`cancel`'); return { type: 'Cancel', name, line: t.line }; }
+        // expect pages == 0, "should start with no pages"
+        if (w0 === 'expect' && !(nx.t === 'nl' || nx.t === 'eof')) { this.next(); const cond = this.parseCondition('expect'); let msg = null; if (this.isOp(',')) { this.next(); msg = this.parseExpr(); } this.expectNl('`expect`'); return { type: 'Expect', cond, msg, line: t.line }; }
       }
       if (t.t !== 'id' && !(t.t === 'op' && t.v === '(')) {
         if (t.t === 'str') throw this.err('This line is just some text, so it doesn\'t do anything.', t, 'To show text, use a command like: say "Hello!"  or  print "Hello!"');
@@ -981,6 +1029,14 @@ function FizzLangModule(Fizz) {
     constructor(parent) { this.vars = new Map(); this.parent = parent || null; }
     find(name) { let s = this; while (s) { if (s.vars.has(name)) return s; s = s.parent; } return null; }
   }
+  /** a class object's values, seen as variables inside its functions */
+  class RecordVars extends Map {
+    constructor(rec) { super(); this.rec = rec; }
+    get(k) { return this.rec[k]; } set(k, v) { if (this.rec) this.rec[k] = v; return this; } has(k) { return !!this.rec && Object.prototype.hasOwnProperty.call(this.rec, k); }
+    delete(k) { return delete this.rec[k]; } get size() { return Object.keys(this.rec || {}).length; }
+    entries() { return Object.entries(this.rec || {})[Symbol.iterator](); } [Symbol.iterator]() { return this.entries(); } keys() { return Object.keys(this.rec || {})[Symbol.iterator](); }
+    forEach(f) { for (const [k, v] of Object.entries(this.rec || {})) f(v, k, this); }
+  }
 
   // Properties of `me` that can be used without writing `me.` first.
   const BARE_PROPS = new Set(['position', 'rotation', 'scale', 'color', 'visible', 'velocity', 'opacity', 'grounded', 'forward']);
@@ -1018,6 +1074,7 @@ function FizzLangModule(Fizz) {
           inst.globalNames.add(g.name);
           // the first value wins; a bare `global x` (no value) doesn't count, so a later `global x = 0` still sets it
           const blank = this.blankGlobals || (this.blankGlobals = new Set());
+          if (g.saved) { (this.savedNames || (this.savedNames = new Set())).add(g.name); if (!this.globals.has(g.name) && this.env.loadSaved) { const sv = this.env.loadSaved(g.name); if (sv !== undefined) { this.globals.set(g.name, sv); continue; } } }
           if (!this.globals.has(g.name)) { this.globals.set(g.name, g.expr ? this.eval(g.expr, ctx) : null); if (!g.expr) blank.add(g.name); }
           else if (g.expr && blank.has(g.name)) { blank.delete(g.name); if (this.globals.get(g.name) === null) this.globals.set(g.name, this.eval(g.expr, ctx)); }
         }
@@ -1076,6 +1133,7 @@ function FizzLangModule(Fizz) {
         if (info && info.other !== undefined) locals.other = info.other;
         if (info && info.key !== undefined) locals.key = info.key;
         if (info && info.data !== undefined) locals.data = info.data;
+        if (h.withNames) { const d = info ? info.data : null; if (h.withNames.length === 1) locals[h.withNames[0]] = d === undefined ? null : d; else h.withNames.forEach((n, i) => { locals[n] = Array.isArray(d) ? (d[i] === undefined ? null : d[i]) : (i === 0 ? d : null); }); }
         this.startThread(inst, h, locals);
         any = true;
       }
@@ -1085,6 +1143,7 @@ function FizzLangModule(Fizz) {
     broadcast(message, data) {
       if (this.depth > 20) throw new FizzError('Messages are sending each other in a never-ending circle.', 0, 0, 'Check `when message` blocks that broadcast the same message again.');
       this.depth++;
+      const mk = toText(message).toLowerCase(); (this.msgCounts || (this.msgCounts = new Map())).set(mk, ((this.msgCounts.get(mk)) || 0) + 1); (this.msgData || (this.msgData = new Map())).set(mk, data === undefined ? null : data);
       try { for (const inst of this.instances.slice()) this.fire(inst, 'message', { message: toText(message), data }); }
       finally { this.depth--; }
     }
@@ -1247,6 +1306,39 @@ function FizzLangModule(Fizz) {
           }
           return undefined;
         }
+        case 'WaitUntil': {
+          const c = s.cond, inst = ctx.inst;
+          if (truthy(this.eval(c, ctx))) return undefined;
+          yield new WaitRequest('until', { done: () => { try { return truthy(this.eval(c, ctx)); } catch (e) { this.report(e, inst); return true; } } });
+          return undefined;
+        }
+        case 'WaitMsg': {
+          const k = toText(this.eval(s.msg, ctx)).toLowerCase(), M = this.msgCounts || (this.msgCounts = new Map()), c0 = M.get(k) || 0;
+          yield new WaitRequest('until', { done: () => (M.get(k) || 0) > c0 });
+          if (this.msgData && this.msgData.has(k)) ctx.scope.vars.set('data', this.msgData.get(k));
+          return undefined;
+        }
+        case 'After': {
+          const secs = Math.max(0, +this.eval(s.delay, ctx) || 0), inst = ctx.inst;
+          const locals = {}; let sc = ctx.scope; while (sc) { for (const [k, v] of sc.vars) if (!(k in locals)) locals[k] = v; sc = sc.parent; }
+          const handler = { type: 'AfterBody', body: [{ type: 'Sleep', seconds: secs, line: s.line }].concat(s.body), line: s.line };
+          const th = this.startThread(inst, handler, locals);
+          if (s.name) { const nm = toText(this.eval(s.name, ctx)).toLowerCase(); (inst.timers = inst.timers || new Map()).set(nm, th); }
+          return undefined;
+        }
+        case 'Sleep': { if (s.seconds > 0) yield new WaitRequest('time', { seconds: s.seconds }); return undefined; }
+        case 'Cancel': {
+          const nm = toText(this.eval(s.name, ctx)).toLowerCase();
+          for (const inst of this.instances) { const th = inst.timers && inst.timers.get(nm); if (th) { th.done = true; inst.timers.delete(nm); } }
+          return undefined;
+        }
+        case 'Expect': {
+          const ok = truthy(this.eval(s.cond, ctx));
+          const msg = s.msg ? toText(this.eval(s.msg, ctx)) : describeNode(s.cond).replace(/`/g, '');
+          if (this.env.onExpect) this.env.onExpect(ok, msg, s.line, ctx.inst);
+          else if (!ok) this.report(new FizzError('Expect failed: ' + msg, s.line, 0), ctx.inst);
+          return undefined;
+        }
         case 'Forever': {
           for (;;) {
             const sig = yield* this.execBlock(s.body, ctx);
@@ -1333,6 +1425,8 @@ function FizzLangModule(Fizz) {
         }
         const fn = ctx.inst.program.functions[name];
         if (fn) return yield* this.callUser(ctx.inst, fn, args, ctx, node);
+        const cls = ctx.inst.program.classes && ctx.inst.program.classes[name];
+        if (cls) return yield* this.makeObject(cls, args, ctx, node);
         const lower = name.toLowerCase();
         const builtin = FUNCS[lower];
         if (builtin) return builtin.fn(args, ctx, node);
@@ -1365,9 +1459,36 @@ function FizzLangModule(Fizz) {
           const s = suggest(m, this.allCommandNames());
           throw new FizzError(`\`${target.name}\` doesn't have a command called \`${m}\`.`, node.line, node.col, s ? `Did you mean \`${s}\`?` : '');
         }
+        if (isRecord(target) && target.__fizzClass) {
+          const meth = target.__fizzClass.methods[m];
+          if (meth) return yield* this.callMethod(ctx.inst, target, meth, args, ctx, node);
+          const ks = Object.keys(target.__fizzClass.methods);
+          throw new FizzError(`A ${target.__fizzClass.name} doesn't have a function called \`${m}\`.`, node.line, node.col, ks.length ? 'It has: ' + ks.join(', ') : 'Add one inside the class with: function ' + m + '()');
+        }
         return this.callValueMethod(target, m, args, node, callee);
       }
       throw new FizzError('This can\'t be used like a command.', node.line, node.col);
+    }
+
+    /** Enemy(…): a new record with the class's values, then its \`setup\` function (if any) runs */
+    *makeObject(cls, args, ctx, node) {
+      const rec = {}; Object.defineProperty(rec, '__fizzClass', { value: cls, enumerable: false });
+      const c2 = { inst: ctx.inst, scope: new Scope(null), th: ctx.th };
+      c2.scope.vars = new RecordVars(rec);
+      for (const p of cls.props) rec[p.name] = this.eval(p.expr, c2);
+      const init = cls.methods.setup || cls.methods.init || cls.methods.create || cls.methods.new;
+      if (init) yield* this.callMethod(ctx.inst, rec, init, args, ctx, node);
+      return rec;
+    }
+    *callMethod(inst, rec, fn, args, ctx, node) {
+      if (ctx.th.depth > 150) throw new FizzError(`\`${fn.name}\` called itself too many times.`, node.line, node.col);
+      const own = new Scope(null); own.vars = new RecordVars(rec);
+      const scope = new Scope(own); scope.vars.set('self', rec);
+      fn.params.forEach((p, i) => scope.vars.set(p, args[i] === undefined ? null : args[i]));
+      const c2 = { inst, scope, th: ctx.th };
+      ctx.th.depth++;
+      try { const sig = yield* this.execBlock(fn.body, c2); if (sig instanceof ReturnSig) return sig.v; return null; }
+      finally { ctx.th.depth--; }
     }
 
     findCommand(name) {
@@ -1774,6 +1895,8 @@ function FizzLangModule(Fizz) {
     const knownNice = Object.keys(FUNCS).map(k => FUNCS[k].name).concat(opts.commands || [], Object.keys(prog.functions));
     (opts.commands || []).forEach(n => known.add(String(n).toLowerCase()));
     Object.keys(prog.functions).forEach(n => known.add(n.toLowerCase()));
+    Object.keys(prog.classes || {}).forEach(n => known.add(n.toLowerCase()));
+    (opts.functions || []).forEach(n => known.add(String(n).toLowerCase()));
     const assigned = new Set(['me', 'self', 'this', 'pi', 'PI']);
     prog.props.forEach(p => assigned.add(p.name));
     prog.globals.forEach(g => assigned.add(g.name));
