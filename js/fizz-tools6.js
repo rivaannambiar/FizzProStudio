@@ -38,7 +38,9 @@ function css() {
 .t6-b.drag{opacity:.4}.t6-drop{height:4px;border-radius:2px;margin:0}.t6-drop.on{height:10px;background:#ffd23f;margin:2px 0}
 .t6-b.c-event{background:#d69e00}.t6-b.c-control{background:#e07b1a}.t6-b.c-looks{background:#8b5cf6}.t6-b.c-motion{background:#3b82f6}.t6-b.c-sound{background:#d946a8}.t6-b.c-var{background:#ea580c}.t6-b.c-game{background:#16a34a}.t6-b.c-code{background:#4b5563}.t6-b.c-note{background:#fde68a;color:#5b4500}.t6-b.c-func{background:#db2777}
 .t6-pal .t6-b>.ln{cursor:grab;padding-right:10px}.t6-blank{height:8px}
-.t6-tip{font:600 12px Nunito,sans-serif;opacity:.6;margin:0 0 10px}`;
+.t6-tip{font:600 12px Nunito,sans-serif;opacity:.6;margin:0 0 10px}
+#code-wrap .code-bar{flex-wrap:wrap;row-gap:4px;height:auto;min-height:40px;padding-top:4px;padding-bottom:4px}#code-wrap .code-bar .status{min-width:60px;flex:1 1 90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#code-wrap .code-bar .spacer{flex:0 0 0}
+#t6-watch,#t6-snip,#t6-tidy,#t6-ren{padding-left:7px;padding-right:7px;font-size:15px}`;
   document.head.appendChild(st);
 }
 
@@ -396,10 +398,10 @@ function setup() {
   cm.setOption('extraKeys', Object.assign({}, cm.getOption('extraKeys') || {}, { F2: () => T6.renameEverywhere(), 'Shift-Alt-F': () => T6.tidy(), 'Ctrl-Alt-L': () => T6.tidy(), F9: () => toggleBp(cm.getCursor().line + 1) }));
   const bar = document.querySelector('#code-wrap .code-bar .spacer'); if (bar) {
     const B = (id, label, title, fn) => { const b = h('button', { class: 'btn small ghost', id, title, onclick: fn }, label); bar.parentNode.insertBefore(b, bar.nextSibling); return b; };
-    B('t6-watch', '👁 Watch', 'See every variable change live while you play', () => T6.watch());
-    B('t6-snip', '🧩 Snippets', 'Ready-made code to drop in', () => T6.snippets());
-    B('t6-tidy', '✨ Tidy', 'Fix all the indents (Shift+Alt+F)', () => T6.tidy());
-    B('t6-ren', '🔤 Rename', 'Rename a variable, function or object everywhere (F2)', () => T6.renameEverywhere());
+    B('t6-watch', '👁', 'Live variables: see every variable change while you play', () => T6.watch());
+    B('t6-snip', '🧩', 'Snippets: ready-made code to drop in', () => T6.snippets());
+    B('t6-tidy', '✨', 'Tidy: fix all the indents (Shift+Alt+F)', () => T6.tidy());
+    B('t6-ren', '🔤', 'Rename a variable, function or object everywhere (F2)', () => T6.renameEverywhere());
     B('t6-blk', '🧱 Blocks', 'Switch between blocks and text', () => T6.blocks());
   }
   const s = curScript(); if (s) drawBp(cm, s);

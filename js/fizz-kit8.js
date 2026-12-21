@@ -661,6 +661,7 @@ function FizzKit8Module(Fizz) {
   function getUp(rt) { if (K8.onGetUp && K8.onGetUp(rt)) return; const s = S(rt), o = rt.player; s.fl = null; if (o && o.ctrl) o.ctrl.canMove = true; play('jump', 0.4); }
   function courierTick(rt, o, c, st, dt) {
     const s = S(rt), b = o.body, THREE = T(); if (!b) return;
+    if (!o.ctrl) { if (!st.warned) { st.warned = true; rt.log('"Floppy courier" only works on the player (an object with a Player Controller).', 'tip'); } return; }
     const piv = st.piv, t = performance.now() / 1000;
     if (s.fl) {
       const f = s.fl; f.t += dt;

@@ -994,6 +994,7 @@ function FizzKitModule(Fizz) {
           st.lens = [0]; for (let i = 1; i < st.curve.length; i++) st.lens.push(st.lens[i - 1] + st.curve[i].sub(st.curve[i - 1]).length);
           st.total = st.lens[st.lens.length - 1] || 1;
         }
+        if (!st.curve || st.curve.length < 2) return; // no path to follow yet
         if (st.pause > 0) { st.pause -= dt; return; }
         if (st.done) return;
         const legT = st.total / Math.max(0.01, sp);

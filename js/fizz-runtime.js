@@ -695,9 +695,13 @@ function FizzRuntimeModule(Fizz) {
           break;
         }
         case 'ramp': {
-          const V = (x, y, z) => new CANNON.Vec3(x * h.x, y * h.y, z * h.z);
+          // the slope passes right through the box's middle, so the shape is built around its own centre (inside it)
+          // and moved back into place: same ramp, but the physics engine is happier
+          const cy = -h.y / 3, cz = h.z / 3;
+          const V = (x, y, z) => new CANNON.Vec3(x * h.x, y * h.y - cy, z * h.z - cz);
           const verts = [V(-1, -1, -1), V(1, -1, -1), V(1, -1, 1), V(-1, -1, 1), V(-1, 1, 1), V(1, 1, 1)];
-          body.addShape(new CANNON.ConvexPolyhedron({ vertices: verts, faces: [[0, 1, 2, 3], [3, 2, 5, 4], [0, 4, 5, 1], [0, 3, 4], [1, 5, 2]] }), off);
+          const off2 = off ? new CANNON.Vec3(off.x, off.y + cy, off.z + cz) : new CANNON.Vec3(0, cy, cz);
+          body.addShape(new CANNON.ConvexPolyhedron({ vertices: verts, faces: [[0, 1, 2, 3], [3, 2, 5, 4], [0, 4, 5, 1], [0, 3, 4], [1, 5, 2]] }), off2);
           break;
         }
         case 'mesh': {
