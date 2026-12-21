@@ -189,6 +189,7 @@ function snapshot() { const p = S.project; return JSON.stringify({ name: p.name,
 let lastSnap = null;
 function commit(label) {
   if (V.wake) V.wake();
+  try { syncMulti(); } catch (e) { console.warn('multi-select', e); }
   const snap = snapshot();
   if (snap === lastSnap) return;
   if (lastSnap) { S.history.push(lastSnap); if (S.history.length > 120) S.history.shift(); }
@@ -481,6 +482,7 @@ function pickAt(e) {
   // Unity-style: first click picks the top-level object, the next click goes one level deeper.
   const chain = []; let o = byId(id);
   while (o) { chain.unshift(o.id); o = o.parent ? byId(o.parent) : null; }
+  if (e.ctrlKey || e.metaKey || e.shiftKey) { multiClick(chain[0], { ctrlKey: true }); return; }
   const cur = chain.indexOf(S.sel);
   select(e.altKey ? chain[0] : (cur >= 0 && cur < chain.length - 1 ? chain[cur + 1] : (cur === chain.length - 1 ? chain[cur] : chain[0])));
 }
@@ -578,6 +580,10 @@ function frame(now) {
       const b = new THREE.Box3().setFromObject(node, true);
       V.selBox.visible = !b.isEmpty(); if (!b.isEmpty()) { V.selBox.box.copy(b.expandByScalar(0.03)); }
     } else if (V.selBox) V.selBox.visible = false;
+    // the other selected things get their own boxes
+    V.multiBoxes = V.multiBoxes || [];
+    for (const b of V.multiBoxes) b.visible = false;
+    multiIds().filter(id => id !== S.sel).slice(0, 200).forEach((id, i) => { const n = V.nodes.get(id); if (!n) return; let hb = V.multiBoxes[i]; if (!hb) { hb = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#5cc8ff')); hb.userData.editorIcon = true; V.scene.add(hb); V.multiBoxes[i] = hb; } const bb = new THREE.Box3().setFromObject(n); if (!bb.isEmpty()) { hb.box.copy(bb.expandByScalar(0.03)); hb.visible = true; } });
     Fizz.Build.lightBudget(V.scene, V.camera);
     Fizz.Build.renderCulled(V.renderer, V.scene, V.camera);
     if (V.viewHelper) { V.renderer.autoClear = false; V.viewHelper.render(V.renderer); V.renderer.autoClear = true; }
@@ -590,8 +596,58 @@ function frame(now) {
 /* =====================================================================
  * Selecting, adding, deleting objects
  * ===================================================================== */
-function select(id) {
+/* ---------- 🖱️ multi-select: Ctrl/Shift+click, then every change copies to all of them */
+let multiSnap = null, lastClicked = null;
+const multiIds = () => (S.multi && S.multi.length > 1 ? S.multi.filter(id => byId(id)) : []);
+function multiClick(id, e) {
+  S.multi = S.multi || [];
+  if (e && (e.ctrlKey || e.metaKey)) {
+    if (S.multi.includes(id)) { S.multi = S.multi.filter(x => x !== id); select(S.multi.length ? S.multi[S.multi.length - 1] : null, true); }
+    else { S.multi.push(id); select(id, true); }
+  } else if (e && e.shiftKey && lastClicked && byId(lastClicked)) {
+    const order = [...document.querySelectorAll('#tree .row[data-id]')].map(r => r.getAttribute('data-id'));
+    const a = order.indexOf(lastClicked), b = order.indexOf(id);
+    if (a >= 0 && b >= 0) { const [x, y] = a < b ? [a, b] : [b, a]; for (const k of order.slice(x, y + 1)) if (!S.multi.includes(k)) S.multi.push(k); }
+    select(id, true);
+  } else select(id);
+  lastClicked = id;
+}
+// copy whatever changed on the main selected object to the others
+function snapForMulti(o) { return JSON.stringify({ t: o.transform, c: o.components, a: o.active, g: o.tag }); }
+function syncMulti() {
+  const ids = multiIds(); if (!ids.length || !S.sel) { multiSnap = null; return; }
+  const o = byId(S.sel); if (!o) return;
+  if (!multiSnap) { multiSnap = snapForMulti(o); return; }
+  const before = JSON.parse(multiSnap), now = { t: o.transform, c: o.components, a: o.active, g: o.tag };
+  const others = ids.filter(id => id !== S.sel).map(byId).filter(Boolean);
+  // position moves everyone by the same amount; rotation & scale set the axes you changed
+  const dp = now.t.position.map((v, i) => v - before.t.position[i]);
+  for (const x of others) {
+    if (dp.some(v => Math.abs(v) > 1e-9) && !others.some(y => y.id === x.parent) && x.parent !== o.id) x.transform.position = x.transform.position.map((v, i) => Math.round((v + dp[i]) * 1000) / 1000);
+    for (const k of ['rotation', 'scale']) now.t[k].forEach((v, i) => { if (Math.abs(v - before.t[k][i]) > 1e-9) x.transform[k][i] = v; });
+    if (now.a !== before.a) x.active = now.a;
+    if (now.g !== before.g) x.tag = now.g;
+  }
+  // parts: changed fields, added parts, removed parts (matched by type, in order)
+  const byType = list => { const m = {}; for (const c of list) (m[c.type] = m[c.type] || []).push(c); return m; };
+  const B = byType(before.c), N = byType(now.c);
+  for (const x of others) {
+    const X = byType(x.components);
+    for (const type of Object.keys(N)) N[type].forEach((c, i) => {
+      const was = (B[type] || [])[i];
+      if (!was) { if (!(X[type] || [])[i]) x.components.push(JSON.parse(JSON.stringify(c))); return; }
+      const tgt = (X[type] || [])[i]; if (!tgt) return;
+      for (const key of Object.keys(c)) if (JSON.stringify(c[key]) !== JSON.stringify(was[key])) tgt[key] = JSON.parse(JSON.stringify(c[key]));
+    });
+    for (const type of Object.keys(B)) if ((B[type] || []).length > (N[type] || []).length) { const want = (N[type] || []).length; let seen = 0; x.components = x.components.filter(c => c.type !== type || seen++ < want); }
+    refreshNode(x);
+  }
+  multiSnap = snapForMulti(o);
+}
+function select(id, keepMulti) {
   S.sel = id;
+  if (!keepMulti) S.multi = id ? [id] : [];
+  multiSnap = null;
   attachGizmo();
   renderTree(); renderInspector(); renderUIPreview();
 }
@@ -660,14 +716,14 @@ function addObject(kind, opts) {
 }
 function deleteSelected() {
   if (S.playing || !S.sel) return;
-  const kill = new Set([S.sel]);
+  const picked = multiIds().length ? multiIds() : [S.sel], kill = new Set(picked);
   let grew = true;
   while (grew) { grew = false; for (const o of objs()) if (o.parent && kill.has(o.parent) && !kill.has(o.id)) { kill.add(o.id); grew = true; } }
   const name = byId(S.sel).name;
   scene().objects = objs().filter(o => !kill.has(o.id));
   for (const id of kill) { const n = V.nodes.get(id); if (n && n.parent) n.parent.remove(n); V.nodes.delete(id); }
-  S.sel = null; attachGizmo(); renderAll(); commit();
-  toast(`Deleted ${name} (Ctrl+Z to undo)`);
+  S.sel = null; S.multi = []; multiSnap = null; attachGizmo(); renderAll(); commit();
+  toast(picked.length > 1 ? `Deleted ${picked.length} things (Ctrl+Z to undo)` : `Deleted ${name} (Ctrl+Z to undo)`);
 }
 function cloneSubtree(rootId, list) {
   list = list || objs();
@@ -678,6 +734,12 @@ function cloneSubtree(rootId, list) {
 }
 function duplicateSelected() {
   if (S.playing || !S.sel) return;
+  const many = multiIds().filter(id => { const x = byId(id); return !(x.parent && multiIds().includes(x.parent)); });
+  if (many.length > 1) {
+    const made = [];
+    for (const id of many) { const copies = cloneSubtree(id); copies[0].name = uniqueName(copies[0].name); const p = copies[0].transform.position; copies[0].transform.position = [p[0] + 1, p[1], p[2] + 1]; scene().objects.push(...copies); for (const c of copies) buildNode(c); for (const c of copies) linkNode(c); made.push(copies[0].id); }
+    S.multi = made; select(made[made.length - 1], true); commit(); toast('Duplicated ' + made.length + ' things'); return;
+  }
   const copies = cloneSubtree(S.sel);
   copies[0].name = uniqueName(copies[0].name);
   const p = copies[0].transform.position; copies[0].transform.position = [p[0] + 1, p[1], p[2] + 1];
@@ -795,10 +857,10 @@ function drawTreeWindow(force) {
 }
 function treeRow(o, depth, kids) {
     const scripts = o.components.filter(c => c.type === 'Script').length;
-    const row = h('div', { class: 'row' + (S.sel === o.id ? ' sel' : '') + (o.active === false ? ' inactive' : '') + (S.collapsed.has(o.id) ? ' closed' : ''), draggable: 'true', style: { paddingLeft: (6 + depth * 14) + 'px' }, 'data-id': o.id },
+    const row = h('div', { class: 'row' + (S.sel === o.id || (S.multi && S.multi.length > 1 && S.multi.includes(o.id)) ? ' sel' : '') + (o.active === false ? ' inactive' : '') + (S.collapsed.has(o.id) ? ' closed' : ''), draggable: 'true', style: { paddingLeft: (6 + depth * 14) + 'px' }, 'data-id': o.id },
       kids ? h('button', { class: 'tw', title: 'Show or hide children', onclick: e => { e.stopPropagation(); S.collapsed.has(o.id) ? S.collapsed.delete(o.id) : S.collapsed.add(o.id); renderTree(); } }, icon('chev')) : h('span', { class: 'tw' }),
       icon(objIcon(o), 'ic'), h('span', { class: 'name', text: o.name }), scripts ? h('span', { class: 'badge', text: 'code' }) : null);
-    row.addEventListener('click', () => select(o.id));
+    row.addEventListener('click', e => multiClick(o.id, e));
     row.addEventListener('dblclick', () => startRename(row, o));
     row.addEventListener('contextmenu', e => { e.preventDefault(); select(o.id); showMenu({ x: e.clientX, y: e.clientY }, objectMenu(o)); });
     row.addEventListener('dragstart', e => { dragId = o.id; e.dataTransfer.setData('text/fizz-obj', o.id); e.dataTransfer.effectAllowed = 'move'; });
@@ -1254,6 +1316,23 @@ function renderInspector() {
   const o = S.sel && byId(S.sel);
   if (!o) { renderSceneSettings(box); return; }
   const dis = S.playing;
+  const mIds = multiIds();
+  if (mIds.length) {
+    multiSnap = multiSnap || snapForMulti(o);
+    const others = mIds.filter(id => id !== o.id).map(byId).filter(Boolean);
+    const bar = h('div', { class: 'card', style: { borderColor: '#5cc8ff', background: '#5cc8ff14' } },
+      h('div', { style: { font: '800 14px Nunito,sans-serif', marginBottom: '4px' } }, '🖱️ ' + mIds.length + ' things selected'),
+      h('div', { style: { fontSize: '12px', opacity: '.8', marginBottom: '6px' } }, 'You\'re editing "' + o.name + '". Anything you change here (parts, colours, sizes, moving it) happens to all of them: ' + others.slice(0, 6).map(x => x.name).join(', ') + (others.length > 6 ? '…' : '')),
+      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '5px' } },
+        h('button', { class: 'btn small', onclick: () => { askText('Rename all ' + mIds.length + '. Use # for a number:', o.name.replace(/\s*\d+$/, '') + ' #').then(t => { if (!t) return; mIds.forEach((id, i) => { const x = byId(id); x.name = t.includes('#') ? t.replace('#', String(i + 1)) : (i ? t + ' ' + (i + 1) : t); refreshNode(x, true); }); renderAll(); commit(); }); } }, '✏️ Rename all'),
+        h('button', { class: 'btn small', onclick: () => { const xs = mIds.map(byId); const sorted = [...xs].sort((a, b) => a.transform.position[0] - b.transform.position[0]); const a = sorted[0].transform.position[0], b = sorted[sorted.length - 1].transform.position[0]; sorted.forEach((x, i) => { x.transform.position[0] = Math.round((a + (b - a) * i / Math.max(1, sorted.length - 1)) * 1000) / 1000; refreshNode(x); }); multiSnap = snapForMulti(o); renderInspector(); commit(); } }, '↔️ Spread evenly'),
+        h('button', { class: 'btn small', onclick: () => { const y = o.transform.position[1]; mIds.forEach(id => { const x = byId(id); x.transform.position[1] = y; refreshNode(x); }); multiSnap = snapForMulti(o); commit(); } }, '⬌ Same height'),
+        h('button', { class: 'btn small', onclick: () => { const g = addObject('empty'); if (!g) return; g.name = uniqueName('Group'); const c = [0, 1, 2].map(i => mIds.reduce((a, id) => a + byId(id).transform.position[i], 0) / mIds.length); g.transform.position = c.map(v => Math.round(v * 100) / 100); for (const id of mIds) { const x = byId(id); if (mIds.includes(x.parent)) continue; x.parent = g.id; x.transform.position = x.transform.position.map((v, i) => Math.round((v - c[i]) * 1000) / 1000); } rebuildScene(); select(g.id); commit(); toast('Grouped ' + mIds.length + ' things'); } }, '📦 Group'),
+        h('button', { class: 'btn small', onclick: duplicateSelected }, '📄 Duplicate all'),
+        h('button', { class: 'btn small danger', onclick: deleteSelected }, '🗑 Delete all'),
+        h('button', { class: 'btn small ghost', onclick: () => select(S.sel) }, 'Just this one')));
+    box.appendChild(bar);
+  }
   const active = h('input', { type: 'checkbox', title: 'Active (visible and running)', checked: o.active !== false ? true : null });
   active.addEventListener('change', () => { o.active = active.checked; refreshNode(o); renderTree(); commit(); });
   const name = h('input', { class: 'nm', value: o.name, 'aria-label': 'Name' });
@@ -1824,7 +1903,8 @@ const Code = {
       extraKeys: {
         Enter: cm => smartEnter(cm), Tab: cm => { if (cm.somethingSelected()) cm.indentSelection('add'); else cm.replaceSelection('    '); },
         'Shift-Tab': cm => cm.indentSelection('subtract'), 'Ctrl-Space': cm => showHints(cm, true), 'Ctrl-/': 'toggleComment', 'Cmd-/': 'toggleComment',
-        'Ctrl-S': () => { autosave(); toast('Saved'); }, 'Cmd-S': () => { autosave(); toast('Saved'); }
+        'Ctrl-S': () => { autosave(); toast('Saved'); }, 'Cmd-S': () => { autosave(); toast('Saved'); },
+        'Ctrl-H': 'replace', 'Cmd-Alt-F': 'replace', 'Ctrl-G': 'jumpToLine'
       }
     });
     this.cm.getWrapperElement().style.fontSize = this.size + 'px';
@@ -2654,6 +2734,14 @@ const MENUS = {
     { label: 'New scene', icon: 'scene', action: newScene }
   ],
   edit: () => [
+    ...(window.Fizz.Tools5 ? [
+      { label: 'Command palette…', icon: 'search', shortcut: 'Ctrl+K', desc: 'Type anything you want to do', action: () => Fizz.Tools5.palette() },
+      { label: 'Find & replace in all scripts…', icon: 'search', shortcut: 'Ctrl+Shift+F', action: () => Fizz.Tools5.findAll() },
+      { label: 'Bookmarks…', icon: 'star', desc: 'Save and jump to camera spots', action: () => Fizz.Tools5.bookmarks() },
+      { label: 'Add sticky note here', icon: 'plus', desc: 'A note in the scene that players never see', action: () => Fizz.Tools5.addNote() },
+      { label: 'TODO list…', icon: 'check', action: () => Fizz.Tools5.todos() },
+      { label: 'Project stats…', icon: 'info', action: () => Fizz.Tools5.stats() },
+      { sep: true }] : []),
     { label: 'Undo', icon: 'undo', shortcut: 'Ctrl+Z', action: undo, disabled: !S.history.length },
     { label: 'Redo', icon: 'redo', shortcut: 'Ctrl+Y', action: redo, disabled: !S.future.length },
     { sep: true },
@@ -2896,5 +2984,5 @@ function boot() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 window.FizzStudio = { S, V, undo, redo, groundPoint, autosave, select, breakApart, cutBoxStart, cutBoxApply, undoCuts, startPlay, stopPlay, loadProject, addObject, importFiles, openScript, showHub, hideHub, exportGame, openLibrary, insertList, playInNewTab,
-  ed: { openScript, switchScene, card, numInput, h, icon, toast, modal, askText, confirmBox, showMenu, commit, renderAll, renderInspector, renderBottom, renderTree, objs, byId, scene, insertList, select, uniqueName, addAsset, saveFile, refreshNode, startPlay, stopPlay, spawnPoint, log, markDirty, rebuildScene, bytesToDataURL, pickFile, importPicture, safeName, newStory, cloneSubtree, Store, snapTemplate, setSaveChip, get THREE() { return THREE; }, get project() { return S.project; } } };
+  ed: { openScript, switchScene, card, numInput, h, icon, toast, modal, askText, confirmBox, showMenu, commit, renderAll, renderInspector, renderBottom, renderTree, objs, byId, scene, insertList, select, uniqueName, addAsset, saveFile, refreshNode, startPlay, stopPlay, spawnPoint, log, markDirty, rebuildScene, bytesToDataURL, pickFile, importPicture, safeName, newStory, cloneSubtree, Store, snapTemplate, setSaveChip, get THREE() { return THREE; }, get project() { return S.project; }, Code, setTab, get MENUS() { return MENUS; }, camUpdate, focusSelected, multiIds, multiClick, addMenuItems, scriptById, newScene, deleteSelected, duplicateSelected } };
 })();
