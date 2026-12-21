@@ -2749,6 +2749,7 @@ const MENUS = {
       { label: 'TODO list…', icon: 'check', action: () => Fizz.Tools5.todos() },
       { label: 'Project stats…', icon: 'info', action: () => Fizz.Tools5.stats() },
       ...(window.Fizz.Tools7 ? [{ label: 'Data tables…', icon: 'grid', desc: 'Spreadsheets your code can read', action: () => Fizz.Tools7.tables() }, { label: 'Plugins…', icon: 'sparkle', desc: 'Add new parts, commands and tools', action: () => Fizz.Tools7.plugins() }] : []),
+      ...(window.Fizz.Kit && Fizz.Kit.liveSettings ? [{ label: '📺 Livestream mode (chat everywhere)', desc: 'Just for fun: pretend chat floats over all of Fizz. Click again to end the stream.', action: () => { const K = Fizz.Kit, c = K.liveSettings(); c.on = !c.on; if (c.on) c.everywhere = true; K.saveLiveSettings(c); toast(c.on ? '📺 You\'re "live"! (just pretend, nobody can see you)' : '📺 Stream ended'); } }] : []),
       { sep: true }] : []),
     { label: 'Undo', icon: 'undo', shortcut: 'Ctrl+Z', action: undo, disabled: !S.history.length },
     { label: 'Redo', icon: 'redo', shortcut: 'Ctrl+Y', action: redo, disabled: !S.future.length },

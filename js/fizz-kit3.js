@@ -654,6 +654,7 @@ function FizzKit3Module(Fizz) {
     pb('🏁 Monkey: beat it', 'Sends the Test Monkey in to win: it dodges danger, runs from enemies, jumps gaps, grabs items, opens doors, taps buttons and heads for the exit', () => K3.pilot(rt, 'win'));
     pb('💀 Monkey: lose', 'The Test Monkey runs into enemies, hazards and off edges, to check that losing works', () => K3.pilot(rt, 'lose'));
     pb('🧭 Monkey: explore', 'The Test Monkey walks everywhere it can reach', () => K3.pilot(rt, 'explore'));
+    pb('👁 Spectate', 'Watch the Test Monkey play with your own camera: chase cam, drone (drag to turn), top-down, side, or cinematic. Starts the monkey if it isn\'t playing yet.', () => { if (!K3.spectate) return; if (k.spec) { K3.spectate(rt, null); return; } if (!k.pilot) K3.pilot(rt, 'win'); K3.spectate(rt, 'chase'); });
     pb('🎮 Drive a monkey', 'Control a monkey yourself with WASD, Space, Shift and E. Your own player waits where it is.', () => { if (k.drive) { K3.drive(rt, null); return; } const live = k.bots.filter(b => !b.o.destroyed); if (!live.length) { const n = K3.chaos(rt, 1); void n; } const pick = (k.follow && !k.follow.o.destroyed) ? k.follow : k.bots.filter(b => !b.o.destroyed)[0]; if (pick) K3.drive(rt, pick); });
     if (K3.goals) for (const g of K3.goals(rt)) pb('🎯 ' + g, 'Your own monkey goal, from a  when monkey "' + g + '"  block in your code', () => K3.runGoal(rt, g));
     p.appendChild(pil); p.appendChild(pst);
@@ -872,9 +873,16 @@ function FizzKit3Module(Fizz) {
     // hurry: a speedrunner sprints everywhere (it slows down for parkour, edges and the last step)
     let jump = false, run = P.mode === 'explore' ? dist > 9 : true, speed = 1;
     // 🏃 is something really coming for us? then run to the best open spot (not into a wall)
-    const esc = P.mode !== 'lose' && K3.escape ? K3.escape(rt, P, p, tp, dist, world(rt).chasers) : null;
+    let esc = P.mode !== 'lose' && K3.escape ? K3.escape(rt, P, p, tp, dist, world(rt).chasers) : null;
+    // stick with an escape spot for a moment (picking a new one every frame made it shake its head like crazy)
+    if (esc && P.escKeep && rt.time - P.escKeep.t < 0.9 && Math.hypot(P.escKeep.x - p.x, P.escKeep.z - p.z) > 1.2 && P.escKeep.threat === esc.threat) esc = Object.assign({}, esc, { x: P.escKeep.x, z: P.escKeep.z });
+    else if (esc) P.escKeep = { x: esc.x, z: esc.z, t: rt.time, threat: esc.threat };
+    if (!esc) { P.escKeep = null; P.escDir = null; }
     if (esc) {
       let fx = esc.x - p.x, fz = esc.z - p.z; const fl = Math.hypot(fx, fz) || 1; dx = fx / fl; dz = fz / fl; run = true;
+      // turn smoothly instead of snapping
+      if (P.escDir) { const bx = P.escDir.x * 0.75 + dx * 0.25, bz = P.escDir.z * 0.75 + dz * 0.25, bl = Math.hypot(bx, bz); if (bl > 0.2) { dx = bx / bl; dz = bz / bl; } }
+      P.escDir = { x: dx, z: dz };
       if (!P.fleeLog || rt.time - P.fleeLog > 4) { P.fleeLog = rt.time; P.dodges++; log(rt, `🏃 Test Monkey: "${esc.threat.name}" is after it (${esc.d.toFixed(1)} m), escaping`); }
       P.t += dt; // running away doesn't use up the time for this goal
     }
@@ -909,7 +917,7 @@ function FizzKit3Module(Fizz) {
     if (pl.ctrl && pl.ctrl.crawling) { run = false; jump = false; }
     if (K3.gapJump && !(pkr && pkr.near) && P.mode !== 'lose') { try { const gj = K3.gapJump(rt, P, p, feet, dx, dz); if (gj) { run = false; jump = gj === 'jump'; speed = Math.max(speed, 1); } } catch (e) { /* no physics raycast */ } }
     rt.autoMove = { x: dx * speed, z: dz * speed, jump, run, climb: !!(pkr && pkr.climb) };
-    if (c && (c.view === 'first' || c.view === 'third')) { const want = Math.atan2(-dx, -dz); let dd = want - c.yaw; while (dd > Math.PI) dd -= Math.PI * 2; while (dd < -Math.PI) dd += Math.PI * 2; c.yaw += dd * Math.min(1, dt * 4); }
+    if (c && (c.view === 'first' || c.view === 'third')) { const want = Math.atan2(-dx, -dz); let dd = want - c.yaw; while (dd > Math.PI) dd -= Math.PI * 2; while (dd < -Math.PI) dd += Math.PI * 2; const mx = (esc ? 2.6 : 5) * dt; c.yaw += Math.max(-mx, Math.min(mx, dd * Math.min(1, dt * 4))); }
     if (k.pilotEl) k.pilotEl.textContent = `🐒 ${{ win: 'Beating the game', lose: 'Trying to lose', explore: 'Exploring', order: 'Following orders' }[P.mode]} · ${L.isObj(tgt) ? P.goal + ' "' + tgt.name + '"' : P.goal} · ${dist.toFixed(1)} m${run ? ' · 🏃' : ''}${speed < 1 ? ' · careful' : ''} · ${Math.round(rt.time - P.startT)} s`;
   }
   /** Typed orders for the monkeys: "go to Door", "pick up Key", "use Lever", "jump", "follow me", "beat the game", "stop"… */

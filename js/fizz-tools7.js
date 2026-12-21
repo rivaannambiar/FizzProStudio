@@ -97,7 +97,8 @@ T7.plugins = function () {
 /* ===================================================== menus & palette */
 (Fizz.Tools5Extra = Fizz.Tools5Extra || []).push(() => [
   { em: '📋', label: 'Data tables', desc: 'Spreadsheets your code can read', run: () => T7.tables(), kind: 'Tool' },
-  { em: '🔌', label: 'Plugins', desc: 'Add new parts, commands and tools', run: () => T7.plugins(), kind: 'Tool' }
+  { em: '🔌', label: 'Plugins', desc: 'Add new parts, commands and tools', run: () => T7.plugins(), kind: 'Tool' },
+  { em: '📺', label: 'Livestream mode on/off', desc: 'Pretend chat that floats over all of Fizz', run: () => { const K = Fizz.Kit; if (!K || !K.liveSettings) return; const c = K.liveSettings(); c.on = !c.on; K.saveLiveSettings(c); const ed = window.FizzStudio && FizzStudio.ed; if (ed && ed.toast) ed.toast(c.on ? '📺 You\'re "live"! Chat is everywhere now (just pretend)' : '📺 Stream ended'); }, kind: 'Tool' }
 ]);
 // plugins of the project load as soon as it opens in the editor
 let lastProj = null; setInterval(() => { const fs = FS(); const P = fs && fs.S && fs.S.project; if (P && P !== lastProj) { lastProj = P; if (Fizz.Plugins && P.plugins && P.plugins.length) { Fizz.Plugins.loadProject(P); } } }, 500);

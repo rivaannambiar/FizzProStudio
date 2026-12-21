@@ -1,7 +1,7 @@
 {
  "api": 1,
- "version": "5ba8d1687631f28b",
- "built": 1797868640519,
+ "version": "26345a0fdb352cdb",
+ "built": 1797869399584,
  "files": {
   "index.html": "82f35a765e630255a5eb01098f330035ea61aff8",
   "play.html": "13f33d70ed4311d13912ddad09fb618136e9a6f5",
@@ -14,7 +14,7 @@
   "js/fizz-auth.js": "d3312038c58bffa1b83e57053f0a9167a432e0ae",
   "js/fizz-desktop.js": "d21e723be627e10c36758fda9f8eb570eb406100",
   "js/fizz-docs-data.js": "bda20c12938ccc6b8a18d8fc08baa6b42e39c688",
-  "js/fizz-editor.js": "d117ab1745a9510c7e50b5835f8eb2e2d7eb9073",
+  "js/fizz-editor.js": "28384126e7651e6217c33d0a363be2893ac91252",
   "js/fizz-engine.js": "6f7962b8bdee3ec106b8a548af51ab43fb220b33",
   "js/fizz-kit.js": "19f85b5b24e4444a9e235c83a898ab83bfa1d584",
   "js/fizz-kit10.js": "a9e78a28c9f3d64c3769fab291fad2af0fdb36ac",
@@ -23,9 +23,9 @@
   "js/fizz-kit13.js": "d223aee26c75f800abfc6e3a5de00ca7d6c16b93",
   "js/fizz-kit14a.js": "dc9e32ce5ba284dad0c1ce41fc6636a61f77e967",
   "js/fizz-kit14b.js": "f8d6d0d0816bb8b4b1fca18463bf3ee4c03caa05",
-  "js/fizz-kit15.js": "e44455a2bdee14e2d80126a182accaa142c8f909",
+  "js/fizz-kit15.js": "02f10368ee92d09cb28c5cc4ab0f85aa5f44669d",
   "js/fizz-kit2.js": "7748a0610f99715bd332f94794e96c5fce1a2b3a",
-  "js/fizz-kit3.js": "7679f3c170c7039ee4551a91d30446e4cee30206",
+  "js/fizz-kit3.js": "4be053ea0eb21bb12d0088595c1271960ac1b23d",
   "js/fizz-kit4.js": "4f7f5a8f16efdc247bf2e3e1cd39f3bd6b0289f8",
   "js/fizz-kit5.js": "b9a301a01933e81d9fb0256570802657e4929a39",
   "js/fizz-kit6.js": "3be3b3f875e6c56c34bec5258b3729d7d88daa39",
@@ -55,7 +55,7 @@
   "js/fizz-tools4.js": "47868e615c1fcee482e5880ec3452521c3cba46d",
   "js/fizz-tools5.js": "bc7783f91460c452d19cc0cbd9999de03a5fe65f",
   "js/fizz-tools6.js": "7f72a0d15793f96768ef5e923a362695ea5d9c31",
-  "js/fizz-tools7.js": "7d41e765cef8439c6ce7aaf218b4d38533b65c0a",
+  "js/fizz-tools7.js": "7c44787e832a356905e37473776102f66f7fed8c",
   "js/fizz-uieditor.js": "85dae6d0580b87d6c3694bb99a6c954413006057",
   "js/vendor/jszip.min.js": "c96375d50e72b199aa54de7b9ad908fd5a2dc7bc",
   "js/vendor/qrcode.js": "4c79be1679603ef9691b98a90617aa1e534e93ef",
@@ -63,7 +63,7 @@
   "css/docs.css": "328d99dcf9e305c98a3034175eafc52289aaa661",
   "css/studio.css": "cf5f98da079566c25aae94681f6cbf535b0056cd",
   "desktop/hub/hub.css": "b18658629d5425c1941dbeb6aac170ef58885651",
-  "desktop/hub/hub.js": "df453d3ddd8b09548e8a041d5b700025d922520b",
+  "desktop/hub/hub.js": "45e2cf87da43cfc9035dd895525a52e55db28538",
   "desktop/hub/index.html": "ebf63fc62071d27ccfb9a5d08c12e6b6aa2e96d2"
  }
 }

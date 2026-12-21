@@ -640,6 +640,70 @@ function FizzKit15Module(Fizz) {
     return 'jump';
   };
 
+  /* ---------- 👁 Spectate: watch the Test Monkey play with your own camera (chase, drone, top-down, cinematic) */
+  const SPEC_MODES = [['chase', '🎥 Chase'], ['drone', '🛸 Drone'], ['top', '🗺 Top-down'], ['side', '📐 Side'], ['cine', '🎬 Cinematic']];
+  K3.spectate = function (rt, mode) {
+    const k = rt.k3; if (!k) return;
+    if (!mode) { if (k.spec && k.spec.bar) k.spec.bar.remove(); if (k.spec && k.spec.off) k.spec.off(); k.spec = null; return; }
+    if (!k.spec) {
+      const S = k.spec = { mode, yaw: 0, pitch: 0.55, dist: 9, pos: null, cineT: 0, shot: 'chase' };
+      const bar = document.createElement('div'); bar.className = 'fz15spec';
+      Object.assign(bar.style, { position: 'absolute', left: '50%', top: '10px', transform: 'translateX(-50%)', zIndex: 70, display: 'flex', gap: '5px', alignItems: 'center', background: '#000b', borderRadius: '12px', padding: '6px 8px', font: '800 12px Nunito,sans-serif', color: '#fff', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '92%' });
+      const stop = e => e.stopPropagation(); for (const ev of ['pointerdown', 'mousedown', 'click']) bar.addEventListener(ev, stop);
+      const lab = document.createElement('span'); lab.textContent = '👁 Spectating'; lab.style.marginRight = '4px'; bar.appendChild(lab);
+      S.btns = {};
+      for (const [m, t] of SPEC_MODES) { const b = document.createElement('button'); b.textContent = t; Object.assign(b.style, { border: 0, borderRadius: '8px', padding: '3px 8px', font: '800 12px Nunito,sans-serif', cursor: 'pointer', color: '#fff' }); b.onclick = () => K3.spectate(rt, m); bar.appendChild(b); S.btns[m] = b; }
+      const x = document.createElement('button'); x.textContent = '✕'; x.title = 'Stop spectating'; Object.assign(x.style, { border: 0, borderRadius: '8px', padding: '3px 8px', background: '#e53935', color: '#fff', cursor: 'pointer', font: '800 12px Nunito,sans-serif' }); x.onclick = () => K3.spectate(rt, null); bar.appendChild(x);
+      const info = document.createElement('div'); Object.assign(info.style, { flexBasis: '100%', textAlign: 'center', color: '#ffd166', fontWeight: 700, minHeight: '14px' }); bar.appendChild(info); S.info = info;
+      const tip = document.createElement('div'); Object.assign(tip.style, { flexBasis: '100%', textAlign: 'center', color: '#ccc', fontWeight: 600, fontSize: '11px' }); bar.appendChild(tip); S.tip = tip;
+      rt.kit.ui.appendChild(bar); S.bar = bar;
+      // drone: drag to turn, scroll to zoom (works with or without the mouse locked)
+      const cv = rt.renderer && rt.renderer.domElement; let drag = false;
+      const dn = () => { drag = true; }, up = () => { drag = false; };
+      const mv = e => { if (!k.spec || k.spec.mode !== 'drone' || !(drag || document.pointerLockElement)) return; S.yaw -= (e.movementX || 0) * 0.006; S.pitch = Math.max(0.05, Math.min(1.45, S.pitch + (e.movementY || 0) * 0.005)); S.dragT = performance.now(); };
+      const wh = e => { if (!k.spec || (k.spec.mode !== 'drone' && k.spec.mode !== 'top')) return; S.dist = Math.max(3, Math.min(40, S.dist * (e.deltaY > 0 ? 1.1 : 0.9))); e.preventDefault(); };
+      if (cv) { cv.addEventListener('pointerdown', dn); cv.addEventListener('wheel', wh, { passive: false }); }
+      window.addEventListener('pointerup', up); window.addEventListener('pointermove', mv);
+      S.off = () => { if (cv) { cv.removeEventListener('pointerdown', dn); cv.removeEventListener('wheel', wh); } window.removeEventListener('pointerup', up); window.removeEventListener('pointermove', mv); };
+      log3(rt, '👁 Spectating the Test Monkey. Pick a camera at the top. ✕ to go back to the normal camera.');
+    }
+    const S = k.spec; S.mode = mode; S.pos = null;
+    for (const [m, b] of Object.entries(S.btns)) b.style.background = m === mode ? '#5a3dff' : '#ffffff22';
+    S.tip.textContent = { chase: 'Follows right behind the monkey', drone: 'Drag to turn · scroll to zoom (it slowly circles when you let go)', top: 'Looking straight down · scroll to zoom', side: 'From the side, like a platformer', cine: 'Switches cameras by itself, like a movie' }[mode] || '';
+  };
+  function log3(rt, t) { if (K3.log) K3.log(rt, t); }
+  const specPose = function (rt, dt) {
+    const k = rt.k3, S = k && k.spec; if (!S) return null;
+    if (!k.pilot || !rt.player || rt.player.destroyed) { if (!k.pilot) K3.spectate(rt, null); return null; }
+    const THREE = rt.THREE || T(); if (!THREE) return null;
+    const pl = rt.player, c = pl.ctrl || {}, q = pl.node.getWorldPosition(new THREE.Vector3()); q.y -= c.visOffset || 0;
+    const look = q.clone(); look.y += (c.height || 1.8) * 0.25;
+    // which way is it going? (smoothed, so the camera doesn't wobble)
+    const v = pl.body ? pl.body.velocity : { x: 0, z: 0 }; const sp = Math.hypot(v.x, v.z);
+    if (sp > 0.8) { const want = Math.atan2(-v.x, -v.z); let dd = want - (S.head === undefined ? want : S.head); while (dd > Math.PI) dd -= Math.PI * 2; while (dd < -Math.PI) dd += Math.PI * 2; S.head = (S.head === undefined ? want : S.head) + dd * Math.min(1, dt * 1.8); } else if (S.head === undefined) S.head = c.yaw || 0;
+    let mode = S.mode;
+    if (mode === 'cine') { S.cineT -= dt; if (S.cineT <= 0) { S.cineT = 5 + Math.random() * 3; const opts = ['chase', 'drone', 'top', 'side', 'low'].filter(x => x !== S.shot); S.shot = opts[Math.floor(Math.random() * opts.length)]; S.pos = null; S.yaw = S.head + Math.PI * (0.5 + Math.random()); } mode = S.shot; }
+    let want;
+    if (mode === 'chase') want = new THREE.Vector3(Math.sin(S.head) * 5.5, 2.6, Math.cos(S.head) * 5.5).add(q);
+    else if (mode === 'low') want = new THREE.Vector3(Math.sin(S.head + 2.6) * 3.5, 0.4, Math.cos(S.head + 2.6) * 3.5).add(q);
+    else if (mode === 'side') want = new THREE.Vector3(Math.sin(S.head + Math.PI / 2) * 8, 1.5, Math.cos(S.head + Math.PI / 2) * 8).add(q);
+    else if (mode === 'top') want = new THREE.Vector3(0.01, Math.max(8, S.dist * 1.6), 0.01).add(q);
+    else { if (!S.dragT || performance.now() - S.dragT > 2500) S.yaw += dt * 0.25; want = new THREE.Vector3(Math.sin(S.yaw) * Math.cos(S.pitch) * S.dist, Math.sin(S.pitch) * S.dist, Math.cos(S.yaw) * Math.cos(S.pitch) * S.dist).add(q); }
+    // don't put the camera inside a wall
+    if (mode !== 'top' && rt.world && rt.CANNON) {
+      const C = rt.CANNON, r = new C.RaycastResult();
+      rt.world.raycastClosest(new C.Vec3(look.x, look.y, look.z), new C.Vec3(want.x, want.y, want.z), { skipBackfaces: true, collisionFilterMask: ~2 }, r);
+      if (r.hasHit && r.body !== pl.body) { const h = r.hitPointWorld, dir = want.clone().sub(look).normalize(); want.set(h.x, h.y, h.z).addScaledVector(dir, -0.35); }
+    }
+    if (!S.pos) S.pos = want.clone(); else S.pos.lerp(want, 1 - Math.exp(-dt * (mode === 'top' ? 4 : 6)));
+    const m = new THREE.Matrix4().lookAt(S.pos, look, mode === 'top' ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0));
+    if (S.info && k.pilotEl) S.info.textContent = k.pilotEl.textContent;
+    return { pos: S.pos.clone(), quat: new THREE.Quaternion().setFromRotationMatrix(m), fov: 62, key: 'spec' + S.mode, blend: 0.45, blendBack: 0.4 };
+  };
+  const origSpecPose = K.cameraPose;
+  K.cameraPose = function (rt, dt) { const sp = rt.k3 && rt.k3.spec ? specPose(rt, dt) : null; return sp || (origSpecPose ? origSpecPose.apply(this, arguments) : null); };
+  K.hook('dispose', rt => { if (rt.k3 && rt.k3.spec) K3.spectate(rt, null); });
+
   /* ---------- 🎯 your own monkey goals:  when monkey "get the best grade" … end */
   K3.goals = function (rt) {
     const out = [];
@@ -705,7 +769,7 @@ function FizzKit15Module(Fizz) {
    * 📺 LIVESTREAM MODE (just for fun)
    * ===================================================================== */
   const LS = 'fizz.live';
-  const liveCfg = () => { try { return Object.assign({ on: false, cam: 'avatar', name: 'You', ai: true }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { on: false, cam: 'avatar', name: 'You', ai: true }; } };
+  const liveCfg = () => { try { return Object.assign({ on: false, cam: 'avatar', name: 'You', ai: true, everywhere: true }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { on: false, cam: 'avatar', name: 'You', ai: true }; } };
   const saveCfg = c => { try { localStorage.setItem(LS, JSON.stringify(c)); } catch (e) { /* private mode */ } };
   K.liveSettings = liveCfg; K.saveLiveSettings = saveCfg;
   const NAMES = ['Vortrox92', 'PixelPanda', 'noodle_king', 'xXBlockyXx', 'CaptainCrunchy', 'zoomzoom7', 'lil_potato', 'GamerGran', 'SirLaggalot', 'wobbleface', 'Tacocat_44', 'MegaMango', 'BananaBoss', 'frostbyte', 'NotABot', 'sneaky_pete', 'Captain_Bean', 'MooseOnTheLoose', 'quackers', 'TurboTurtle', 'glitchy_gus', 'sockmonster', 'DinoNuggie', 'pancake_pilot', 'yeet_master', 'cloud9', 'BigChungo', 'skrrt_skrrt', 'mint_chip', 'robo_raccoon'];
@@ -725,6 +789,14 @@ function FizzKit15Module(Fizz) {
     msg: ['what was that??', 'did you hear that', 'huh?', 'chat what happened', '👀'],
     hint: ['chat says: %', 'bro just %', 'we gotta %', '% LETS GO'],
     sub: ['just subscribed! 🎉', 'subscribed for 3 months!', 'is now a member! ⭐'],
+    editor: ['what are we building today', 'bro is making a game 🔥', 'add a giant cube', 'make the neighbour faster lol', 'is this unity??', 'game dev arc', 'add more explosions', 'put me in the game!!', 'press play press play', 'can you add a dragon 🐉', 'W editor', 'make it harder', 'add a secret room', 'this is gonna be a banger'],
+    coding: ['bro is CODING 👨‍💻', 'hacker mode', 'he types so fast', 'is that python?', 'don\'t forget the end', 'big brain code 🧠', 'chat is this real coding', 'the bugs are coming 🐛', 'type faster 😂', 'when start…'],
+    hub: ['what game are we playing', 'pick angry neighbour!!', 'play schoolyard scramble', 'make a new game!!', 'so many games 😮', 'click one click one', 'which one chat?', 'new project new project', 'open the last one'],
+    pause: ['why did you pause 😭', 'bathroom break?', 'unpause!!', 'chat he paused', 'brb?', 'go back in!!', 'pause gang', 'we waiting…', 'the neighbour is waiting too 😂'],
+    photo: ['say cheese 📸', 'nice pic!!', 'photography arc', 'make it a thumbnail', 'that angle tho 🔥', 'post it!!', 'the lighting 😍', 'use a filter'],
+    monkey: ['the monkey is cooking 🐒', 'GO MONKEY GO', 'monkey speedrun', 'bro let the monkey play 😂', '🐒🐒🐒', 'monkey > streamer', 'monkey smarter than me', 'can the monkey beat it??', 'monkey diff', 'crouch jump!!'],
+    spectate: ['spectator mode 👀', 'drone shot 🎥', 'cinematic 🔥', 'the camera work 😍', 'watch the monkey!!', 'switch camera'],
+    reply: ['hi!!', 'HI %', 'we love you %', 'W %', '%!!! 👋', 'ok %', 'yes!!', 'lol true', 'agreed', 'no way 😂', 'chat he said hi'],
     tip: ['donated 5 coins: "do a flip"', 'donated 10 coins: "say hi to my mom"', 'donated 2 coins: "jump 10 times"', 'donated 50 coins: "W streamer"']
   };
   const rnd = a => a[Math.floor(Math.random() * a.length)];
@@ -736,29 +808,100 @@ function FizzKit15Module(Fizz) {
 .fz15 .m{color:#fff;text-shadow:0 1px 2px #000;line-height:1.25;word-wrap:break-word;animation:fz15in .2s}.fz15 .m b{margin-right:4px}.fz15 .m.al{background:#7c4dffcc;border-radius:8px;padding:4px 6px}
 @keyframes fz15in{from{transform:translateX(20px);opacity:0}}.fz15cam{position:absolute;left:12px;bottom:90px;width:200px;height:150px;border-radius:14px;overflow:hidden;border:3px solid #e53935;z-index:60;background:#222;pointer-events:none;display:flex;align-items:center;justify-content:center}
 .fz15cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}.fz15cam .face{font-size:84px;transition:transform .2s}.fz15cam .tag{position:absolute;left:6px;bottom:6px;background:#000a;color:#fff;font:800 12px "Nunito",sans-serif;border-radius:6px;padding:2px 6px}
+.fz15g{position:fixed;top:56px;bottom:auto;height:min(62vh,520px);width:250px;z-index:2147483000;right:10px}.fz15g.left{right:auto;left:10px}.fz15g.mini{height:auto}.fz15g.mini .chat,.fz15g.mini .gbar,.fz15g.mini .say{display:none}
+.fz15g .chat{background:linear-gradient(#0003,#000b)}.fz15g .btn{pointer-events:auto;cursor:pointer;background:#ffffff22;border:0;color:#fff;border-radius:6px;font:800 12px "Nunito",sans-serif;padding:1px 6px}.fz15g .btn:hover{background:#ffffff44}
+.fz15g .say{pointer-events:auto;background:#000b;color:#fff;border:1px solid #ffffff33;border-radius:8px;padding:5px 8px;font:700 12px "Nunito",sans-serif;outline:none}.fz15g .m.me{background:#e53935cc;border-radius:8px;padding:4px 6px}
 .fz15 .goal{height:8px;background:#ffffff33;border-radius:5px;overflow:hidden}.fz15 .goal i{display:block;height:100%;background:linear-gradient(90deg,#ff6fb5,#ffd23f);width:0}`;
     document.head.appendChild(st);
   }
+  /* ---------- 💬 the chat dock: Livestream chat over ALL of Fizz (Hub, editor, menus, pause, photo mode, games) */
+  const D = K.liveDock = { el: null, chat: null, viewers: 80 + Math.floor(Math.random() * 400), subs: 0, start: Date.now(), gameTick: 0, rt: null, typed: 0, next: 0, vnext: 0 };
+  D.active = () => { const c = liveCfg(); return !!(c.on && c.everywhere !== false); };
+  D.ensure = function () {
+    if (D.el && D.el.isConnected) return D.el;
+    liveCss(); const cfg = liveCfg();
+    const el = document.createElement('div'); el.className = 'fz15 fz15g' + (cfg.dockLeft ? ' left' : '') + (cfg.dockMini ? ' mini' : '');
+    el.innerHTML = '<div class="bar"><span class="live">● LIVE</span><span class="vw">👁 0</span><span class="tm">0:00</span><span style="margin-left:auto;display:flex;gap:3px"><button class="btn sd" title="Move chat to the other side">⇄</button><button class="btn mn" title="Hide or show the chat">–</button></span></div><div class="bar gbar" style="flex-direction:column;align-items:stretch;gap:3px"><span class="gl">🎯 Follower goal</span><div class="goal"><i></i></div></div><div class="chat"></div><input class="say" maxlength="80" placeholder="💬 Say something to chat…">';
+    const stop = e => e.stopPropagation();
+    for (const ev of ['pointerdown', 'mousedown', 'click', 'keydown', 'keyup', 'keypress', 'wheel']) el.querySelectorAll('.btn,.say').forEach(b => b.addEventListener(ev, stop));
+    el.querySelector('.sd').onclick = () => { const c = liveCfg(); c.dockLeft = !c.dockLeft; saveCfg(c); el.classList.toggle('left', !!c.dockLeft); };
+    el.querySelector('.mn').onclick = () => { const c = liveCfg(); c.dockMini = !c.dockMini; saveCfg(c); el.classList.toggle('mini', !!c.dockMini); };
+    const inp = el.querySelector('.say');
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { inp.blur(); return; }
+      if (e.key !== 'Enter') return; const t = inp.value.trim(); if (!t) return; inp.value = '';
+      D.push({ who: liveCfg().name || 'You', text: t, me: true, color: '#fff' });
+      const n = 2 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) setTimeout(() => D.push({ who: rnd(NAMES), text: vary(rnd(POOL.reply).replace('%', liveCfg().name || 'streamer')) }), 500 + i * 450 + Math.random() * 400);
+      D.viewers += 3;
+    });
+    (document.fullscreenElement || document.body).appendChild(el);
+    D.el = el; D.chat = el.querySelector('.chat');
+    if (!D.chat.children.length) { D.push({ who: rnd(NAMES), text: 'first!!' }); D.push({ who: rnd(NAMES), text: 'hi ' + (cfg.name || 'streamer') + '!!' }); }
+    return el;
+  };
+  D.remove = function () { if (D.el) D.el.remove(); D.el = D.chat = null; };
+  D.push = function (m) {
+    if (!D.chat) return;
+    const d = document.createElement('div'); d.className = 'm' + (m.al ? ' al' : '') + (m.me ? ' me' : '');
+    const b = document.createElement('b'); b.textContent = m.who + ':'; b.style.color = m.color || COLORS[Math.abs(hash(m.who)) % COLORS.length];
+    d.appendChild(b); d.appendChild(document.createTextNode(' ' + m.text)); D.chat.appendChild(d);
+    while (D.chat.children.length > 16) D.chat.firstChild.remove();
+  };
+  D.clock = () => { const s = Math.floor((Date.now() - D.start) / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  D.draw = function () {
+    if (!D.el) return; D.el.querySelector('.vw').textContent = '👁 ' + D.viewers.toLocaleString(); D.el.querySelector('.tm').textContent = D.clock();
+    const goal = 10 + Math.floor(D.subs / 10) * 10; D.el.querySelector('.gl').textContent = '🎯 Follower goal: ' + D.subs + ' / ' + goal; D.el.querySelector('.goal i').style.width = Math.min(100, D.subs / goal * 100) + '%';
+  };
+  /** where are we? decides what chat talks about when no game is running */
+  D.where = function () {
+    const rt = D.rt && !D.rt.disposed ? D.rt : null;
+    if (rt && rt.k5 && rt.k5.photo) return 'photo';
+    if (rt && rt.k3 && rt.k3.spec && rt.k3.pilot) return 'spectate';
+    if (rt && rt.paused && !rt.ended) return 'pause';
+    const hub = document.getElementById('hub'); if ((hub && !hub.hidden && hub.offsetParent !== null) || /\/hub\//.test(location.pathname)) return 'hub';
+    if (Date.now() - D.typed < 2500) return 'coding';
+    return 'editor';
+  };
+  document.addEventListener('keydown', e => { const t = e.target; if (t && (t.closest && (t.closest('.CodeMirror') || t.closest('textarea')))) D.typed = Date.now(); }, true);
+  document.addEventListener('fullscreenchange', () => { if (D.el) (document.fullscreenElement || document.body).appendChild(D.el); });
+  setInterval(() => {
+    if (!D.active()) { if (D.el) D.remove(); return; }
+    D.ensure(); const now = Date.now();
+    if (now > D.vnext) { D.vnext = now + 1500; if (now - D.gameTick > 1200) { D.viewers = Math.max(12, Math.round(D.viewers * (0.985 + Math.random() * 0.03) + (Math.random() < 0.5 ? 1 : -1) * Math.random() * 4)); if (Math.random() < 0.04) { D.subs++; D.push({ who: rnd(NAMES), text: rnd(POOL.sub), al: true }); } } D.draw(); }
+    // while a game is running, the game's own chat (below) does the talking
+    if (now - D.gameTick < 1200 && D.where() !== 'photo' && D.where() !== 'pause') return;
+    if (now < D.next) return; D.next = now + 1100 + Math.random() * 1700;
+    const w = D.where(); D.push({ who: rnd(NAMES), text: vary(rnd(Math.random() < 0.25 ? POOL.idle : POOL[w] || POOL.idle)) });
+  }, 250);
+
   /** turn the stream overlay on or off for this game */
   K.live = function (rt, on) {
     const k = rt.k15 = rt.k15 || {};
-    if (!on) { if (k.el) k.el.remove(); if (k.cam) k.cam.remove(); if (k.stream) k.stream.getTracks().forEach(t => t.stop()); k.on = false; k.el = k.cam = k.stream = null; return; }
+    if (!on) { if (k.dock) { D.viewers = k.viewers; D.subs = k.subs; if (D.rt === rt) D.rt = null; } else if (k.el) k.el.remove(); if (k.cam) k.cam.remove(); if (k.stream) k.stream.getTracks().forEach(t => t.stop()); k.on = false; k.el = k.cam = k.stream = null; k.dock = false; return; }
     if (k.on || !rt.kit || !rt.kit.ui) return; k.on = true; liveCss();
-    const cfg = liveCfg(); k.cfg = cfg;
-    k.viewers = 80 + Math.floor(Math.random() * 400); k.subs = 0; k.queue = []; k.t = 0; k.start = rt.time; k.flood = null; k.seenNear = new Set(); k.lastEvt = {};
-    const el = document.createElement('div'); el.className = 'fz15';
-    el.innerHTML = '<div class="bar"><span class="live">● LIVE</span><span class="vw">👁 0</span><span class="tm" style="margin-left:auto">0:00</span></div><div class="bar" style="flex-direction:column;align-items:stretch;gap:3px"><span class="gl">🎯 Follower goal</span><div class="goal"><i></i></div></div><div class="chat"></div>';
-    rt.kit.ui.appendChild(el); k.el = el; k.chat = el.querySelector('.chat');
+    const cfg = liveCfg(); k.cfg = cfg; k.dock = cfg.everywhere !== false;
+    k.viewers = k.dock ? D.viewers : 80 + Math.floor(Math.random() * 400); k.subs = k.dock ? D.subs : 0; k.queue = []; k.t = 0; k.start = rt.time; k.flood = null; k.seenNear = new Set(); k.lastEvt = {};
+    let el;
+    if (k.dock) { el = D.ensure(); D.rt = rt; }
+    else {
+      el = document.createElement('div'); el.className = 'fz15';
+      el.innerHTML = '<div class="bar"><span class="live">● LIVE</span><span class="vw">👁 0</span><span class="tm" style="margin-left:auto">0:00</span></div><div class="bar" style="flex-direction:column;align-items:stretch;gap:3px"><span class="gl">🎯 Follower goal</span><div class="goal"><i></i></div></div><div class="chat"></div>';
+      rt.kit.ui.appendChild(el);
+    }
+    k.el = el; k.chat = el.querySelector('.chat');
     if (cfg.cam !== 'none') {
       const cam = document.createElement('div'); cam.className = 'fz15cam'; cam.innerHTML = '<div class="face">😀</div><div class="tag">🎥 ' + (cfg.name || 'You') + '</div>'; rt.kit.ui.appendChild(cam); k.cam = cam; k.face = cam.querySelector('.face');
       if (cfg.cam === 'webcam' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 }, audio: false }).then(s => { if (!k.on) { s.getTracks().forEach(t => t.stop()); return; } k.stream = s; const v = document.createElement('video'); v.autoplay = true; v.muted = true; v.playsInline = true; v.srcObject = s; k.face.replaceWith(v); k.face = null; }).catch(() => { push(rt, { who: 'Fizz', text: '(no webcam: showing your avatar instead)', al: true }); });
       }
     }
-    push(rt, { who: rnd(NAMES), text: 'first!!' }); push(rt, { who: rnd(NAMES), text: 'hi ' + (cfg.name || 'streamer') + '!!' });
+    if (!k.dock) { push(rt, { who: rnd(NAMES), text: 'first!!' }); push(rt, { who: rnd(NAMES), text: 'hi ' + (cfg.name || 'streamer') + '!!' }); }
+    else push(rt, { who: rnd(NAMES), text: rnd(['game time!!', 'LETS PLAY', 'ooh this game', 'here we go 🎮', 'GLHF']) });
   };
   function push(rt, m) {
     const k = rt.k15; if (!k || !k.chat) return;
+    if (k.dock) { if (!D.active()) return; if (!D.chat || !D.chat.isConnected) { D.ensure(); k.el = D.el; k.chat = D.chat; } D.push(m); return; }
     const d = document.createElement('div'); d.className = 'm' + (m.al ? ' al' : '');
     const b = document.createElement('b'); b.textContent = m.who + ':'; b.style.color = m.color || COLORS[Math.abs(hash(m.who)) % COLORS.length];
     d.appendChild(b); d.appendChild(document.createTextNode(' ' + m.text)); k.chat.appendChild(d);
@@ -798,6 +941,7 @@ function FizzKit15Module(Fizz) {
   K.hook('dispose', rt => { if (rt.k15) K.live(rt, false); });
   K.hook('post', (rt, dt) => {
     const k = rt.k15; if (!k || !k.on || !rt.player || rt.player.destroyed) return;
+    if (k.dock) { D.gameTick = Date.now(); D.rt = rt; if (!D.el || !D.el.isConnected) { if (!D.active()) return; D.ensure(); } k.el = D.el; k.chat = D.chat; }
     const pl = rt.player, c = pl.ctrl, p = rt.posOf(pl);
     // what is the streamer doing?
     k.sense = (k.sense || 0) - dt;
@@ -824,7 +968,8 @@ function FizzKit15Module(Fizz) {
     if (k.vt <= 0) {
       k.vt = 1.5; k.viewers = Math.max(12, Math.round(k.viewers * (0.985 + Math.random() * 0.03) + (Math.random() < 0.5 ? 1 : -1) * Math.random() * 4));
       const vw = k.el.querySelector('.vw'), tm = k.el.querySelector('.tm'), s = Math.floor(rt.time - k.start);
-      vw.textContent = '👁 ' + k.viewers.toLocaleString(); tm.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      vw.textContent = '👁 ' + k.viewers.toLocaleString(); tm.textContent = k.dock ? D.clock() : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      if (k.dock) { D.viewers = k.viewers; D.subs = k.subs; }
       if (Math.random() < 0.05) { k.subs++; push(rt, { who: rnd(NAMES), text: rnd(POOL.sub), al: true }); }
       else if (Math.random() < 0.02) push(rt, { who: rnd(NAMES), text: rnd(POOL.tip), al: true });
       const goal = 10 + Math.floor(k.subs / 10) * 10; k.el.querySelector('.gl').textContent = '🎯 Follower goal: ' + k.subs + ' / ' + goal; k.el.querySelector('.goal i').style.width = Math.min(100, k.subs / goal * 100) + '%';
@@ -837,6 +982,7 @@ function FizzKit15Module(Fizz) {
       if (busy && Math.random() < 0.85) push(rt, { who: rnd(NAMES), text: vary(rnd(k.flood.lines)) });
       else if (k.queue.length) push(rt, { who: rnd(NAMES), text: k.queue.shift() });
       else if (k.burst && k.burst.left > 0) { say(rt, k.burst.pool, k.burst.rep); if (--k.burst.left <= 0) k.burst = null; }
+      else if (rt.k3 && rt.k3.pilot && Math.random() < 0.35) say(rt, rt.k3.spec && Math.random() < 0.4 ? 'spectate' : 'monkey');
       else {
         // sometimes repeat what the game's objective says
         const obj = rt.objects.find(o => o.ui && /objective|goal/i.test(o.name || '') && o.uiEl);
