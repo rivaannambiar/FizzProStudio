@@ -459,6 +459,28 @@ function FizzRuntimeModule(Fizz) {
       }
     }
 
+    /** 🔥 hot reload: swap in new code for a script while the game keeps running (variables are kept) */
+    hotReload(scriptId, code) {
+      try { L.parse(code); } catch (e) { return { error: e }; }
+      let n = 0;
+      for (const inst of this.vm.instances) {
+        if (inst.scriptId !== scriptId || !inst.alive) continue;
+        const prog = L.parse(code), old = inst.program, ctx = { inst, scope: new L.Scope(null), th: { ops: 0, depth: 0 } };
+        const was = []; for (const [h, th] of inst.running) if (!th.done) { was.push(h); th.done = true; }
+        for (const th of this.vm.threads) if (th.inst === inst) th.done = true;
+        inst.program = prog; inst.running.clear(); n++;
+        try {
+          for (const g of prog.globals) { inst.globalNames.add(g.name); if (!this.vm.globals.has(g.name) && g.expr) this.vm.globals.set(g.name, this.vm.eval(g.expr, ctx)); }
+          for (const p of prog.props) if (!inst.vars.has(p.name)) inst.vars.set(p.name, this.vm.eval(p.expr, ctx));
+        } catch (e) { this.reportError(e, inst); }
+        inst.everys = prog.everys.map(ev => { let iv = 1; try { iv = Math.max(0.02, +this.vm.eval(ev.interval, ctx) || 1); } catch (e) { /* keep 1 s */ } return { node: ev, next: this.vm.time + iv, interval: iv }; });
+        // loops that were running in "when start" start again with the new code
+        for (const h of was) { const names = Object.keys(old.byName).filter(k => old.byName[k].includes(h)); for (const k of names) { if (k !== 'start') continue; const nh = (prog.byName.start || [])[old.byName.start.indexOf(h)]; if (nh) this.vm.startThread(inst, nh, null); } }
+        if (prog.byName.touch || prog.byName.leave) inst.obj.listens = true;
+      }
+      return { count: n };
+    }
+
     attachJS(o, s) {
       let api;
       try {
@@ -1907,6 +1929,7 @@ function FizzRuntimeModule(Fizz) {
         objectNames: () => rt.objects.filter(o => !o.destroyed).map(o => o.name),
         matches,
         reportError: (e, inst) => rt.reportError(e, inst),
+        onBreak: info => { rt.paused = true; rt.dbgPaused = info; if (Fizz.onDebugBreak) Fizz.onDebugBreak(rt, info); },
         builtinValue(n) {
           switch (n) {
             case 'delta': case 'deltaTime': case 'dt': return rt.dt;

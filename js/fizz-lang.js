@@ -1179,6 +1179,18 @@ function FizzLangModule(Fizz) {
     }
 
     *exec(s, ctx) {
+      // 🐞 debugger: stop at breakpoints, or at the next line when stepping
+      if (this.dbg && s.line && ctx.inst) {
+        const d = this.dbg, sid = ctx.inst.scriptId; let hit = false;
+        if (d.step && d.step.th === ctx.th && s.line !== d.step.line && (d.step.mode === 'in' || ctx.th.depth <= d.step.depth)) hit = true;
+        else if (!d.step) { const set = d.bps && d.bps.get(sid); if (set && set.has(s.line) && !(d.last && d.last.th === ctx.th && d.last.line === s.line && d.last.frame === this.frame)) hit = true; }
+        if (hit) {
+          d.step = null; d.last = { th: ctx.th, line: s.line, frame: this.frame };
+          d.paused = { th: ctx.th, ctx, line: s.line, scriptId: sid, inst: ctx.inst, depth: ctx.th.depth };
+          if (this.env.onBreak) try { this.env.onBreak(d.paused); } catch (e) { /* the debugger UI broke */ }
+          yield new WaitRequest('until', { done: () => !d.paused });
+        }
+      }
       switch (s.type) {
         case 'Assign': {
           // `answer = ask("...")` — functions that take time can hand back their answer here.
