@@ -603,6 +603,43 @@ function FizzKit15Module(Fizz) {
     } else if (rt.time - (P.crawlT || 0) > 1.2 && !hit(1.3, 0.8)) rt.setCrawl(pl, false); // room to stand again (setCrawl checks the ceiling too)
   };
 
+  /* ---------- 🦘 crouch-jump through a gap in the air (over a low door with a lintel above, through windows):
+     jump, then crouch in mid-air so the short body fits through, keep pushing forward, and try again if it fails */
+  K3.gapJump = function (rt, P, p, feet, dx, dz) {
+    const pl = rt.player, c = pl && pl.ctrl; if (!c || !rt.setCrawl || !rt.world || c.canCrawl === false || pl.pc.canCrawl === false || pl.pc.canJump === false) return null;
+    const CANNON = rt.CANNON || (Fizz.libs && Fizz.libs.CANNON); if (!CANNON) return null;
+    const held = rt.k7 && rt.k7.carry && rt.k7.carry.o;
+    const G = P.gj;
+    if (G) {
+      if (c.grounded && rt.time - G.t > 0.25) {
+        // landed: made it past? great. Still on the same side? stand up and spam it again
+        const past = (p.x - G.x) * G.ux + (p.z - G.z) * G.uz > 0.6;
+        if (!past) { rt.setCrawl(pl, false); P.gjCool = rt.time + 0.05; } else P.gjN = 0;
+        P.gj = null; return null;
+      }
+      if (rt.time - G.t > 2) { P.gj = null; return null; }
+      return 'go';
+    }
+    if (held || c.crawling || !c.grounded || Math.hypot(dx, dz) < 0.1 || rt.time < (P.gjCool || 0)) return null;
+    P.gjT = (P.gjT || 0) - (rt.dt || 1 / 60); if (P.gjT > 0) return null; P.gjT = 0.1;
+    const L0 = Math.hypot(dx, dz), ux = dx / L0, uz = dz / L0;
+    const hit = (h, dist) => { const r = new CANNON.RaycastResult(), a = new CANNON.Vec3(p.x, feet + h, p.z), b = new CANNON.Vec3(p.x + ux * dist, feet + h, p.z + uz * dist); rt.world.raycastClosest(a, b, { skipBackfaces: true, collisionFilterMask: -1 }, r); return r.hasHit && r.body !== pl.body; };
+    if (!hit(0.35, 1.0)) return null;                       // nothing low in front
+    const jh = Math.max(0.3, +c.jumpHeight || 1), full = c.fullHeight || c.height || 2, crawlH = Math.max((c.radius || 0.4) * 2.05, full * 0.45);
+    let top = -1; for (let h = 0.45; h <= jh - 0.02; h += 0.08) if (!hit(h, 1.3)) { top = h; break; }
+    if (top < 0) return null;                               // too high to get over
+    if (hit(top + 0.1, 1.6) || hit(top + crawlH - 0.1, 1.6)) return null; // no room even when crouched
+    const ceiling = hit(top + full * 0.8, 1.6) || hit(top + full - 0.1, 1.6);
+    // with open sky above, a normal jump does it; only crouch-jump under a ceiling, or after being stuck here a while
+    P.gjStuck = P.gjLast && Math.hypot(p.x - P.gjLast.x, p.z - P.gjLast.z) < 0.05 ? (P.gjStuck || 0) + 0.1 : 0; P.gjLast = { x: p.x, z: p.z };
+    if (!ceiling && P.gjStuck < 1.2) return null;
+    // Space + C at the same moment: up we go, already crouched so the head doesn't bonk the top of the gap
+    rt.setCrawl(pl, true); P.crawlT = rt.time;
+    P.gj = { t: rt.time, x: p.x, z: p.z, ux, uz }; P.gjN = (P.gjN || 0) + 1;
+    if (K3.log && (!P.gjLog || rt.time - P.gjLog > 6)) { P.gjLog = rt.time; K3.log(rt, '🦘 Test Monkey crouch-jumps through the gap (Space + C)'); }
+    return 'jump';
+  };
+
   /* ---------- 🎯 your own monkey goals:  when monkey "get the best grade" … end */
   K3.goals = function (rt) {
     const out = [];
