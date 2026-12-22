@@ -42,14 +42,14 @@ function tree(s, x, z, h, parent) {
 /* ================================================================ scripts */
 const GM = `# 🦁 ZOO BREAKOUT: the story
 # Last night a huge storm knocked out the power at Sunny Paws Zoo.
-# Every gate swung open… and 7 animals escaped!
+# Every gate swung open… and 4 animals escaped!
 # The zoo opens in the morning. Win each animal over and lead it back to its pen.
 # Zookeeper Mo at the entrance gives hints (press E to talk to him).
 global rescued = 0
-total = 7
+total = 4
 
 # TODO a timer: the zoo opens at 9:00, can you beat the clock?
-# IDEA a crocodile for the empty pen next to the pond (see the sticky notes!)
+# IDEA new animals for the empty pens: a giraffe, a lion cub, a tortoise… (see the sticky notes!)
 # IDEA build the Reptile House: snakes, lizards, a frog that jumps away
 # IDEA a zoo train that drives around the big loop path
 # IDEA feeding time: a mini-game where you throw fish to the penguins
@@ -121,7 +121,7 @@ end
 
 # close enough to its pen? then it's home!
 every 0.25 seconds
-    if following and distanceTo(find(home)) < 5
+    if following and distanceTo(find(home)) < 7.5
         following = no
         returned = yes
         burst "confetti"
@@ -146,7 +146,7 @@ end
 
 const KEEPER = `# 🧑‍🌾 Zookeeper Mo gives hints. Press E to talk to him.
 # Add your own hints to the list!
-hints = ["Kiki the parrot is on the Gift Shop roof. There's a ladder round the back!", "Kiki keeps shouting the Food Shed code. Listen to her!", "Penguins love fish and monkeys love bananas. Both are in the Food Shed.", "Ellie the elephant is thirsty. Fill a bucket at the water pump by the pond.", "Gigi only eats the fresh leaves on top of the Lookout Tower.", "Tank the tortoise wants lettuce. The Snack Kiosk sells it for 3 Zoo Tokens.", "Leo the lion cub fell asleep in the Café. A music box might wake him up!", "Lead each animal back to its own pen. Watch out for Inspector Snoot!"]
+hints = ["Kiki the parrot is on the Gift Shop roof. There's a ladder round the back!", "Kiki keeps shouting the Food Shed code. Listen to her!", "Penguins love fish and monkeys love bananas. Both are in the Food Shed.", "Ellie the elephant is thirsty. Fill a bucket at the water pump by the pond.", "Lead each animal back to its own pen. Watch out for Inspector Snoot!"]
 next = 1
 
 when start
@@ -172,10 +172,10 @@ chasing = no
 
 when message "inspector arrives"
     arrived = yes
-    goTo (0, 1, -46)
+    goTo (0, 1, -72)
     playSound "whoosh"
     showMessage "🕵️ Inspector Snoot is here! Don't let him catch you!", 3
-    wander 1.6, 22
+    wander 1.6, 35
     say "Inspector Snoot! Why are there ANIMALS on the path?!" for 3 seconds
 end
 
@@ -193,7 +193,7 @@ every 0.5 seconds
             end
         elif chasing
             chasing = no
-            wander 1.6, 22
+            wander 1.6, 35
         end
     end
 end
@@ -223,21 +223,6 @@ when interact
 end
 `;
 
-const KIOSK = `# 🥬 The Snack Kiosk swaps Zoo Tokens for lettuce.
-price = 3
-
-when interact
-    if has("Zoo Token", price)
-        take "Zoo Token", price
-        give "Lettuce"
-        playSound "coin"
-        say "One fresh lettuce! 🥬" for 2.5 seconds
-    else
-        say "Lettuce costs {price} Zoo Tokens. You have {itemCount("Zoo Token")}." for 3 seconds
-    end
-end
-`;
-
 const FOUNTAIN = `# ⛲ The fountain in the pond. Just for looks: change it however you like!
 when start
     spin 25
@@ -249,10 +234,10 @@ function zooBreakout() {
   const p = project('Zoo Breakout');
   const s = scene(p, 'Zoo', { sky: 'day', fogDistance: 170 });
   const gm = script(p, 'Game Manager', GM), animal = script(p, 'Animal', ANIMAL), parrot = script(p, 'Parrot Code', PARROT);
-  const keeper = script(p, 'Zookeeper Mo', KEEPER), insp = script(p, 'Inspector Snoot', INSPECTOR), pump = script(p, 'Water Pump', PUMP), kiosk = script(p, 'Snack Kiosk', KIOSK), fount = script(p, 'Fountain', FOUNTAIN);
+  const keeper = script(p, 'Zookeeper Mo', KEEPER), insp = script(p, 'Inspector Snoot', INSPECTOR), pump = script(p, 'Water Pump', PUMP), fount = script(p, 'Fountain', FOUNTAIN);
 
   obj(s, 'Sun', [{ type: 'Light', kind: 'sun', color: '#fff1dc', brightness: 1, shadows: true }], { position: [0, 20, 0], rotation: [52, 30, 0] });
-  solid(s, 'Ground', 'plane', [0, 0, 0], [130, 1, 130], '#6fbf4f', { pattern: 'grass', tiling: 0.2 });
+  solid(s, 'Ground', 'plane', [0, 0, 0], [220, 1, 220], '#6fbf4f', { pattern: 'grass', tiling: 0.2 });
 
   /* ---------- paths: the big loop, the entrance path and paths out to the buildings */
   const paths = group(s, 'Paths', [0, 0, 0]);
@@ -261,7 +246,6 @@ function zooBreakout() {
   P('Loop West', [-22, 0.02, 0], [5, 0.04, 49]); P('Loop East', [22, 0.02, 0], [5, 0.04, 49]);
   P('Entrance Path', [0, 0.02, -36], [6, 0.04, 26]);
   P('Shed Path', [-18, 0.02, 32], [4, 0.04, 16]); P('Shop Path', [18, 0.02, 32], [4, 0.04, 16]);
-  P('Cafe Path', [-11, 0.02, -40], [16, 0.04, 4]); P('Kiosk Path', [8, 0.02, -38], [6, 0.04, 4]);
 
   /* ---------- outer fence with the entrance at the south */
   const fence = group(s, 'Zoo Fence', [0, 0, 0]);
@@ -311,25 +295,21 @@ function zooBreakout() {
   tree(s, -4, 2, 5, penMonkey.id); tree(s, 4, 1, 4.5, penMonkey.id);
   solid(s, 'Climbing Frame', 'cube', [0, 1.5, 3], [4, 0.2, 0.2], '#8a5a3c', { parent: penMonkey.id });
   solid(s, 'Tyre Swing', 'torus', [0, 0.9, 3], [0.8, 0.8, 0.8], '#222222', { parent: penMonkey.id, collider: false, rot: [90, 0, 0] });
-  const penGiraffe = pen('Giraffe Yard', 36, 26, 14, 12, ['#e9d29a', 'sand'], '#c08a52', 'W');
+  const penGiraffe = pen('Empty Pen 1', 36, 26, 14, 12, ['#e9d29a', 'sand'], '#c08a52', 'W');
   solid(s, 'Leaf Feeder Pole', 'cylinder', [3, 2.5, 2], [0.3, 5, 0.3], '#8a5a3c', { parent: penGiraffe.id });
   solid(s, 'Leaf Feeder', 'cube', [3, 4.8, 2], [1.4, 0.6, 1.4], '#4fb84a', { parent: penGiraffe.id, collider: false });
+  pen('Empty Pen 2', 32, -36, 12, 10, ['#7cc35a', 'grass'], '#b5835a', 'N');
+  pen('Empty Pen 3', -39, -4, 14, 14, ['#d4a373', 'sand'], '#9c6644', 'E');
   const penEle = pen('Elephant House', 39, -4, 16, 14, ['#b59b7a', 'sand'], '#7d6f62', 'W');
   solid(s, 'Elephant Roof', 'cube', [2, 4.5, 0], [10, 0.4, 12], '#6d6875', { parent: penEle.id, collider: false });
   solid(s, 'Roof Post 1', 'cylinder', [-2.8, 2.25, -5.5], [0.4, 4.5, 0.4], '#6d6875', { parent: penEle.id });
   solid(s, 'Roof Post 2', 'cylinder', [-2.8, 2.25, 5.5], [0.4, 4.5, 0.4], '#6d6875', { parent: penEle.id });
   solid(s, 'Elephant Bath', 'cylinder', [-3, 0.1, 0], [4, 0.1, 4], '#2f8fd8', { style: 'water', parent: penEle.id, collider: false });
-  const penTort = pen('Tortoise Garden', 32, -36, 12, 10, ['#7cc35a', 'grass'], '#b5835a', 'N');
-  solid(s, 'Lettuce Patch', 'cube', [2, 0.1, -2], [3, 0.2, 2], '#3d8b37', { pattern: 'dots', parent: penTort.id, collider: false });
-  const penLion = pen('Lion Den', -39, -4, 14, 14, ['#d4a373', 'sand'], '#9c6644', 'E');
-  solid(s, 'Pride Rock', 'ramp', [-2, 1, 2], [4, 2, 5], '#a68a64', { pattern: 'stone', parent: penLion.id, rot: [0, 90, 0] });
   const penBird = pen('Bird Aviary', -32, -36, 12, 10, ['#cfe8c8', 'grass'], '#cfd6dd', 'N');
   solid(s, 'Aviary Dome', 'sphere', [0, 1.5, 0], [12, 7, 10], '#cfeaff', { style: 'glass', opacity: 0.18, parent: penBird.id, collider: false });
   solid(s, 'Perch', 'cylinder', [0, 2.2, 0], [0.15, 3, 0.15], '#8a5a3c', { parent: penBird.id, rot: [0, 0, 90] });
 
-  /* ---------- 🆕 room to build: an empty pen and a Reptile House */
-  const empty = pen('Empty Pen', 11, 10, 8, 8, ['#c2b280', 'sand'], '#999999', 'W');
-  solid(s, 'Coming Soon Board', 'cube', [0, 1.6, 3.6], [3, 1.2, 0.15], '#ffd166', { parent: empty.id });
+  /* ---------- 🆕 room to build: empty pens and a Reptile House */
   const rep = group(s, 'Reptile House (build me!)', [-40, 0, 43]);
   const RW = (n, pos, sc) => solid(s, n, 'cube', pos, sc, '#588157', { pattern: 'stone', parent: rep.id });
   RW('Reptile Back', [0, 2, 4], [12, 4, 0.5]); RW('Reptile Left', [-6, 2, 0], [0.5, 4, 8]); RW('Reptile Right', [6, 2, 0], [0.5, 4, 8]);
@@ -350,7 +330,7 @@ function zooBreakout() {
   solid(s, 'Fish Bucket', 'cylinder', [-1.8, 1.4, 2.4], [0.7, 0.7, 0.7], '#5fa8d3', { style: 'shiny', parent: shed.id, extra: [{ type: 'Item', name: 'Fish', icon: '🐟', desc: 'Penguins LOVE fish', use: 'none' }] });
   solid(s, 'Banana Bunch', 'cylinder', [1.8, 1.3, 2.4], [0.5, 0.5, 0.5], '#ffd23f', { parent: shed.id, extra: [{ type: 'Item', name: 'Banana', icon: '🍌', desc: 'A monkey\'s favourite', use: 'none' }] });
   solid(s, 'Hay Bale', 'cube', [-2.5, 0.5, 0], [1.6, 1, 1], '#e9c46a', { pattern: 'stripes', parent: shed.id });
-  // Gift Shop (Kiki is on the roof, the ladder is round the back, the music box is inside)
+  // Gift Shop (Kiki is on the roof, the ladder is round the back)
   const shop = group(s, 'Gift Shop', [18, 0, 44]);
   const GW = (n, pos, sc) => solid(s, n, 'cube', pos, sc, '#ff8fab', { pattern: 'bricks', tiling: 0.8, parent: shop.id });
   GW('Shop Back', [0, 2, 3.5], [10, 4, 0.4]); GW('Shop Left', [-5, 2, 0], [0.4, 4, 7]); GW('Shop Right', [5, 2, 0], [0.4, 4, 7]);
@@ -360,40 +340,13 @@ function zooBreakout() {
   solid(s, 'Shop Counter', 'cube', [0, 0.55, 1.5], [5, 1.1, 1], '#ffc8dd', { parent: shop.id });
   solid(s, 'Plush Lion', 'sphere', [-3.5, 0.5, 2], [0.9, 0.9, 0.9], '#f4a259', { parent: shop.id });
   solid(s, 'Plush Penguin', 'capsule', [-3.5, 0.6, 0.5], [0.5, 0.6, 0.5], '#1d1d2b', { parent: shop.id });
-  solid(s, 'Music Box', 'cube', [1.5, 1.3, 1.5], [0.5, 0.4, 0.4], '#9b5de5', { style: 'shiny', parent: shop.id, extra: [{ type: 'Item', name: 'Music Box', icon: '🎵', desc: 'Plays a happy tune. Wakes up sleepy animals!', use: 'none' }] });
-  // Café (Leo the lion cub is asleep in here)
-  const cafe = group(s, 'Café', [-24, 0, -40]);
-  const CW = (n, pos, sc) => solid(s, n, 'cube', pos, sc, '#ffe8d6', { parent: cafe.id });
-  CW('Cafe Back', [-5, 2, 0], [0.4, 4, 10]); CW('Cafe North', [0, 2, 5], [10, 4, 0.4]); CW('Cafe South', [0, 2, -5], [10, 4, 0.4]);
-  CW('Cafe Front N', [5, 2, 3.2], [0.4, 4, 3.6]); CW('Cafe Front S', [5, 2, -3.2], [0.4, 4, 3.6]); CW('Cafe Front Top', [5, 3.5, 0], [0.4, 1, 2.8]);
-  solid(s, 'Cafe Roof', 'cube', [0, 4.2, 0], [10.6, 0.4, 10.6], '#ddbea9', { pattern: 'stripes', parent: cafe.id });
-  solid(s, 'Cafe Counter', 'cube', [-3, 0.55, 0], [1, 1.1, 5], '#a5a58d', { parent: cafe.id });
-  [[0, 2.5], [0, -2.5], [2.5, 0]].forEach(([x, z]) => { solid(s, 'Cafe Table', 'cylinder', [x, 0.75, z], [1.4, 0.1, 1.4], '#ffffff', { parent: cafe.id }); solid(s, 'Table Leg', 'cylinder', [x, 0.37, z], [0.15, 0.75, 0.15], '#888888', { parent: cafe.id }); });
-  obj(s, 'Cafe Lamp', [{ type: 'Light', kind: 'point', color: '#fff2d6', brightness: 1, range: 12, shadows: false }], { position: [0, 3.6, 0] }, { parent: cafe.id });
-  // Snack Kiosk (3 Zoo Tokens = 1 lettuce)
-  const kio = group(s, 'Snack Kiosk', [12, 0, -38]);
-  solid(s, 'Kiosk Booth', 'cube', [0, 1.2, 1], [3.5, 2.4, 2.4], '#90be6d', { pattern: 'stripes', parent: kio.id, script: kiosk, extra: [{ type: 'Interactable', prompt: 'Buy lettuce', range: 3 }] });
-  solid(s, 'Kiosk Roof', 'cone', [0, 3.1, 1], [3.2, 1.4, 3.2], '#f94144', { parent: kio.id });
-  solid(s, 'Kiosk Lettuce', 'sphere', [0, 2.5, -0.25], [0.6, 0.5, 0.6], '#3d8b37', { parent: kio.id, collider: false });
-  // Lookout Tower (Gigi's leaves are on top: climb the crates)
-  const tow = group(s, 'Lookout Tower', [44, 0, 42]);
-  [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]].forEach(([x, z]) => solid(s, 'Tower Leg', 'cylinder', [x, 3, z], [0.4, 6, 0.4], '#8a5a3c', { parent: tow.id }));
-  solid(s, 'Tower Deck', 'cube', [0, 6.1, 0], [4.4, 0.3, 4.4], '#bc6c25', { pattern: 'planks', parent: tow.id });
-  solid(s, 'Tower Roof', 'cone', [0, 8.2, 0], [5, 1.6, 5], '#2a9d8f', { parent: tow.id, collider: false });
-  [[-4.8, 0.5, -3, 1.6], [-4.8, 1.5, -0.6, 1.6], [-3.6, 2.5, 1.8, 1.6], [-3.6, 3.6, 4.2, 1.6], [-1.2, 4.7, 4.2, 1.6], [0.6, 5.7, 3.4, 1.3]].forEach(([x, h, z, sz], i) => solid(s, 'Climb Crate ' + (i + 1), 'cube', [x, h / 2, z], [sz, h, sz], '#c58b4e', { pattern: 'planks', parent: tow.id }));
-  solid(s, 'Acacia Leaves', 'sphere', [0, 6.7, 0], [0.9, 0.6, 0.9], '#38b000', { parent: tow.id, extra: [{ type: 'Item', name: 'Acacia Leaves', icon: '🌿', desc: 'Fresh leaves from the very top. Giraffes love them!', use: 'none' }] });
-
-  /* ---------- Zoo Tokens (you need 3 for the lettuce, there are 5) */
-  [[8, 0.6, 30], [47, 0.6, -6], [-10, 0.6, -24], [24, 0.6, 2], [-46, 0.6, 30]].forEach(pos =>
-    solid(s, 'Zoo Token', 'cylinder', pos, [0.7, 0.12, 0.7], '#ffd166', { style: 'shiny', rot: [90, 0, 0], trigger: true, extra: [{ type: 'Item', name: 'Zoo Token', icon: '🪙', desc: 'Spend 3 at the Snack Kiosk', pickup: 'touch', sound: 'coin', use: 'none' }] }));
-
   /* ---------- decoration: trees, benches, lamps */
   [[-48, -48], [48, -48], [-48, 12], [48, 14], [-14, 14], [-14, -12], [14, -12], [-30, 10], [30, 10], [-8, 48], [8, 48], [30, 48], [-30, 48], [-48, -20], [48, -22]].forEach(([x, z], i) => tree(s, x, z, 4 + (i % 3)));
   [[-26, -8], [26, 8], [-6, -26], [6, 26], [-26, 14], [26, -14]].forEach(([x, z], i) => solid(s, 'Bench', 'cube', [x, 0.35, z], i % 2 ? [0.9, 0.2, 3] : [3, 0.2, 0.9], '#a8744a', { pattern: 'planks' }));
   [[-19, -19], [19, -19], [-19, 19], [19, 19]].forEach(([x, z]) => { solid(s, 'Lamp Post', 'cylinder', [x, 2, z], [0.2, 4, 0.2], '#333333', { style: 'metal' }); solid(s, 'Lamp', 'sphere', [x, 4.1, z], [0.6, 0.6, 0.6], '#fff3b0', { style: 'glow', collider: false }); });
   solid(s, 'Trash Bin', 'cylinder', [3.5, 0.6, -30], [0.9, 1.2, 0.9], '#2a9d8f', { style: 'shiny' });
 
-  /* ---------- 🐾 the 7 escaped animals: same script, different variables */
+  /* ---------- 🐾 the 4 escaped animals: same script, different variables */
   const eyes = (id, y, z, sp, sc) => { sc = sc || 0.16; solid(s, 'Eye L', 'sphere', [-sp, y, z], [sc, sc * 1.2, sc * 0.7], '#ffffff', { collider: false, parent: id }); solid(s, 'Eye R', 'sphere', [sp, y, z], [sc, sc * 1.2, sc * 0.7], '#ffffff', { collider: false, parent: id }); solid(s, 'Pupil L', 'sphere', [-sp, y, z + sc * 0.3], [sc * 0.5, sc * 0.6, sc * 0.4], '#1c1020', { collider: false, parent: id }); solid(s, 'Pupil R', 'sphere', [sp, y, z + sc * 0.3], [sc * 0.5, sc * 0.6, sc * 0.4], '#1c1020', { collider: false, parent: id }); };
   function beast(name, pos, color, scale, mass, vars, prompt, o) {
     o = o || {};
@@ -421,31 +374,12 @@ function zooBreakout() {
   solid(s, 'Ear R', 'sphere', [0.6, 1.2, 0], [0.4, 0.4, 0.2], '#e0ac69', { collider: false, parent: momo.id });
   solid(s, 'Monkey Tail', 'cylinder', [0, -0.3, -0.7], [0.12, 1.4, 0.12], '#8d5524', { collider: false, parent: momo.id, rot: [-50, 0, 0] });
   eyes(momo.id, 1.2, 0.55, 0.18);
-  // 🦒 Gigi the giraffe: wants the acacia leaves from the top of the Lookout Tower
-  const gigi = beast('Gigi the Giraffe', [16, 1.2, 4], '#f2c14e', 1.1, 2, { wants: 'Acacia Leaves', home: 'Giraffe Yard', speed: 3.6, roam: 1, hungryLine: 'Mmm… I only eat the FRESHEST leaves. From up high. Very high. 🌿', happyLine: 'Ooh, fresh acacia! 🌿 Lead the way!', homeLine: 'Ahh, my yard. Thank you!' }, 'Help Gigi', { pattern: 'dots', tiling: 2 });
-  solid(s, 'Neck', 'cylinder', [0, 1.9, 0.3], [0.35, 2.4, 0.35], '#f2c14e', { collider: false, parent: gigi.id, pattern: 'dots', rot: [12, 0, 0] });
-  solid(s, 'Head', 'sphere', [0, 3.1, 0.6], [0.55, 0.5, 0.85], '#f2c14e', { collider: false, parent: gigi.id });
-  solid(s, 'Horn L', 'cylinder', [-0.15, 3.45, 0.5], [0.08, 0.35, 0.08], '#8a5a3c', { collider: false, parent: gigi.id });
-  solid(s, 'Horn R', 'cylinder', [0.15, 3.45, 0.5], [0.08, 0.35, 0.08], '#8a5a3c', { collider: false, parent: gigi.id });
-  eyes(gigi.id, 3.2, 0.95, 0.2, 0.13);
   // 🐘 Ellie the elephant: wants a water bucket
   const ellie = beast('Ellie the Elephant', [-3, 1.5, -18], '#9e9ea7', 1.5, 6, { wants: 'Water Bucket', home: 'Elephant House', speed: 2.8, roam: 0.8, hungryLine: 'Hrrrmm… so THIRSTY. A bucket of water would be lovely. 💧', happyLine: 'SPLASH! 💧 Thank you! I\'ll follow you!', homeLine: 'Toot toot! Home at last!' }, 'Help Ellie');
   solid(s, 'Ear L', 'sphere', [-0.65, 0.5, 0.1], [0.15, 1, 0.9], '#b8b8c2', { collider: false, parent: ellie.id });
   solid(s, 'Ear R', 'sphere', [0.65, 0.5, 0.1], [0.15, 1, 0.9], '#b8b8c2', { collider: false, parent: ellie.id });
   solid(s, 'Trunk', 'cylinder', [0, 0, 0.6], [0.22, 1.2, 0.22], '#9e9ea7', { collider: false, parent: ellie.id, rot: [20, 0, 0] });
   eyes(ellie.id, 0.55, 0.42, 0.22, 0.14);
-  // 🐢 Tank the tortoise: wants lettuce (3 Zoo Tokens at the Snack Kiosk)
-  const tank = beast('Tank the Tortoise', [44, 0.6, 10], '#6a994e', 0.55, 1.5, { wants: 'Lettuce', home: 'Tortoise Garden', speed: 2.4, roam: 0.6, hungryLine: 'Hello… there… young… one. Is that… lettuce? No? Oh. 🥬', happyLine: 'Lettuce! 🥬 I\'ll follow you… at top speed!', homeLine: 'Home… already? That was… fast!' }, 'Help Tank');
-  solid(s, 'Shell', 'sphere', [0, 0.2, 0], [1.9, 1.3, 2.1], '#386641', { collider: false, parent: tank.id, pattern: 'hex', tiling: 2 });
-  solid(s, 'Head', 'sphere', [0, 0.1, 1.1], [0.6, 0.55, 0.7], '#a7c957', { collider: false, parent: tank.id });
-  eyes(tank.id, 0.25, 1.35, 0.17, 0.14);
-  // 🦁 Leo the lion cub: asleep in the Café, the music box wakes him up
-  const leo = beast('Leo the Lion Cub', [-22, 0.8, -40], '#f4a259', 0.6, 1, { wants: 'Music Box', home: 'Lion Den', speed: 3.8, roam: 0, hungryLine: 'Zzz… 💤 (Leo is fast asleep. Some music might wake him up!)', happyLine: '🎵 *yawn* …I\'m awake! Let\'s go home!', homeLine: 'Rawr! (a tiny, happy rawr)' }, 'Wake Leo');
-  solid(s, 'Mane', 'sphere', [0, 0.6, 0.05], [1.4, 1.3, 1], '#9c6644', { collider: false, parent: leo.id });
-  solid(s, 'Face', 'sphere', [0, 0.6, 0.35], [0.9, 0.85, 0.6], '#f4a259', { collider: false, parent: leo.id });
-  solid(s, 'Nose', 'sphere', [0, 0.5, 0.68], [0.22, 0.15, 0.1], '#3d2b1f', { collider: false, parent: leo.id });
-  eyes(leo.id, 0.75, 0.62, 0.2, 0.14);
-
   /* ---------- people */
   const mo = obj(s, 'Zookeeper Mo', [mr('capsule', '#2a9d8f', { style: 'toon' }), col({ shape: 'capsule' }), { type: 'Interactable', prompt: 'Talk to Mo', range: 3 }, scr(keeper)], { position: [4, 1, -44], rotation: [0, 200, 0] }, { tag: 'NPC' });
   solid(s, 'Hat', 'cylinder', [0, 1.05, 0], [1.1, 0.12, 1.1], '#e9c46a', { parent: mo.id, collider: false });
@@ -465,20 +399,33 @@ function zooBreakout() {
     { name: 'First rescue', desc: 'Bring an animal home', icon: '🐾', when: 'animal home' },
     { name: 'Code cracker', desc: 'Open the Food Shed', icon: '🔢', when: 'shed open' },
     { name: 'Zoo hero', desc: 'Bring every animal home', icon: '🏆', when: 'won' }] }]);
-  ui(s, 'AnimalsText', '🐾 Animals home: 0 / 7', 'top-left', 22, 20, 28);
-  ui(s, 'GoalText', 'Win over the 7 escaped animals and lead them home! Talk to Zookeeper Mo (E) for hints.', 'bottom', 0, 64, 17, { font: 'clean' });
+  ui(s, 'AnimalsText', '🐾 Animals home: 0 / 4', 'top-left', 22, 20, 28);
+  ui(s, 'GoalText', 'Win over the 4 escaped animals and lead them home! Talk to Zookeeper Mo (E) for hints.', 'bottom', 0, 64, 17, { font: 'clean' });
 
   /* ---------- sticky notes for you (only in the editor, players never see them) */
   s.notes = [
-    { p: [11, 2.5, 10], text: '🐊 Empty pen! Make a new animal here: duplicate any animal, change its "wants" and "home" variables, and rename this pen.', color: '#ffe066' },
+    { p: [36, 2.5, 26], text: '🦒 Empty pen! Make a new animal here: duplicate any animal, change its "wants" and "home" variables, and rename this pen.', color: '#ffe066' },
+    { p: [32, 2.5, -36], text: '🐢 Another empty pen. A slow tortoise? A sleepy lion cub? A giraffe that needs leaves from up high?', color: '#ffe066' },
+    { p: [-39, 2.5, -4], text: '🦁 Empty pen 3. Rename it to whatever animal you make (the animal\'s "home" must match the name).', color: '#ffe066' },
     { p: [-40, 5, 40], text: '🦎 The Reptile House is waiting for you: remove the Boards, add tanks, snakes, a frog that hops away…', color: '#b2f2bb' },
     { p: [0, 3, -42], text: '💡 Zookeeper Mo\'s hints are a list in his script. Add one for every animal you make!', color: '#a5d8ff' },
     { p: [0, 4, 0], text: '🚂 Idea: a zoo train that drives around the big loop path (try the Vehicle part).', color: '#ffc9c9' }
   ];
-  p.notes = 'Zoo Breakout ideas: a crocodile in the empty pen, the Reptile House, a timer until the zoo opens, a zoo train, feeding time mini-games, visitors after you win. Every animal uses the same "Animal" script: change its variables to make a new one.';
+  /* ---------- a BIG zoo: spread everything out, leaving lots of open space to build in */
+  const BIG = 1.6;
+  for (const o of s.objects) {
+    if (o.parent || !o.transform) continue;
+    const t = o.transform, n = o.name;
+    if (n === 'Ground' || n === 'Sun' || n === 'Game Manager' || o.components.some(c => c.type === 'UIText')) continue;
+    if (n === 'Paths' || n === 'Zoo Fence' || n === 'Pond') { t.scale = [BIG, 1, BIG]; continue; }
+    if (n === 'Entrance Arch') t.scale = [BIG, 1, 1];
+    t.position = [t.position[0] * BIG, t.position[1], t.position[2] * BIG];
+  }
+  for (const nt of s.notes) nt.p = [nt.p[0] * BIG, nt.p[1], nt.p[2] * BIG];
+  p.notes = 'Zoo Breakout ideas: new animals for the 3 empty pens, the Reptile House, a timer until the zoo opens, a zoo train, feeding time mini-games, visitors after you win. Every animal uses the same "Animal" script: change its variables to make a new one.';
   p.game = { theme: { font: 'Baloo 2', titleFont: 'Bangers', accent: '#2a9d8f', panel: '#1b4332', text: '#ffffff', radius: 16, button: 'pill' }, pause: { enabled: true, title: '🍦 Snack break', key: 'p', restart: true, settings: true, saves: true }, save: { enabled: true, slots: 3, autosave: false }, mobile: { mode: 'auto', look: true, run: true } };
   return p;
 }
 
-TP.list.push({ id: 'zoo', name: 'Zoo Breakout', tag: 'Full game · Puzzles', blurb: 'A storm opened every gate at Sunny Paws Zoo and 7 animals escaped! Win each one over (a fish for the penguin, a banana for the monkey, music to wake the lion cub…), crack the Food Shed code and lead them home before Inspector Snoot closes the zoo. Simple like Schoolyard Scramble, with LOTS of room to build on: an empty pen, a Reptile House to finish, and one Animal script every animal shares.', build: zooBreakout });
+TP.list.push({ id: 'zoo', name: 'Zoo Breakout', tag: 'Full game · Puzzles', blurb: 'A storm opened every gate at Sunny Paws Zoo and 4 animals escaped! Win each one over (a fish for the penguin, a banana for the monkey, water for the elephant), crack the Food Shed code and lead them home before Inspector Snoot closes the zoo. Simple like Schoolyard Scramble, on a BIG map with lots of room to build: 3 empty pens, a Reptile House to finish, and one Animal script every animal shares.', build: zooBreakout });
 })();
