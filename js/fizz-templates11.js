@@ -422,6 +422,43 @@ function zooBreakout() {
     t.position = [t.position[0] * BIG, t.position[1], t.position[2] * BIG];
   }
   for (const nt of s.notes) nt.p = [nt.p[0] * BIG, nt.p[1], nt.p[2] * BIG];
+
+  /* ---------- scenery so the big zoo feels alive (just looks: no scripts, nothing to do) */
+  const deco = group(s, 'Scenery', [0, 0, 0]);
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  // places to keep clear: paths, pens, buildings, the pond (x1, z1, x2, z2)
+  const keep = [[-39, -39, 39, -31], [-39, 31, 39, 39], [-39, -39, -31, 39], [31, -39, 39, 39], [-6, -84, 6, -31], [-32, 38, -26, 62], [26, 38, 32, 62],
+    [-66, 33, -48, 50], [-10, 56, 10, 72], [48, 33, 67, 50], [52, -14, 72, 2], [43, -65, 60, -50], [-71, -15, -53, 2], [-60, -65, -42, -50],
+    [-35, 64, -22, 77], [20, 63, 38, 78], [-72, 60, -55, 77], [-17, -81, -8, -72], [-16, -16, 16, 16], [10, -86, 22, -70], [-30, -60, -14, -44], [12, -60, 30, -44]];
+  const free = (x, z, r) => Math.abs(x) < 80 - r && Math.abs(z) < 80 - r && !keep.some(([a, b, c, d]) => x > a - r && x < c + r && z > b - r && z < d + r);
+  const spot = (r, tries) => { for (let i = 0; i < (tries || 40); i++) { const x = (rnd() * 2 - 1) * 78, z = (rnd() * 2 - 1) * 78; if (free(x, z, r)) { keep.push([x - r, z - r, x + r, z + r]); return [x, z]; } } return null; };
+  const D = (n, shape, pos, sc, color, o) => solid(s, n, shape, pos, sc, color, Object.assign({ parent: deco.id }, o || {}));
+  // tree groves
+  for (let g = 0; g < 9; g++) { const c = spot(6); if (!c) continue; const n = 3 + Math.floor(rnd() * 3); for (let i = 0; i < n; i++) { const x = c[0] + (rnd() * 2 - 1) * 5, z = c[1] + (rnd() * 2 - 1) * 5; tree(s, x, z, 3.5 + rnd() * 3, deco.id); } }
+  for (let i = 0; i < 14; i++) { const c = spot(2.5); if (c) tree(s, c[0], c[1], 3.5 + rnd() * 2.5, deco.id); }
+  // bushes and rocks
+  const bushC = ['#3f9e3f', '#4fb84a', '#2f8a3a', '#5bbf5b'];
+  for (let i = 0; i < 40; i++) { const c = spot(1.4); if (!c) continue; const sz = 1 + rnd() * 1.4; D('Bush', 'sphere', [c[0], sz * 0.35, c[1]], [sz * 1.3, sz * 0.9, sz * 1.2], bushC[i % 4], { style: 'toon', collider: false }); if (rnd() < 0.5) D('Bush', 'sphere', [c[0] + sz * 0.7, sz * 0.25, c[1] + 0.3], [sz * 0.9, sz * 0.6, sz * 0.9], bushC[(i + 1) % 4], { style: 'toon', collider: false }); }
+  for (let i = 0; i < 16; i++) { const c = spot(1.5); if (!c) continue; const sz = 0.8 + rnd() * 1.6; D('Rock', 'sphere', [c[0], sz * 0.25, c[1]], [sz * 1.4, sz * 0.8, sz * 1.1], '#9a9390', { pattern: 'stone' }); }
+  // flower beds at the loop corners and along the paths
+  const flowerC = ['#ff6b9a', '#ffd166', '#c77dff', '#ff8c42', '#ffffff'];
+  [[-31, -31], [31, -31], [-31, 31], [31, 31]].forEach(([x, z], i) => { D('Flower Bed', 'cylinder', [x - Math.sign(x) * 3, 0.2, z - Math.sign(z) * 3], [4, 0.4, 4], '#6b4f3a', { collider: false }); for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; D('Flowers', 'sphere', [x - Math.sign(x) * 3 + Math.cos(a) * 1.2, 0.55, z - Math.sign(z) * 3 + Math.sin(a) * 1.2], [0.6, 0.45, 0.6], flowerC[(k + i) % 5], { style: 'toon', collider: false }); } });
+  for (let i = 0; i < 12; i++) { const c = spot(1.6); if (!c) continue; D('Flower Patch', 'cube', [c[0], 0.08, c[1]], [2.6, 0.16, 1.4], '#6b4f3a', { collider: false }); for (let k = 0; k < 4; k++) D('Flowers', 'sphere', [c[0] - 0.9 + k * 0.6, 0.35, c[1] + (k % 2 ? 0.3 : -0.3)], [0.45, 0.35, 0.45], flowerC[(i + k) % 5], { style: 'toon', collider: false }); }
+  // hedges along the entrance path, and around the pond plaza
+  for (let z = -76; z <= -44; z += 8) [-6.5, 6.5].forEach(x => D('Hedge', 'cube', [x, 0.5, z], [1.2, 1, 6], '#2f8a3a', { pattern: 'grass', style: 'toon' }));
+  for (let k = 0; k < 12; k++) { if (k === 9) continue; const a = k / 12 * Math.PI * 2; D('Plaza Hedge', 'cube', [Math.cos(a) * 18, 0.45, Math.sin(a) * 18], [1, 0.9, 5], '#3f9e3f', { style: 'toon', rot: [0, -a * 180 / Math.PI, 0] }); }
+  // more lamps along the big loop
+  for (let t = -28; t <= 28; t += 14) { [[t, -40], [t, 40], [-40, t], [40, t]].forEach(([x, z]) => { D('Lamp Post', 'cylinder', [x, 2, z], [0.2, 4, 0.2], '#333333', { style: 'metal' }); D('Lamp', 'sphere', [x, 4.1, z], [0.6, 0.6, 0.6], '#fff3b0', { style: 'glow', collider: false }); }); }
+  // signposts where the paths meet
+  [[-35, -35], [35, -35], [-35, 35], [35, 35], [0, -35]].forEach(([x, z], i) => { const sx = x + (x ? Math.sign(x) * 5.5 : 5.5), sz = z + Math.sign(z) * 5.5; D('Signpost', 'cylinder', [sx, 1.4, sz], [0.18, 2.8, 0.18], '#8a5a3c'); D('Sign Arrow', 'cube', [sx + 0.5, 2.4, sz], [1.3, 0.35, 0.08], ['#e76f51', '#2a9d8f', '#e9c46a', '#264653', '#f4a261'][i], { collider: false }); D('Sign Arrow', 'cube', [sx - 0.5, 1.95, sz], [1.3, 0.35, 0.08], ['#2a9d8f', '#e9c46a', '#e76f51', '#f4a261', '#264653'][i], { collider: false, rot: [0, 90, 0] }); });
+  // a picnic spot and a bandstand near the entrance
+  [[-22, -48], [-17, -54], [-24, -56]].forEach(([x, z]) => { D('Picnic Table', 'cube', [x, 0.75, z], [2.4, 0.12, 1.2], '#b08968', { pattern: 'planks' }); D('Picnic Bench', 'cube', [x, 0.4, z - 1], [2.4, 0.1, 0.4], '#b08968', { pattern: 'planks' }); D('Picnic Bench', 'cube', [x, 0.4, z + 1], [2.4, 0.1, 0.4], '#b08968', { pattern: 'planks' }); D('Table Leg', 'cube', [x, 0.37, z], [0.2, 0.74, 0.8], '#7f5539', { collider: false }); D('Parasol Pole', 'cylinder', [x, 1.6, z], [0.08, 1.8, 0.08], '#dddddd', { collider: false }); D('Parasol', 'cone', [x, 2.6, z], [2.6, 0.6, 2.6], ['#ff6b6b', '#4ecdc4', '#ffe66d'][Math.abs(x + z) % 3], { collider: false }); });
+  D('Bandstand Floor', 'cylinder', [21, 0.25, -52], [7, 0.5, 7], '#e9d8a6', { pattern: 'planks' });
+  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; D('Bandstand Post', 'cylinder', [21 + Math.cos(a) * 3.1, 1.75, -52 + Math.sin(a) * 3.1], [0.2, 2.5, 0.2], '#ffffff'); }
+  D('Bandstand Roof', 'cone', [21, 3.6, -52], [8, 1.6, 8], '#e76f51', { collider: false });
+  // bins and a few extra benches by the paths
+  [[-26, -42], [26, 42], [42, -20], [-42, 20], [8, -42]].forEach(([x, z], i) => D('Trash Bin', 'cylinder', [x, 0.6, z], [0.8, 1.2, 0.8], i % 2 ? '#2a9d8f' : '#e76f51', { style: 'shiny' }));
+  [[-14, -42], [14, 42], [42, 14], [-42, -14], [14, -42], [-14, 42]].forEach(([x, z]) => D('Bench', 'cube', [x, 0.35, z], Math.abs(x) > 30 ? [0.9, 0.2, 3] : [3, 0.2, 0.9], '#a8744a', { pattern: 'planks' }));
   p.notes = 'Zoo Breakout ideas: new animals for the 3 empty pens, the Reptile House, a timer until the zoo opens, a zoo train, feeding time mini-games, visitors after you win. Every animal uses the same "Animal" script: change its variables to make a new one.';
   p.game = { theme: { font: 'Baloo 2', titleFont: 'Bangers', accent: '#2a9d8f', panel: '#1b4332', text: '#ffffff', radius: 16, button: 'pill' }, pause: { enabled: true, title: '🍦 Snack break', key: 'p', restart: true, settings: true, saves: true }, save: { enabled: true, slots: 3, autosave: false }, mobile: { mode: 'auto', look: true, run: true } };
   return p;
