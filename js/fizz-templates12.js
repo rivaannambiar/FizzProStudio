@@ -1315,10 +1315,10 @@ function buildAct2(p, S, common) {
   B.box('Ground Cover', [-6, -0.5, 3.5], [17, 1, 4], '#6a994e', null, { mr: { pattern: 'grass', tiling: 0.1 } });
   zone('in yard', [-16, 1, 3.5], [3, 2, 3]);
   // the tall wooden walls with barbed wire
-  const wl = (pos, size) => B.box('Yard Wall', pos, size, '#8d6e63', null, { mr: { pattern: 'planks', tiling: 0.4 } });
+  const wl = (pos, size) => B.box('Yard Wall', pos, size, '#a0412d', null, { mr: { pattern: 'planks', tiling: 0.4 } });
   wl([0, WH / 2, D], [2 * W, WH, 0.5]); wl([0, WH / 2, -D], [2 * W, WH, 0.5]); wl([W, WH / 2, 0], [0.5, WH, 2 * D]);
   wl([-W, WH / 2, 9], [0.5, WH, 34]); wl([-W, WH / 2, -18.5], [0.5, WH, 15]); wl([-W, 6.75, -10], [0.5, 4.5, 2.4]);
-  for (const [x, z, w, d] of [[0, D, 2 * W, 0.1], [0, -D, 2 * W, 0.1], [W, 0, 0.1, 2 * D], [-W, 0, 0.1, 2 * D]]) B.box('Barbed Wire', [x, WH + 0.25, z], [w || 0.1, 0.4, d || 0.1], '#495057', null, { noCol: true, mr: { pattern: 'grid', style: 'metal' } });
+  for (const [x, z, w, d] of [[0, D, 2 * W, 0.1], [0, -D, 2 * W, 0.1], [W, 0, 0.1, 2 * D], [-W, 0, 0.1, 2 * D]]) { B.box('Chain Link', [x, WH + 0.75, z], [w || 0.1, 1.5, d || 0.1], '#adb5bd', null, { noCol: true, mr: { pattern: 'grid', style: 'metal', opacity: 0.55 } }); B.box('Barbed Wire', [x, WH + 1.6, z], [w || 0.1, 0.25, d || 0.1], '#495057', null, { noCol: true, mr: { pattern: 'grid', style: 'metal' } }); }
   // the back gate (boarded) in the west wall
   B.obj('BackGate', [MR('cube', '#5d4037', { pattern: 'planks' }), COL(), { type: 'Door', kind: 'swing', hinge: 'left', away: true, locked: true, openBy: 'none', lockedText: 'Boarded up.', sound: 'creak' }], { position: [-W, 2.25, -10], scale: [0.2, 4.5, 2.4] });
   B.obj('Boards', [MR('cube', '#a0774f', { pattern: 'planks' }), COL(), { type: 'Interactable', prompt: 'Pry off the boards', range: 2.6 }, scr(gate)], { position: [-W + 0.25, 2, -10], scale: [0.15, 3.4, 2.8] });
