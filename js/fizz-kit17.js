@@ -999,6 +999,79 @@ function FizzKit17Module(Fizz) {
       if (P.z < b.z0 + m) { P.z = b.z0 + m; if (v.z < 0) v.z = 0; } if (P.z > b.z1 - m) { P.z = b.z1 - m; if (v.z > 0) v.z = 0; }
     }
   });
+  /* ---------- 🪜 AI climbs ladders, 🪟 AI jumps over things and through windows (both opt-in) ---------- */
+  (function addClimbFields() { const sp = K.specs.AIBrain; if (!sp || sp.k17c) return; sp.k17c = true;
+    sp.fields.push({ k: 'ladders', label: 'Climbs ladders', type: 'bool', text: 'Climbs up a Ladder when the player is higher up' });
+    sp.fields.push({ k: 'vault', label: 'Jumps over things', type: 'bool', text: 'When something is in the way (a box, a fence, a window sill) it jumps over it, or climbs through the window' }); })();
+  const K5ish = () => (F.Kit5 && F.Kit5.play3D) || null;
+  K.hook('post', rt => {
+    if (!rt.kit || !rt.kit.entries || rt.kit.cine || rt.ended) return;
+    const THREE = T(), dt = rt.dt || 0.016, pl = rt.player;
+    let ladders = null;
+    for (const e of rt.kit.entries) {
+      if (e.c.type !== 'AIBrain' || (!e.c.ladders && !e.c.vault) || e.o.destroyed || !e.o.body) continue;
+      const o = e.o, b = o.body, st = e.st, P = b.position;
+      const act = st.state && st.state.action, chasing = act === 'chase' || act === 'investigate' || act === 'goto' || act === 'follow';
+      const goal = pl && act === 'chase' ? rt.posOf(pl) : (st.lastPos || (pl ? rt.posOf(pl) : null));
+      const half = (o.shapeInfo && o.shapeInfo.half) ? o.shapeInfo.half.y : 1;
+      // a vault in progress: glide over the thing, no bumping
+      if (st.k17v) {
+        const v = st.k17v; v.t += dt; const k = Math.min(1, v.t / v.dur);
+        P.x = v.a.x + (v.b.x - v.a.x) * k; P.z = v.a.z + (v.b.z - v.a.z) * k; P.y = v.a.y + (v.b.y - v.a.y) * k + Math.sin(k * Math.PI) * v.lift;
+        b.velocity.set(0, 0, 0); b.collisionResponse = false;
+        if (k >= 1) { b.collisionResponse = true; st.k17v = null; st.path = null; }
+        continue;
+      }
+      // ladders
+      if (e.c.ladders && chasing && goal) {
+        if (!ladders) ladders = rt.kit.entries.filter(q => q.c.type === 'Ladder' && !q.o.destroyed).map(q => new THREE.Box3().setFromObject(q.o.node).expandByScalar(0.5));
+        const feet = P.y - half;
+        const L = ladders.find(bx => P.x > bx.min.x && P.x < bx.max.x && P.z > bx.min.z && P.z < bx.max.z && feet < bx.max.y - 0.1 && P.y + half > bx.min.y);
+        if (L && goal.y > feet + 1.2) {
+          const cx = (L.min.x + L.max.x) / 2, cz = (L.min.z + L.max.z) / 2;
+          if (feet > L.max.y - 0.7) { const dx = goal.x - P.x, dz = goal.z - P.z, d = Math.hypot(dx, dz) || 1; P.x += dx / d * 3 * dt; P.z += dz / d * 3 * dt; P.y += 3 * dt; b.velocity.set(0, 0, 0); }
+          else { P.x += (cx - P.x) * 3 * dt; P.z += (cz - P.z) * 3 * dt; P.y += 3.2 * dt; b.velocity.set(0, 0, 0); }
+          st.k17climbing = true; continue;
+        }
+        st.k17climbing = false;
+        // the player is up high and there's a ladder nearby that goes up there: walk to it first
+        if (goal.y > feet + 1.8 && Math.hypot(goal.x - P.x, goal.z - P.z) < 14) {
+          let best = null, bd = 12;
+          for (const bx of ladders) { if (bx.min.y > feet + 0.8 || bx.max.y < goal.y - 1.8) continue; const cx = (bx.min.x + bx.max.x) / 2, cz = (bx.min.z + bx.max.z) / 2, d = Math.hypot(cx - P.x, cz - P.z); if (d < bd) { bd = d; best = [cx, cz]; } }
+          if (best) { const dx = best[0] - P.x, dz = best[1] - P.z, d = Math.hypot(dx, dz) || 1, sp = Math.min(3.5, d * 3); P.x += dx / d * sp * dt; P.z += dz / d * sp * dt; b.velocity.x = 0; b.velocity.z = 0; rt.setYaw(o, Math.atan2(dx, dz), 0.3); st.path = null; continue; }
+        }
+      }
+      // jump over / through: it wants to move but hardly moves
+      if (e.c.vault && chasing && goal) {
+        const want = Math.hypot(b.velocity.x, b.velocity.z);
+        st.k17t = (st.k17t || 0) + dt;
+        if (st.k17t > 0.45) {
+          const last = st.k17p; st.k17t = 0; st.k17p = { x: P.x, z: P.z };
+          const moved = last ? Math.hypot(last.x - P.x, last.z - P.z) : 9;
+          const gd = Math.hypot(goal.x - P.x, goal.z - P.z);
+          if ((want > 0.8 || gd > 1.6) && gd > 1.2 && moved < 0.25 && rt.world) {
+            const C = rt.CANNON; let dx = goal.x - P.x, dz = goal.z - P.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+            if (want > 0.8) { dx = b.velocity.x / want; dz = b.velocity.z / want; }
+            const feet = P.y - half, ray = (y, len) => { const r = new C.RaycastResult(); rt.world.raycastClosest(new C.Vec3(P.x, y, P.z), new C.Vec3(P.x + dx * len, y, P.z + dz * len), { skipBackfaces: true }, r); return r.hasHit && r.body !== b ? r.distance : null; };
+            const low = ray(feet + 0.4, 2.4);
+            if (low !== null) {
+              // find a gap above the obstacle (a box top, a fence top, or a window)
+              for (let h = 0.8; h <= 2.4; h += 0.2) {
+                if (ray(feet + h, low + 1.6) !== null) continue;
+                const far = low + 1.5, tx = P.x + dx * far, tz = P.z + dz * far, r = new C.RaycastResult();
+                rt.world.raycastClosest(new C.Vec3(tx, feet + h + 0.2, tz), new C.Vec3(tx, feet - 3, tz), { skipBackfaces: true }, r);
+                if (!r.hasHit) break;
+                st.k17v = { t: 0, dur: 0.7, a: { x: P.x, y: P.y, z: P.z }, b: { x: tx, y: r.hitPointWorld.y + half + 0.05, z: tz }, lift: Math.max(0.3, h - 0.3) };
+                rt.setYaw(o, Math.atan2(dx, dz), 1);
+                try { if (K5ish()) K5ish()(rt, 'whoosh', rt.posOf(o), 0.6, 20); } catch (er) { }
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+  });
   /* ---------- ✋ the item you're holding, shown in your view ---------- */
   K.lookOf = function (rt, o) {
     try { const mr = o.mr; if (!mr) return undefined; const THREE = T(), s = o.node.getWorldScale(new THREE.Vector3()); return { mr: JSON.parse(JSON.stringify(mr)), scale: [Math.abs(s.x), Math.abs(s.y), Math.abs(s.z)] }; } catch (e) { return undefined; }

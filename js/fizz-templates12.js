@@ -68,6 +68,7 @@ function grimsby(B, pos, rotY, opts) {
   nb.tag = 'Enemy'; nb.transform.scale = [1.25, 1.25, 1.25];
   const ai = nb.components.find(c => c.type === 'AIBrain');
   if (opts.stayIn) ai.stayIn = opts.stayIn;
+  ai.ladders = true; ai.vault = true;
   Object.assign(ai, { start: opts.start || 'Patrol', smart: true, unstick: true, doors: true, floors: !!opts.floors, climb: 'slopes', turnSpeed: 9, sight: opts.sight || 13, fov: 110, hearing: 12, eyeHeight: 0.6,
     nearMusic: opts.music === undefined ? 'chase' : opts.music, nearRange: 9, nearWhen: 'sees', caughtSound: 'gotcha', caughtStyle: opts.style || 'grab',
     states: [
