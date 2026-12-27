@@ -152,6 +152,9 @@ global upstairs = no
 global power = yes
 global gateB = no
 global chaseOn = no
+global breakerOn = yes
+global genOn = no
+global bricksOpen = no
 global cellOpen = no
 global levers = 0
 global drained = no
@@ -206,8 +209,9 @@ when key pressed "j"
         abilities(no)
         go = "Maple Street"
     elif pick == "Act 1: The Basement"
-        power = yes
-        gateB = no
+        breakerOn = yes
+        genOn = no
+        bricksOpen = no
         chaseOn = no
         abilities(no)
         go = "The Basement"
@@ -397,7 +401,7 @@ when message "washer moved"
 end
 
 when message "fake window broke"
-    showMessage "That window was FAKE… there's a real basement behind it!", 3
+    showMessage "That window is just a PAINTING… and there's a hole behind it!", 3
     wait 2
     loadScene "The Basement"
 end
@@ -886,12 +890,20 @@ function buildAct1(p, S, common) {
   B.obj('Washing Machine', [MR('cube', '#f8f9fa', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Look at the washing machine', range: 2.4 }, scr(common.aside, { message: 'washer moved', to: 'Washer Aside' })], { position: [-8, HB + 0.7, -29.4], scale: [1.2, 1.4, 1] });
   deco('Washer Door', [-8, HB + 0.75, -28.88], [0.7, 0.7, 0.04], '#4dabf7', { shape: 'cylinder', rot: [90, 0, 0] });
   B.spot('Washer Aside', [-10.3, HB + 0.7, -29.2]);
+  B.box('Utility Shelf', [-3.2, HB + 1.1, -24], [0.8, 2.2, 3], '#6b4a2f', null, { mr: { pattern: 'planks' } });
+  for (let i = 0; i < 3; i++) deco('Paint Can', [-3.2, HB + 1.45, -25 + i * 0.9], [0.3, 0.35, 0.3], ['#e63946', '#ffd166', '#4361ee'][i], { shape: 'cylinder' });
+  for (const [x, z, k] of [[-10.5, -23.6, 0], [-10.4, -24.6, 0], [-10.45, -24.1, 1]]) B.box('Cardboard Box', [x, HB + 0.3 + k * 0.6, z], [0.8, 0.6, 0.8], '#c79a5a', null, { mr: { pattern: 'planks' } });
   B.light('Utility Bulb', [-7, HB + 2.5, -25], 'point', '#e0f0ff', 0.9, 9);
   B.room('Hidden Room', -11.5, -4.5, ZB + 0.5, -30, HB, 2.6, '#e9d8a6', { n: [{ c: -8, w: 1.2, h: 1.3, b: 0 }], s: [{ c: -9.5, w: 1.4, h: 1.2, b: 0.8 }, { c: -6.5, w: 1.4, h: 1.2, b: 0.8 }] }, { floor: '#a68a64' });
   B.box('Air Mattress', [-10, HB + 0.15, -32.6], [1.4, 0.3, 2.2], '#4361ee'); deco('Soda Cans', [-5.4, HB + 0.15, -31], [0.6, 0.3, 0.4], '#e63946'); B.box('Food Boxes', [-5.4, HB + 0.3, -34], [0.8, 0.6, 0.6], '#f4a261');
   B.obj('Comic Book', [MR('cube', '#ffd166'), COL(), { type: 'Popup', title: 'A comic book', text: 'Someone has been living down here… The name on the cover says TOBY G. Who is Toby?', style: 'paper', prompt: 'Read' }], { position: [-8.6, HB + 0.35, -31.4], scale: [0.4, 0.04, 0.55] });
-  for (const x of [-9.5, -6.5]) { deco('Painted Sky', [x, HB + 1.4, ZB + 0.25], [1.4, 1.2, 0.05], '#8ecae6', { mr: { style: 'glow' } }); deco('Painted Grass', [x, HB + 0.95, ZB + 0.27], [1.4, 0.3, 0.04], '#52b788'); }
-  B.obj('Fake Window', [MR('cube', '#cfe8ff', { opacity: 0.4 }), COL(), { type: 'Breakable', strength: 3, pieces: 12, sound: 'glassbreak', loud: 2, message: 'fake window broke' }], { position: [-9.5, HB + 1.4, ZB + 0.55], scale: [1.4, 1.2, 0.05] });
+  deco('Painted Sky', [-6.5, HB + 1.4, ZB + 0.25], [1.4, 1.2, 0.05], '#8ecae6', { mr: { style: 'glow' } }); deco('Painted Grass', [-6.5, HB + 0.95, ZB + 0.27], [1.4, 0.3, 0.04], '#52b788');
+  for (const x of [-9.5, -6.5]) { deco('Window Frame', [x, HB + 2.05, ZB + 0.62], [1.6, 0.1, 0.08], '#fffdf2'); deco('Window Frame', [x, HB + 0.75, ZB + 0.62], [1.6, 0.1, 0.08], '#fffdf2'); }
+  deco('Takeaway Box', [-5.6, HB + 0.2, -31.8], [0.3, 0.35, 0.3], '#fffdf2'); deco('Takeaway Box', [-5.2, HB + 0.2, -32.2], [0.3, 0.35, 0.3], '#fffdf2'); deco('Takeaway Logo', [-5.6, HB + 0.25, -31.64], [0.15, 0.12, 0.01], '#e63946');
+  for (let i = 0; i < 5; i++) deco('Soda Can', [-11 + i * 0.35, HB + 0.1, -34 + (i % 2) * 0.4], [0.1, 0.2, 0.1], ['#e63946', '#4361ee', '#2dc653'][i % 3], { shape: 'cylinder', rot: [i === 3 ? 90 : 0, 0, 0] });
+  deco('Pillow', [-10, HB + 0.38, -33.4], [0.9, 0.15, 0.4], '#fffdf2'); deco('Blanket', [-10, HB + 0.32, -32.3], [1.3, 0.05, 1.3], '#e76f51', { rot: [0, 12, 0] });
+  B.obj('Window Painting', [MR('cube', '#8ecae6', { style: 'glow', pattern: 'stripes' }), COL(), { type: 'Interactable', prompt: 'Look at the window', range: 2.4 }, scr(common.aside, { message: 'fake window broke', to: 'Painting Aside' })], { position: [-9.5, HB + 1.4, ZB + 0.55], scale: [1.4, 1.2, 0.06] });
+  B.spot('Painting Aside', [-11, HB + 0.65, ZB + 1.2]);
   B.obj('Glass Breaker Can', [MR('cylinder', '#adb5bd', { style: 'metal' }), COL(), RB(1), { type: 'Carryable', throwForce: 14, hold: 1.2, noisy: true }], { position: [-5.6, HB + 0.5, -32.6], scale: [0.25, 0.35, 0.25] });
   B.light('Hidden Lamp', [-8, HB + 2.2, -33], 'point', '#ffe8c2', 0.8, 6);
 
@@ -932,12 +944,13 @@ function buildAct1(p, S, common) {
 }
 
 /* ---------------- ACT 1, PART 2: THE BASEMENT ---------------- */
-const BS_STORY = `# 📜 THE BASEMENT: a dark maze under Mr. Grimsby's house.
-# Levers open gates, the generator powers things (and the electric fence!), and at the end: the door with three locks.
-global power = yes
-global gateB = no
+const BS_STORY = `# 📜 THE BASEMENT: a big maze under Mr. Grimsby's house.
+# Switches open grates, chairs block doors, the BREAKER turns off the sparks, the GENERATOR powers the EXIT.
+global breakerOn = yes
+global genOn = no
 global chaseOn = no
 global caught = 0
+global bricksOpen = no
 
 function objective(text)
     Objective.text = "🎯 " + text
@@ -946,25 +959,78 @@ end
 when start
     playMusic "spooky", 0.35
     title "THE BASEMENT", 3, "It goes on and on…"
-    objective("It's dark! Press F for your flashlight. Find a way through")
+    objective("Behind the painting… a whole maze! Look around (F = flashlight)")
     keepItem "Flashlight", yes
 end
 
-when message "gate 1 open"
-    showMessage "Somewhere nearby, a metal gate clanks open.", 3
-    objective("The gate is open. Keep going")
+when message "grate a open"
+    showMessage "CLANK! A metal grate opened somewhere near the start.", 3
+    objective("A grate opened. Find it and keep going")
+end
+
+when message "red room"
+    showMessage "A red light bulb… and a wooden puppet, watching the grate.", 3
+    objective("There's a switch near the puppet")
+end
+
+when message "grate b open"
+    showMessage "The grate lifts. Behind it: a big FENCED room… with a GENERATOR.", 4
+    objective("Get to the generator")
 end
 
 when message "at fence"
-    objective("A fence! Move the big painting over and climb it")
+    objective("The fence is too tall. Find another way in… try the door at the end")
 end
 
-when message "at generator"
-    objective("The generator powers the electric fence AND the gate button. Use them in the right order…")
+when message "door 1 free"
+    showMessage "The door is free. Now there's a shortcut back to the start!", 3
 end
 
-when message "gate b open"
-    gateB = yes
+when message "door 2 free"
+    objective("Go through the door")
+end
+
+when message "brick room"
+    if not bricksOpen
+        objective("Those BLACK BRICKS on the wall look different… throw something at them!")
+    end
+end
+
+when message "bricks broke"
+    bricksOpen = yes
+    showMessage "CRASH! A hole into the generator room!", 3
+    if breakerOn
+        objective("The generator controls are behind the SPARKING wires. Don't touch them!")
+    else
+        objective("Start the generator (the red lever)")
+    end
+end
+
+when message "zapped"
+    objective("Turn off the electricity first: there was a BREAKER near the start")
+end
+
+when message "breaker off"
+    showMessage "🔌 Click. Every light flickers… the sparks have stopped!", 3
+    if not genOn
+        objective("The sparks are off. Go back and start the generator (the red lever)")
+    end
+end
+
+when message "breaker on"
+    showMessage "⚡ The power is back on. The wires are sparking again.", 3
+end
+
+when message "generator on"
+    genOn = yes
+    shake 0.2, 1
+    showMessage "🟢 The generator ROARS! The EXIT sign lights up.", 4
+    ExitSignLit.goTo ExitSignSpot.position
+    objective("Find the green EXIT door in the brick room and flip the switch")
+end
+
+when message "exit open"
+    objective("Through the EXIT…")
 end
 
 when message "chase start"
@@ -972,25 +1038,42 @@ when message "chase start"
         chaseOn = yes
         broadcast "hunt"
         playSound "growl"
-        showMessage "😱 HE'S IN THE BASEMENT! RUN!", 3
-        objective("Follow the EXIT signs. RUN!")
+        showMessage "😱 HE'S BEHIND YOU! RUN!", 3
+        objective("RUN to the end of the corridor!")
     end
 end
 
 when message "basement caught"
     caught = caught + 1
     fadeOut 0.4
-    Player.goTo GeneratorSpot.position
+    Player.goTo CorridorStart.position
     wait 0.7
     fadeIn 0.6
-    showMessage "He dragged you back… try again. Crouch (C) behind things and keep running!", 3
+    showMessage "He dragged you back… RUN, don't stop!", 3
 end
 
 when message "at exit door"
     playCutscene "End of Act 1"
 end
 `;
-const BS_LEVER = `# A lever: press E to pull it. Sends its message once.
+const BS_HINTS = `when key pressed "h"
+    if Grate_A_shut()
+        showMessage "Hint: there's a switch in the storage room off the long hall (left side of the start).", 5
+    elif not genOn and not bricksOpen
+        showMessage "Hint: red room → puppet switch → fenced room → move the chair from the door at the end → throw a box at the BLACK BRICKS.", 7
+    elif not genOn and breakerOn
+        showMessage "Hint: the BREAKER is on the wall of the start room. The blocked door in the south hall: pull the chair from the other side for a shortcut.", 7
+    elif not genOn
+        showMessage "Hint: go back through the black brick hole and pull the red generator lever.", 5
+    else
+        showMessage "Hint: the EXIT door is in the brick room. Flip the green switch next to it, then RUN.", 5
+    end
+end
+function Grate_A_shut()
+    return find("Grate A").y < 2.5
+end
+`;
+const BS_LEVER = `# A switch: press E to pull it. Sends its message once.
 message = "lever"
 pulled = no
 when interact
@@ -1002,49 +1085,81 @@ when interact
     end
 end
 `;
-const BS_GEN = `# ⚡ THE GENERATOR: press E to switch the power on or off.
-# Power ON: the electric fence buzzes (you can't pass) but the gate button works.
-# Power OFF: the fence is safe, but the button does nothing.
+const BS_BREAKER = `# 🔌 THE MAIN BREAKER: turns ALL the electricity down here on or off.
 when interact
-    power = not power
+    breakerOn = not breakerOn
     playSound "switch"
-    if power
-        broadcast "power on"
-        showMessage "⚡ Power ON: the electric fence hums again.", 3
+    flickerLights 0.6
+    if breakerOn
+        broadcast "breaker on"
     else
-        broadcast "power off"
-        showMessage "🔌 Power OFF: the electric fence goes quiet.", 3
+        broadcast "breaker off"
     end
 end
 `;
-const BS_BUTTON = `# 🔴 The gate button: only works with the power on. The gate stays open after that.
-when interact
-    if gateB
-        say "Already open.", 1.5
-    elif power
-        playSound "beep"
-        broadcast "gate b open"
-        showMessage "Far away, a big gate grinds open… and stays open.", 4
-    else
-        playSound "click"
-        showMessage "Click… nothing. No power.", 3
+const BS_SPARKS = `# ⚡ Sparking wires: they zap you while the breaker is on.
+when message "breaker off"
+    goTo SparksOff.position
+end
+when message "breaker on"
+    goTo SparksOn.position
+end
+every 1.5 seconds
+    if breakerOn and distanceTo(Player) < 10
+        playSound "sparks", 0.4
     end
-end
-`;
-const BS_FENCE = `# ⚡ The electric fence: blocks the corridor while the power is on.
-when message "power off"
-    goTo FenceOff.position
-end
-when message "power on"
-    goTo FenceOn.position
 end
 when touch "Player"
-    playSound "sparks"
-    shake 0.3, 0.3
-    showMessage "⚡ ZAP! The fence is electric. Turn off the power first.", 2
+    if breakerOn
+        playSound "sparks"
+        shake 0.3, 0.3
+        Player.goTo SparkBack.position
+        showMessage "⚡ ZAP! The wires are live!", 2
+        broadcast "zapped"
+    end
 end
 `;
-const BS_BRAIN = `# 🧠 Mr. Grimsby in the basement: waits in the dark until you get close to the exit…
+const BS_GENLEVER = `# 🟥 The generator lever: powers the EXIT.
+when interact
+    if genOn
+        say "It's running.", 1.5
+    else
+        playSound "switch"
+        turn 0, 0, -60
+        playSound "buzz"
+        broadcast "generator on"
+    end
+end
+`;
+const BS_EXITSW = `# 🟩 The EXIT switch: only works when the generator is running.
+done = no
+when interact
+    if done
+        return
+    end
+    if genOn
+        done = yes
+        playSound "beep"
+        broadcast "exit open"
+    else
+        playSound "click"
+        say "Click… nothing. No power to the EXIT.", 2.5
+    end
+end
+`;
+const BS_BLOCKED = `# 🪑 This door is blocked by a chair on the OTHER side.
+free = no
+when message "door 1 free"
+    free = yes
+end
+when interact
+    if not free
+        playSound "locked"
+        say "It won't budge… something is pushed against it from the other side.", 3
+    end
+end
+`;
+const BS_BRAIN = `# 🧠 Mr. Grimsby in the basement: waits in the dark until you reach the long corridor…
 when start
     wear "mustache"
 end
@@ -1414,69 +1529,128 @@ end
 function buildBasement(p, S, common) {
   const s = scene(p, 'The Basement', { sky: 'night', fog: true, fogDensity: 0.05, fogColor: '#05060a', ambient: 0.16, gravity: -18 });
   const B = builder(s);
-  const story = S('Basement story', BS_STORY), lever = S('Lever', BS_LEVER), gen = S('Generator', BS_GEN), btn = S('Gate button', BS_BUTTON), fence = S('Electric fence', BS_FENCE), brain = S('Grimsby (basement)', BS_BRAIN);
+  const story = S('Basement story', BS_STORY), hints = S('Basement hints', BS_HINTS), lever = S('Switch', BS_LEVER), breaker = S('Breaker', BS_BREAKER), sparks = S('Sparking wires', BS_SPARKS), genLever = S('Generator lever', BS_GENLEVER), exitSw = S('Exit switch', BS_EXITSW), blocked = S('Blocked door', BS_BLOCKED), brain = S('Grimsby (basement)', BS_BRAIN);
   const zone = (msg, pos, size) => B.obj('Zone: ' + msg, [COL({ isTrigger: true }), scr(common.zone, { message: msg, once: true })], { position: pos, scale: size });
   const CON = '#5c5f66', FL = '#3b3d42';
-  B.obj('Game Rules', [scr(story), scr(common.keeper)]);
+  B.obj('Game Rules', [scr(story), scr(hints), scr(common.keeper)]);
   B.obj('Performance', [{ type: 'PerformanceBoost', maxLights: 6, drawDistance: 0, instancing: false, shadowDistance: 0, maxPixelRatio: 0 }]);
   B.ui('Objective', '🎯 …', 'top-left', { fontSize: 21 });
   B.light('Moon', [0, 40, 0], 'sun', '#7d8cff', 0.12, 12, { rot: [60, 20, 0] });
-  // corridors: [x0, x1, z0, z1] floors + ceilings; walls are boxes along the edges
   const H = 3.2;
-  const floor = (x0, x1, z0, z1) => { B.box('Floor', [(x0 + x1) / 2, -0.1, (z0 + z1) / 2], [x1 - x0, 0.2, z1 - z0], FL, null, { mr: { pattern: 'tiles', tiling: 0.4 } }); B.box('Ceiling', [(x0 + x1) / 2, H + 0.1, (z0 + z1) / 2], [x1 - x0, 0.2, z1 - z0], '#2b2d31', null, { noCol: true }); };
-  const wallX = (x0, x1, z) => B.box('Wall', [(x0 + x1) / 2, H / 2, z], [x1 - x0, H, 0.3], CON, null, { mr: { pattern: 'bricks', tiling: 0.5 } });
-  const wallZ = (z0, z1, x) => B.box('Wall', [x, H / 2, (z0 + z1) / 2], [0.3, H, z1 - z0], CON, null, { mr: { pattern: 'bricks', tiling: 0.5 } });
   const bulb = (pos, c, b) => B.light('Bulb', pos, 'point', c || '#ffd08a', b || 0.9, 9);
-  // start room (behind the fake window)
-  floor(-3, 3, 0, 6); wallX(-3, 3, 6); wallZ(0, 6, -3); wallZ(0, 6, 3); wallX(-3, -1.5, 0); wallX(1.5, 3, 0);
-  B.box('Broken Glass', [0, 0.02, 5.2], [1.4, 0.02, 0.8], '#cfe8ff', null, { noCol: true, mr: { opacity: 0.5 } });
-  bulb([0, 2.8, 3], '#ffb36b', 0.7);
-  // corridor A south
-  floor(-1.5, 1.5, -13.5, 0); wallZ(-10.5, 0, -1.5); wallZ(-10.5, 0, 1.5);
-  // west branch to lever 1
-  floor(-14, -1.5, -13.5, -10.5); wallX(-14, -1.5, -10.5); wallX(-14, 6, -13.5); wallZ(-13.5, -10.5, -14);
-  B.box('Lever Plate', [-13.8, 1.3, -12], [0.1, 0.6, 0.4], '#495057', null, { mr: { style: 'metal' } });
-  B.obj('Lever 1', [MR('cube', '#ffd166', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Pull the lever', range: 2 }, scr(lever, { message: 'gate 1 open' })], { position: [-13.6, 1.4, -12], scale: [0.1, 0.6, 0.1] });
-  bulb([-12, 2.8, -12], '#ff8a5b', 0.6);
-  B.obj('Old Note', [MR('cube', '#ffe8c2'), COL(), { type: 'Popup', title: 'Scribbled on the wall', text: 'POWER ON → press the button. POWER OFF → walk past the fence. Don\'t get it backwards. — T', style: 'paper', prompt: 'Read' }], { position: [-9, 1.5, -10.7], scale: [0.6, 0.5, 0.04] });
-  // east: gate 1, then the fence hall
-  floor(1.5, 6, -13.5, -10.5); wallX(1.5, 6, -10.5);
-  B.obj('Gate 1', [MR('cube', '#868e96', { style: 'metal', pattern: 'grid' }), COL(), { type: 'Door', kind: 'lift', openBy: 'message', message: 'gate 1 open', slide: 3, seconds: 1.5, sound: 'creak' }], { position: [5.8, 1.6, -12], scale: [0.15, 3.2, 3] });
-  floor(6, 18, -16, -8); wallX(6, 18, -8); wallX(6, 18, -16); wallZ(-10.5, -8, 6); wallZ(-16, -13.5, 6);
-  zone('at fence', [9, 1, -12], [1, 2, 8]);
-  B.box('Fence', [12, 1.1, -12], [0.15, 2.2, 8], '#adb5bd', null, { mr: { pattern: 'grid', style: 'metal' } });
-  B.obj('Big Painting', [MR('cube', '#6a4c93', { style: 'shiny' }), COL(), RB(4), { type: 'Carryable', throwForce: 6, hold: 1.8, noisy: true }], { position: [8, 0.7, -9.5], scale: [1.4, 1.2, 0.45] });
-  bulb([9, 2.8, -12]); bulb([15, 2.8, -12], '#ffd08a', 0.6);
-  // generator room
-  floor(18, 26, -16, -8); wallX(18, 26, -8); wallZ(-16, -8, 26); wallX(18, 21, -16); wallX(23, 26, -16);
-  zone('at generator', [19.5, 1, -12], [1, 2, 7]);
-  B.obj('Generator', [MR('cube', '#2a9d8f', { style: 'metal' }), COL(), { type: 'Interactable', prompt: 'Switch the power', range: 2.6 }, scr(gen)], { position: [24.5, 0.9, -10], scale: [1.6, 1.8, 2.2] });
-  B.box('Generator Lamp', [24.5, 1.95, -10], [0.25, 0.25, 0.25], '#ff4f5a', null, { noCol: true, shape: 'sphere', mr: { style: 'glow' } });
-  B.obj('Gate Button', [MR('cylinder', '#e63946', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Press the gate button', range: 2 }, scr(btn)], { position: [25.8, 1.3, -14], scale: [0.25, 0.1, 0.25], rotation: [0, 0, 90] });
-  B.spot('GeneratorSpot', [21, 1.2, -11]);
-  bulb([22, 2.8, -12], '#9be7ff', 0.8);
-  // corridor C south, with the electric fence
-  floor(21, 23, -32, -16); wallZ(-29, -16, 21); wallZ(-29, -16, 23);
-  B.spot('FenceOn', [22, 1.6, -20]); B.spot('FenceOff', [22, -20, -20]);
-  B.obj('Electric Fence', [MR('cube', '#4cc9f0', { style: 'glow', opacity: 0.55, pattern: 'grid' }), COL(), scr(fence)], { position: [22, 1.6, -20], scale: [2, 3.2, 0.12] });
-  B.light('Fence Glow', [22, 2.6, -19.5], 'point', '#4cc9f0', 0.9, 6);
-  // turn east: gate B, the exit corridor
-  floor(21, 30, -34, -29); wallX(21, 30, -34); wallX(23, 30, -29); wallZ(-34, -29, 21);
-  zone('chase start', [34, 1, -31.5], [1, 2, 5]);
-  B.obj('Gate B', [MR('cube', '#868e96', { style: 'metal', pattern: 'grid' }), COL(), { type: 'Door', kind: 'lift', openBy: 'message', message: 'gate b open', slide: 3, seconds: 2, sound: 'creak' }], { position: [29.8, 1.6, -31.5], scale: [0.15, 3.2, 5] });
-  floor(30, 64, -34, -29); wallX(30, 64, -34); wallX(30, 64, -29);
-  for (let x = 34; x < 62; x += 7) { B.box('EXIT Sign', [x, 2.7, -29.2], [1.4, 0.4, 0.05], '#2dc653', null, { noCol: true, mr: { style: 'glow' } }); bulb([x, 2.8, -31.5], '#9effa8', 0.5); }
-  B.spot('HuntSpot', [26, 1.3, -31.5]);
-  // the door with three locks
-  B.box('Big Door', [63.8, 1.6, -31.5], [0.3, 3.2, 4.4], '#3d2b1f', null, { mr: { pattern: 'planks' } });
-  [['#e63946', 2.4], ['#4361ee', 1.6], ['#2dc653', 0.8]].forEach(([c, y]) => B.box('Padlock', [63.6, y, -31.5], [0.15, 0.4, 0.35], c, null, { noCol: true, mr: { style: 'shiny' } }));
-  B.light('Door Lamp', [62, 2.9, -31.5], 'point', '#ff6b6b', 1, 7);
-  zone('at exit door', [61, 1, -31.5], [1.4, 2, 5]);
-  // Mr. Grimsby waits out of sight until the chase
-  B.spot('GrabSpot', [59.8, 1.3, -31.5]); B.shot('Shot Exit', [62.5, 1.8, -32.6]);
-  const nb = grimsby(B, [40, 1.3, -40], 0, { start: 'Calm', caughtMsg: 'basement caught', speed: 4.6, style: 'lift', shout: 'NOBODY COMES DOWN HERE!' });
+  const dk = (n, pos, size, col, x) => B.box(n, pos, size, col, null, Object.assign({ noCol: true }, x || {}));
+  const box = (pos, sz) => B.obj('Cardboard Box', [MR('cube', '#c79a5a', { pattern: 'planks' }), COL(), RB(2), { type: 'Carryable', throwForce: 13, hold: 1.4, noisy: true }], { position: pos, scale: sz || [0.7, 0.6, 0.7] });
+  // ---- the maze is painted on a 1 m grid; walls are made where floor meets no-floor ----
+  const GX0 = -10, GW = 72, GD = 98, grid = new Uint8Array(GW * GD);
+  const cell = (x, j) => (x - GX0 >= 0 && x - GX0 < GW && j >= 0 && j < GD) ? grid[j * GW + (x - GX0)] : 0;
+  const RECTS = [
+    ['Start Room', 0, 12, 0, -8, '#5c5f66'], ['Long Hall', 1, 4, -8, -30], ['Storage Door', 4, 5, -14, -17], ['Storage', 5, 12, -12, -20, '#6b5e4f'],
+    ['Boiler Door', 0, 1, -22, -25], ['Boiler Room', -8, 0, -20, -26, '#4a4e57'], ['South Hall', 1, 22, -27, -30], ['Junk Door', 14, 17, -22, -27], ['Junk Room', 13, 20, -14, -22, '#57504a'],
+    ['South Hall East', 22, 29, -27, -30], ['East Hall', 12, 30, -2, -5], ['Pipe Hall', 26, 29, -5, -27], ['Chair Room', 20, 26, -8, -13, '#4f4a57'],
+    ['Red Room', 30, 40, 0, -10, '#4a2f33'], ['Puppet Hall', 40, 52, -4, -7], ['Workshop', 52, 60, 0, -10, '#5a4a3a'], ['Grate Hall', 33, 36, -10, -16],
+    ['Fence Front', 30, 49, -16, -20, '#4a4e57'], ['Generator Room', 30, 49, -20, -32, '#3d4148'], ['Side Hall', 49, 52, -16, -20], ['Brick Room', 50, 58, -20, -32, '#4f4640'],
+    ['Brick Hole', 49, 50, -24, -27], ['Exit Corridor', 53, 56, -32, -96, '#8d939a']
+  ];
+  for (const [n, x0, x1, za, zb, wc] of RECTS) {
+    for (let j = -za; j < -zb; j++) for (let x = x0; x < x1; x++) grid[j * GW + (x - GX0)] = 1;
+    B.box('Floor', [(x0 + x1) / 2, -0.1, (za + zb) / 2], [x1 - x0, 0.2, za - zb], n === 'Exit Corridor' ? '#6c737a' : '#3b3d42', null, { mr: { pattern: 'tiles', tiling: 0.4 } });
+    dk('Ceiling', [(x0 + x1) / 2, H + 0.1, (za + zb) / 2], [x1 - x0, 0.2, za - zb], '#24262b');
+  }
+  const wallCol = (x, z) => { for (const [n, x0, x1, za, zb, wc] of RECTS) if (wc && x >= x0 - 0.6 && x <= x1 + 0.6 && z <= za + 0.6 && z >= zb - 0.6) return wc; return '#5c5f66'; };
+  const wall = (cx, cz, sx, sz) => B.box('Wall', [cx, H / 2, cz], [sx, H, sz], wallCol(cx, cz), null, { mr: { pattern: 'bricks', tiling: 1.8 } });
+  for (let j = 0; j <= GD; j++) { let run = -1; for (let x = GX0; x <= GX0 + GW; x++) { const edge = x < GX0 + GW && cell(x, j - 1) !== cell(x, j); if (edge && run < 0) run = x; if (!edge && run >= 0) { wall((run + x) / 2, -j, x - run + 0.3, 0.3); run = -1; } } }
+  for (let x = GX0; x <= GX0 + GW; x++) { let run = -1; for (let j = 0; j <= GD; j++) { const edge = j < GD && cell(x - 1, j) !== cell(x, j); if (edge && run < 0) run = j; if (!edge && run >= 0) { wall(x, -(run + j) / 2, 0.3, j - run + 0.3); run = -1; } } }
+  const pipes = (x0, x1, z) => { for (let i = 0; i < 2; i++) dk('Pipe', [(x0 + x1) / 2, H - 0.3 - i * 0.3, z], [x1 - x0, 0.14, 0.14], i ? '#b08968' : '#868e96', { shape: 'cylinder', rot: [0, 0, 90], mr: { style: 'metal' } }); };
+  const pipesZ = (z0, z1, x) => { for (let i = 0; i < 2; i++) dk('Pipe', [x, H - 0.3 - i * 0.3, (z0 + z1) / 2], [0.14, 0.14, Math.abs(z1 - z0)], i ? '#b08968' : '#868e96', { shape: 'cylinder', rot: [90, 0, 0], mr: { style: 'metal' } }); };
+  // ===== START ROOM: you climb in through the hole behind the painting =====
+  dk('Painting Hole', [6, 1.3, -0.12], [1.6, 1.4, 0.05], '#0b0b0f'); dk('Hole Frame', [6, 2.05, -0.14], [1.9, 0.15, 0.06], '#6b4a2f');
+  B.obj('Breaker', [MR('cube', '#adb5bd', { style: 'metal' }), COL(), { type: 'Interactable', prompt: 'Flip the main breaker', range: 2.2 }, scr(breaker)], { position: [0.2, 1.5, -4], scale: [0.25, 0.8, 0.6] });
+  dk('Breaker Sign', [0.17, 2.2, -4], [0.04, 0.3, 0.9], '#ffd60a'); dk('Breaker Lamp', [0.15, 1.95, -3.75], [0.1, 0.1, 0.1], '#2dc653', { shape: 'sphere', mr: { style: 'glow' } });
+  pipesZ(0, -8, 0.4); B.box('Shelf', [11.4, 1.2, -6], [1, 2.4, 3], '#6b4a2f', null, { mr: { pattern: 'planks' } });
+  box([10, 0.3, -1.2]); box([10.8, 0.3, -1.4]); box([10.4, 0.9, -1.3], [0.6, 0.5, 0.6]);
+  B.obj('Old Note', [MR('cube', '#ffe8c2'), COL(), { type: 'Popup', title: 'Scratched on the wall', text: 'The BREAKER turns off ALL the power down here. Keep it on. — T', style: 'paper', prompt: 'Read' }], { position: [0.17, 1.5, -6.5], scale: [0.04, 0.5, 0.6] });
+  bulb([6, 2.8, -4], '#ffb36b', 0.8);
+  // ===== GRATE A (opened by the switch in the storage room) =====
+  B.obj('Grate A', [MR('cube', '#868e96', { style: 'metal', pattern: 'grid' }), COL(), { type: 'Door', kind: 'lift', openBy: 'message', message: 'grate a open', slide: 3, seconds: 1.5, sound: 'creak' }], { position: [13, 1.6, -3.5], scale: [0.15, 3.2, 3] });
+  // ===== LONG HALL + side rooms =====
+  pipesZ(-8, -30, 1.4); bulb([2.5, 2.8, -15], '#ffd08a', 0.6); bulb([2.5, 2.8, -26], '#ffd08a', 0.5);
+  for (const z of [-11, -19.5]) B.box('Old Chair', [3.4, 0.45, z], [0.6, 0.9, 0.6], '#6d4c41');
+  B.box('Storage Shelf', [8.5, 1.4, -12.6], [6, 2.8, 0.9], '#6b4a2f', null, { mr: { pattern: 'planks' } }); B.box('Storage Shelf', [8.5, 1.4, -19.4], [6, 2.8, 0.9], '#6b4a2f', null, { mr: { pattern: 'planks' } });
+  for (let i = 0; i < 4; i++) dk('Jars', [6.5 + i * 1.3, 1.9, -12.6], [0.5, 0.5, 0.5], ['#e9c46a', '#e76f51', '#2a9d8f', '#f4a261'][i], { shape: 'cylinder' });
+  box([7, 0.3, -16]); box([9.5, 0.3, -17.2]); box([8, 0.3, -15], [0.5, 0.5, 0.5]);
+  B.obj('Switch 1', [MR('cube', '#ffd166', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Pull the switch', range: 2 }, scr(lever, { message: 'grate a open' })], { position: [11.8, 1.4, -16], scale: [0.1, 0.6, 0.1] });
+  dk('Switch Plate', [11.85, 1.4, -16], [0.05, 0.8, 0.5], '#495057'); bulb([8.5, 2.8, -16], '#ffe8c2', 0.7);
+  B.box('Boiler', [-6.5, 1.2, -23], [1.6, 2.4, 1.6], '#adb5bd', null, { shape: 'cylinder', mr: { style: 'metal' } }); B.box('Boiler', [-3.5, 1, -24.6], [1.2, 2, 1.2], '#868e96', null, { shape: 'cylinder', mr: { style: 'metal' } });
+  pipes(-8, 0, -20.4); bulb([-4, 2.6, -23], '#ff9e5e', 0.6);
+  for (let i = 0; i < 6; i++) B.box('Junk', [14 + (i % 3) * 2.2, 0.4 + Math.floor(i / 3) * 0.8, -15.5 - (i % 2) * 1.5], [1.4, 0.8, 1], ['#6c757d', '#7f5539', '#495057'][i % 3]);
+  B.box('Broken TV', [18.5, 0.45, -20.5], [1.1, 0.9, 0.8], '#343a40'); dk('TV Screen', [18.5, 0.5, -20.08], [0.8, 0.6, 0.02], '#4cc9f0', { mr: { style: 'glow' } });
+  box([15, 0.3, -21]); bulb([16.5, 2.8, -18], '#ffd08a', 0.5);
+  // the first chair-door: blocked from the OTHER side
+  B.obj('Blocked Door', [MR('cube', '#7f5539', { pattern: 'planks' }), COL(), { type: 'Door', kind: 'swing', openBy: 'message', message: 'door 1 free', angle: 90, seconds: 0.9, sound: 'creak' }], { position: [22, 1.6, -28.5], scale: [3, 3.2, 0.15], rotation: [0, 90, 0] });
+  B.obj('Door Handle', [MR('cube', '#ced4da', { style: 'metal' }), { type: 'Interactable', prompt: 'Open the door', range: 2 }, scr(blocked)], { position: [21.85, 1.2, -29.6], scale: [0.08, 0.08, 0.3] });
+  B.obj('Chair 1', [MR('cube', '#6d4c41'), COL(), { type: 'Interactable', prompt: 'Pull the chair away', range: 2.2 }, scr(common.aside, { message: 'door 1 free', to: 'Chair 1 Aside' })], { position: [22.6, 0.6, -28.5], scale: [0.7, 1.2, 0.7], rotation: [0, 0, 20] });
+  B.spot('Chair 1 Aside', [25, 0.6, -27.6]); bulb([25, 2.8, -28.5], '#ffd08a', 0.5);
+  // ===== EAST HALL + PIPE HALL + chair room =====
+  pipes(12, 30, -2.4); bulb([20, 2.8, -3.5], '#ffd08a', 0.6); pipesZ(-5, -27, 28.6); bulb([27.5, 2.8, -16], '#9be7ff', 0.5);
+  for (let i = 0; i < 7; i++) B.box('Stacked Chairs', [21 + (i % 3) * 1.6, 0.45 + Math.floor(i / 3) * 0.9, -11.5 + (i % 2)], [0.7, 0.9, 0.7], '#6d4c41', null, { rot: [0, i * 25, i % 2 ? 90 : 0] });
+  box([24.5, 0.3, -9]);
+  // ===== RED ROOM: the red bulb and the puppet =====
+  B.light('Red Bulb', [35, 2.7, -5], 'point', '#ff2d2d', 1.3, 12); dk('Red Bulb Glass', [35, 2.85, -5], [0.3, 0.3, 0.3], '#ff4d4d', { shape: 'sphere', mr: { style: 'glow' } }); dk('Bulb Wire', [35, 3.05, -5], [0.03, 0.3, 0.03], '#111');
+  const mp = [37.5, 0, -8.8], WOOD = '#d8b27a';
+  dk('Puppet Head', [mp[0], 1.95, mp[2]], [0.42, 0.42, 0.42], WOOD, { shape: 'sphere' }); dk('Puppet Eyes', [mp[0], 2, mp[2] + 0.2], [0.26, 0.06, 0.02], '#111');
+  dk('Puppet Body', [mp[0], 1.35, mp[2]], [0.45, 0.7, 0.25], '#9d0208'); for (const s of [-1, 1]) { dk('Puppet Arm', [mp[0] + s * 0.32, 1.35, mp[2]], [0.1, 0.6, 0.1], WOOD, { rot: [0, 0, s * 18] }); dk('Puppet Leg', [mp[0] + s * 0.12, 0.7, mp[2]], [0.12, 0.65, 0.12], WOOD); dk('Puppet String', [mp[0] + s * 0.32, 2.5, mp[2]], [0.01, 1.4, 0.01], '#ddd'); }
+  dk('Puppet Bar', [mp[0], 3.15, mp[2]], [0.9, 0.06, 0.06], '#6b4a2f'); B.box('Puppet Stand', [mp[0], 0.2, mp[2] - 0.1], [0.8, 0.4, 0.6], '#3d2b1f');
+  zone('red room', [33, 1, -3.5], [2, 2, 3]);
+  B.obj('Switch 2', [MR('cube', '#ffd166', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Pull the switch', range: 2 }, scr(lever, { message: 'grate b open' })], { position: [39.8, 1.4, -9], scale: [0.1, 0.6, 0.1] });
+  dk('Switch Plate', [39.85, 1.4, -9], [0.05, 0.8, 0.5], '#495057');
+  B.obj('Grate B', [MR('cube', '#868e96', { style: 'metal', pattern: 'grid' }), COL(), { type: 'Door', kind: 'lift', openBy: 'message', message: 'grate b open', slide: 3, seconds: 1.5, sound: 'creak' }], { position: [34.5, 1.6, -10.4], scale: [3, 3.2, 0.15] });
+  // puppet workshop (a dead end, but creepy)
+  pipes(40, 52, -4.4); bulb([46, 2.8, -5.5], '#ffd08a', 0.4);
+  B.box('Workbench', [56, 0.5, -9.2], [5, 1, 1.2], '#6b4a2f', null, { mr: { pattern: 'planks' } });
+  for (let i = 0; i < 4; i++) { const x = 53.5 + i * 1.7; dk('Hanging Puppet', [x, 2.2, -3], [0.3, 0.8, 0.2], ['#9d0208', '#3a0ca3', '#2a9d8f', '#e9c46a'][i]); dk('Hanging Head', [x, 2.75, -3], [0.28, 0.28, 0.28], WOOD, { shape: 'sphere' }); dk('Hanging String', [x, 3.0, -3], [0.01, 0.4, 0.01], '#ddd'); }
+  box([58, 0.3, -1.5]); bulb([56, 2.8, -5], '#ff9e5e', 0.6);
+  // ===== THE FENCED GENERATOR ROOM =====
+  zone('at fence', [39.5, 1, -18], [18, 2, 2.5]);
+  B.box('Tall Fence', [39.5, 1.6, -20], [19, 3.2, 0.12], '#adb5bd', null, { mr: { pattern: 'grid', style: 'metal', opacity: 0.55 } });
+  B.box('Cage Fence', [34, 1.6, -26], [8, 3.2, 0.12], '#adb5bd', null, { mr: { pattern: 'grid', style: 'metal', opacity: 0.55 } });
+  B.obj('Generator', [MR('cube', '#2a9d8f', { style: 'metal' }), COL()], { position: [33.5, 0.9, -30.5], scale: [2, 1.8, 2.2] });
+  B.box('Generator Lamp', [33.5, 1.95, -30.5], [0.25, 0.25, 0.25], '#ff4f5a', null, { noCol: true, shape: 'sphere', mr: { style: 'glow' } });
+  B.obj('Generator Lever', [MR('cube', '#e63946', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Start the generator', range: 2.2 }, scr(genLever)], { position: [31, 1.3, -27.8], scale: [0.1, 0.7, 0.1] });
+  dk('Lever Box', [30.25, 1.3, -27.8], [0.4, 1, 0.8], '#495057');
+  B.obj('Sparking Wires', [MR('cube', '#7df9ff', { style: 'glow', opacity: 0.35, pattern: 'grid' }), COL({ isTrigger: true }), scr(sparks)], { position: [38, 1.6, -29], scale: [0.5, 3.2, 6] });
+  B.spot('SparksOn', [38, 1.6, -29]); B.spot('SparksOff', [38, -20, -29]); B.spot('SparkBack', [41, 1.3, -29]);
+  for (let i = 0; i < 6; i++) dk('Live Wire', [38, 0.4 + i * 0.5, -26.5 - i * 0.9], [0.06, 0.06, 3], '#ffd60a', { rot: [i * 30, 0, 0], mr: { style: 'glow' } });
+  B.light('Spark Light', [38, 2, -29], 'point', '#7df9ff', 1.2, 8);
+  for (let i = 0; i < 5; i++) dk('Cable', [36 + i * 2.5, 0.06, -23.5 + (i % 2)], [3, 0.08, 0.08], '#111', { rot: [0, i * 20, 0] });
+  B.box('Electric Cabinet', [47.8, 1.2, -30.8], [1.6, 2.4, 0.8], '#495057', null, { mr: { style: 'metal' } });
+  bulb([40, 2.8, -18], '#9be7ff', 0.6); bulb([43, 2.8, -27], '#9be7ff', 0.5);
+  // the second chair-door: the chair is on YOUR side this time
+  B.obj('Side Door', [MR('cube', '#7f5539', { pattern: 'planks' }), COL(), { type: 'Door', kind: 'swing', openBy: 'message', message: 'door 2 free', angle: 90, seconds: 0.9, away: true, sound: 'creak' }], { position: [49.1, 1.6, -18], scale: [4, 3.2, 0.15], rotation: [0, 90, 0] });
+  B.obj('Chair 2', [MR('cube', '#6d4c41'), COL(), { type: 'Interactable', prompt: 'Pull the chair away', range: 2.2 }, scr(common.aside, { message: 'door 2 free', to: 'Chair 2 Aside' })], { position: [48.4, 0.6, -18], scale: [0.7, 1.2, 0.7], rotation: [0, 0, -20] });
+  B.spot('Chair 2 Aside', [46.5, 0.6, -16.8]);
+  // ===== BRICK ROOM: the black bricks, and the EXIT =====
+  zone('brick room', [51.5, 1, -22], [2, 2, 2]);
+  B.obj('Black Bricks', [MR('cube', '#1b1b1f', { pattern: 'bricks' }), COL(), { type: 'Breakable', strength: 2, pieces: 14, sound: 'boom', loud: 2, message: 'bricks broke' }], { position: [49.5, 1.6, -25.5], scale: [1, 3.2, 3] });
+  for (let i = 0; i < 5; i++) box([54 + (i % 3) * 1.3, 0.3, -27 - Math.floor(i / 3) * 1.4]);
+  B.box('Crate Stack', [57, 0.6, -21.5], [1.6, 1.2, 1.6], '#8d6e63', null, { mr: { pattern: 'planks' } });
+  bulb([54, 2.8, -24], '#ffd08a', 0.7);
+  B.obj('Exit Door', [MR('cube', '#2b2d42', { style: 'metal' }), COL(), { type: 'Door', kind: 'slide', openBy: 'message', message: 'exit open', slide: 3, seconds: 1.5, sound: 'creak' }], { position: [54.5, 1.6, -32], scale: [3, 3.2, 0.15] });
+  dk('EXIT Sign', [54.5, 2.95, -31.8], [1.4, 0.35, 0.05], '#3a3a3a');
+  B.obj('ExitSignLit', [MR('cube', '#2dc653', { style: 'glow' })], { position: [54.5, -20, -31.75], scale: [1.42, 0.37, 0.05] }); B.spot('ExitSignSpot', [54.5, 2.95, -31.75]);
+  B.obj('Exit Switch', [MR('cube', '#2dc653', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Flip the EXIT switch', range: 2.2 }, scr(exitSw)], { position: [57.8, 1.4, -30.5], scale: [0.1, 0.5, 0.25] });
+  // ===== THE LONG CORRIDOR to the white door =====
+  for (let z = -40; z > -94; z -= 9) { bulb([54.5, 2.9, z], '#f1faee', 0.55); dk('EXIT Arrow', [53.15, 2.4, z], [0.05, 0.35, 1.2], '#2dc653', { mr: { style: 'glow' } }); }
+  pipesZ(-32, -96, 55.6);
+  zone('chase start', [54.5, 1, -42], [3, 2, 1]);
+  B.spot('HuntSpot', [54.5, 1.3, -34]); B.spot('CorridorStart', [54.5, 1.3, -39]);
+  B.box('Big Door', [54.5, 1.6, -95.8], [3, 3.2, 0.3], '#f8f9fa', null, { mr: { pattern: 'planks' } });
+  [['#e63946', 2.2], ['#4361ee', 1.6], ['#2dc653', 1.0]].forEach(([c, y]) => B.box('Padlock', [55.4, y, -95.6], [0.35, 0.4, 0.15], c, null, { noCol: true, mr: { style: 'shiny' } }));
+  B.light('Door Lamp', [54.5, 2.9, -93], 'point', '#ff6b6b', 1, 7);
+  zone('at exit door', [54.5, 1, -93], [3, 2, 1.4]);
+  B.spot('GrabSpot', [54.5, 1.3, -91]); B.shot('Shot Exit', [55.6, 1.9, -92.2]);
+  const nb = grimsby(B, [70, 1.3, -60], 0, { start: 'Calm', caughtMsg: 'basement caught', speed: 5, style: 'lift', shout: 'NOBODY COMES DOWN HERE!' });
   nb.components.push(scr(brain));
-  B.box('Hidden Pocket', [40, -0.1, -40], [3, 0.2, 3], FL);
+  B.box('Hidden Pocket', [70, -0.1, -60], [3, 0.2, 3], '#3b3d42');
   cutscene(p, 'End of Act 1', [
     { type: 'move', object: 'Neighbour', to: 'GrabSpot', mode: 'teleport' },
     { type: 'camera', move: 'cut', camera: 'Shot Exit', target: 'Big Door', seconds: 0 },
@@ -1487,7 +1661,7 @@ function buildBasement(p, S, common) {
     { type: 'title', small: 'END OF', text: 'ACT 1', seconds: 3 },
     { type: 'scene', name: 'Locked In', transition: 'fade' }
   ]);
-  B.obj('Player', [PLAYER({ flashlight: 'toggle' }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [0, 1.3, 4], rotation: [0, 180, 0] }).tag = 'Player';
+  B.obj('Player', [PLAYER({ flashlight: 'toggle' }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [6, 1.3, -1.6], rotation: [0, 180, 0] }).tag = 'Player';
   return s;
 }
 
