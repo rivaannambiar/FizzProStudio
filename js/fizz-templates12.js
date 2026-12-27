@@ -839,7 +839,7 @@ function buildAct1(p, S, common, online) {
   if (online) {
     const ROLE = (name, icon, color, desc) => ({ name, icon, color, vision: 'normal', readText: true, hearing: 'all', speak: true, touch: true, desc });
     B.obj('Game Rules', [scr(S('Online rules', ON_RULES)), scr(common.keeper),
-      { type: 'Lobby', title: 'Angry Neighbour 2: ONLINE', minPlayers: 2, maxPlayers: 5, roleMode: 'pick', uniqueRoles: true, startMessage: 'game start', autoStart: false },
+      { type: 'OnlineSync', rate: 6, after: 6 }, { type: 'Lobby', title: 'Angry Neighbour 2: ONLINE', minPlayers: 2, maxPlayers: 5, roleMode: 'pick', uniqueRoles: true, startMessage: 'game start', autoStart: false },
       { type: 'Roles', roles: [ROLE('Mr. Grimsby', '😠', '#5b6b8c', 'Catch the kids! Cameras, tomatoes, naps and TV.'), ROLE('Kid (Red)', '🔴', '#ff4f5a', 'Sneak in and open the red door.'), ROLE('Kid (Blue)', '🔵', '#5cc8ff', 'Sneak in and open the red door.'), ROLE('Kid (Green)', '🟢', '#9be564', 'Sneak in and open the red door.'), ROLE('Kid (Yellow)', '🟡', '#ffd23f', 'Sneak in and open the red door.')], testRole: '' }]);
     B.ui('Timer', '⏱ 8:00', 'top-right', { fontSize: 20 });
     B.obj('Spy Camera', [MR('cube', '#212529', { style: 'metal' }), { type: 'Light', kind: 'point', color: '#ff2020', brightness: 0.3, range: 2 }], { position: [0, -30, 0], scale: [0.35, 0.25, 0.45] }).active = false;

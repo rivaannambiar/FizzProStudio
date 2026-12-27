@@ -1072,6 +1072,56 @@ function FizzKit17Module(Fizz) {
       }
     }
   });
+  /* ---------- 🌐 Online sync: what one player changes in the world, everyone sees (opt-in, one per scene) ---------- */
+  K.def('OnlineSync', {
+    label: 'Online world sync', cat: 'Multiplayer', icon: 'users', color: '#c58bff',
+    desc: 'Online games: when a player moves, breaks, opens, hides or picks up something in the world, everybody sees it (boxes, doors, windows, keys, things moved by scripts). Needs Multiplayer turned on.',
+    defaults: { rate: 6, after: 6 }, fields: [{ k: 'rate', label: 'Updates per second', type: 'number', step: 1, min: 1 }, { k: 'after', label: 'Watch my changes for (seconds after I do something)', type: 'number', step: 1, min: 1 }],
+    init(rt, o, c, st) {
+      const S = rt.kit.k17sync = { c, last: new Map(), t: 0, act: -99, applying: false, seen: new Set() };
+      const mark = () => { S.act = rt.time; };
+      S.onKey = e => { if (!/^(KeyW|KeyA|KeyS|KeyD|Arrow|ShiftLeft|ShiftRight|Space)/.test(e.code || '')) mark(); };
+      window.addEventListener('keydown', S.onKey, true); window.addEventListener('mousedown', mark, true);
+      // destroyed things (picked-up keys, broken windows)
+      if (!rt.k17origDestroy) { rt.k17origDestroy = rt.destroyObj.bind(rt); rt.destroyObj = function (ob) { const s = rt.kit && rt.kit.k17sync; if (s && rt.net && ob && ob.data && ob.data.id && !ob.cloneOf && !ob._netGone && !ob.netId && rt.time - s.act < (+s.c.after || 6)) K.netSend(rt, '__syncGone', ob.data.id); return rt.k17origDestroy.apply(rt, arguments); }; }
+      // doors
+      if (!K.k17origDoorSet) { K.k17origDoorSet = K.doorSet; K.doorSet = function (rt2, ent, open) { const s = rt2.kit && rt2.kit.k17sync; const before = ent.st.target; const r = K.k17origDoorSet.apply(K, arguments); if (s && rt2.net && !s.applying && ent.st.target !== before && ent.o.data && ent.o.data.id && rt2.time - s.act < (+s.c.after || 6)) K.netSend(rt2, '__syncDoor', [ent.o.data.id, !!open]); return r; }; }
+    },
+    dispose(rt, o, c, st) { const S = rt.kit && rt.kit.k17sync; if (S) { window.removeEventListener('keydown', S.onKey, true); } }
+  });
+  const syncSkip = ob => !ob || ob.destroyed || ob.cloneOf || ob.netId || ob.isPlayer || ob === undefined || !ob.data || !ob.data.id || (ob.data.components || []).some(cc => /^(Door|AIBrain|PlayerController|Spinner|Mover|Lever|SecretPassage|Light|Camera|ParticleSystem|Animator|WorldGen|GrassField|Clock|Lobby|Roles|OnlineSync)$/.test(cc.type)) || ob.tag === 'NetPlayer';
+  const syncById = (rt, id) => { const m = rt.kit.k17syncIdx || (rt.kit.k17syncIdx = new Map()); let o = m.get(id); if (!o || o.destroyed) { o = rt.objects.find(x => x.data && x.data.id === id && !x.cloneOf); if (o) m.set(id, o); } return o; };
+  const syncSig = ob => { const n = ob.node, p = n.position, q = n.quaternion, s = n.scale; return [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3), +s.x.toFixed(2), +s.y.toFixed(2), +s.z.toFixed(2), n.visible ? 1 : 0]; };
+  K.hook('message', (rt, m, d) => {
+    const S = rt.kit && rt.kit.k17sync; if (!S) return;
+    if (m === '__syncGone') { const ob = syncById(rt, d); if (ob && !ob.destroyed) { ob._netGone = true; rt.destroyObj(ob); } }
+    else if (m === '__syncDoor' && Array.isArray(d)) { const ob = syncById(rt, d[0]); const ent = ob && (ob.kitEntries || []).find(e => e.c.type === 'Door'); if (ent) { S.applying = true; try { ent.st.locked = false; K.k17origDoorSet(rt, ent, !!d[1]); } finally { S.applying = false; } } }
+  });
+  K.hook('post', rt => {
+    const S = rt.kit && rt.kit.k17sync, n = rt.net; if (!S || !n) return;
+    // ① others' changes: apply them
+    const vars = (n.tree && n.tree.vars) || {};
+    for (const k in vars) {
+      if (k.charCodeAt(0) !== 95 || k.slice(0, 4) !== '_ob_') continue;
+      const v = vars[k]; if (!v || v.by === n.id || S.seen.has(k + v.t)) continue;
+      const ob = syncById(rt, k.slice(4)); if (!ob || ob.destroyed) continue;
+      const a = v.s, nd = ob.node; S.seen.add(k + v.t);
+      nd.position.set(a[0], a[1], a[2]); nd.quaternion.set(a[3], a[4], a[5], a[6]); nd.scale.set(a[7], a[8], a[9]); nd.visible = !!a[10];
+      if (ob.body) { ob.body.position.set(a[0], a[1], a[2]); ob.body.quaternion.set(a[3], a[4], a[5], a[6]); ob.body.velocity.set(0, 0, 0); if (ob.body.angularVelocity) ob.body.angularVelocity.set(0, 0, 0); }
+      S.last.set(ob, JSON.stringify(syncSig(ob)));
+    }
+    // ② my changes: send what changed since I last did something
+    S.t -= rt.dt || 0.016; if (S.t > 0) return; S.t = 1 / Math.max(1, +S.c.rate || 6);
+    const mine = rt.time - S.act < (+S.c.after || 6), held = rt.k7 && rt.k7.carry && rt.k7.carry.o;
+    for (const ob of rt.objects) {
+      if (syncSkip(ob) || ob.node.parent !== rt.scene) continue;
+      const sig = JSON.stringify(syncSig(ob)), was = S.last.get(ob);
+      if (was === undefined) { S.last.set(ob, sig); continue; }
+      if (was === sig) continue;
+      S.last.set(ob, sig);
+      if (mine || ob === held) K.netSet(rt, '_ob_' + ob.data.id, { s: syncSig(ob), by: n.id, t: Date.now() });
+    }
+  });
   /* ---------- ✋ the item you're holding, shown in your view ---------- */
   K.lookOf = function (rt, o) {
     try { const mr = o.mr; if (!mr) return undefined; const THREE = T(), s = o.node.getWorldScale(new THREE.Vector3()); return { mr: JSON.parse(JSON.stringify(mr)), scale: [Math.abs(s.x), Math.abs(s.y), Math.abs(s.z)] }; } catch (e) { return undefined; }
