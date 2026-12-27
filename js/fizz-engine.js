@@ -699,11 +699,20 @@ function FizzEngineModule(Fizz) {
       case 'cone': g = new THREE.ConeGeometry(0.5, 1, 32); break;
       case 'torus': g = new THREE.TorusGeometry(0.35, 0.15, 16, 48); break;
       case 'ramp': g = rampGeometry(); break;
+      case 'pyramid': g = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1); g.rotateY(Math.PI / 4); g = g.toNonIndexed(); g.computeVertexNormals(); boxProjectUV(g, 1, 1, 1, 1); break;
+      case 'gable': g = gableGeometry(); break;
       case 'image': case 'sprite': case 'pixel3d': g = new THREE.PlaneGeometry(1, 1); break;
       default: g = new THREE.BoxGeometry(1, 1, 1);
     }
     geoCache.set(shape, g);
     return g;
+  }
+  /** a triangular roof: a 1x1 base with the ridge along X at the top */
+  function gableGeometry() {
+    const THREE = T();
+    const a = [-0.5, -0.5, -0.5], b = [0.5, -0.5, -0.5], c = [0.5, -0.5, 0.5], d = [-0.5, -0.5, 0.5], e = [-0.5, 0.5, 0], f = [0.5, 0.5, 0];
+    const tris = [a, b, c, a, c, d, d, c, f, d, f, e, b, a, e, b, e, f, a, d, e, c, b, f];
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tris.flat()), 3)); g.computeVertexNormals(); boxProjectUV(g, 1, 1, 1, 1); return g;
   }
   function rampGeometry() {
     const THREE = T();

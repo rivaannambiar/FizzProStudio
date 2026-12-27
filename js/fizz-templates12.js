@@ -405,7 +405,7 @@ function buildAct1(p, S, common) {
   const story = S('Act 1 story', A1_STORY), hints = S('Act 1 hints', A1_HINTS), brain = S('Grimsby (Act 1)', A1_BRAIN), fan = S('Fan puzzle', A1_FAN), sw = S('Fan switch', A1_SWITCH), lift = S('Balcony platform', A1_LIFT), peek = S('Peek window', A1_WINDOW);
   const zone = (msg, pos, size, once) => B.obj('Zone: ' + msg, [COL({ isTrigger: true }), scr(common.zone, { message: msg, once: once !== false })], { position: pos, scale: size });
   const box = (pos, sz, name) => B.obj(name || 'Box', [MR('cube', '#c79a5a', { pattern: 'planks' }), COL(), RB(4), { type: 'Carryable', throwForce: 13, hold: 1.6, noisy: true }], { position: pos, scale: [sz || 0.9, sz || 0.9, sz || 0.9] });
-  const WALL = '#f2e3c6', GW = '#b5651d', TQ = '#3fb8af';
+  const WALL = '#f2e3c6', GW = '#4a78b5', TQ = '#3fb8af';
   B.light('Sun', [0, 60, 0], 'sun', '#fff1d6', 1.15, 12, { rot: [40, 35, 0] });
   B.obj('Game Rules', [scr(story), scr(hints), scr(common.keeper)]);
   B.obj('Performance', [{ type: 'PerformanceBoost', maxLights: 5, drawDistance: 0, instancing: false, shadowDistance: 0, maxPixelRatio: 0 }]);
@@ -419,7 +419,7 @@ function buildAct1(p, S, common) {
   for (let x = -110; x <= 110; x += 8) B.box('Street Line', [x, 0.06, 0], [3, 0.01, 0.25], '#f2f2f2', null, { noCol: true });
   B.box('Sidewalk N', [0, 0.08, 6.5], [240, 0.12, 3], '#cfc8bb', null, { mr: { pattern: 'tiles', tiling: 0.3 } });
   B.box('Sidewalk S', [0, 0.08, -6.5], [240, 0.12, 3], '#cfc8bb', null, { mr: { pattern: 'tiles', tiling: 0.3 } });
-  for (let x = -100; x <= 100; x += 20) { B.box('Street Lamp', [x, 2.2, 8.3], [0.15, 4.4, 0.15], '#3a3a3a', null, { shape: 'cylinder' }); B.box('Lamp Head', [x, 4.5, 7.9], [0.5, 0.25, 0.9], '#fff3b0', null, { noCol: true, mr: { style: 'glow' } }); }
+  for (let x = -100; x <= 100; x += 20) if (x !== 0) { B.box('Street Lamp', [x, 2.2, 8.3], [0.15, 4.4, 0.15], '#3a3a3a', null, { shape: 'cylinder' }); B.box('Lamp Head', [x, 4.5, 7.9], [0.5, 0.25, 0.9], '#fff3b0', null, { noCol: true, mr: { style: 'glow' } }); }
   // trees along the street, with MISSING posters
   const POSTERS = [['MISSING: Daisy Park, age 9', 'Last seen near Maple Street park, wearing a yellow raincoat. Please call if you have seen her.'], ['MISSING: Leo Varga, age 11', 'Last seen riding his blue bike on Maple Street. Reward for any information.'], ['MISSING: Have you seen me?', 'Owen Fisk, age 10. Last seen walking home from school. The family misses him very much.']];
   [[-12, 8.6], [-4, 8.6], [10, -8.6], [18, 8.6], [-22, -8.6], [28, -8.6], [40, 8.6]].forEach(([x, z], i) => {
@@ -427,37 +427,117 @@ function buildAct1(p, S, common) {
     if (i < 3) B.obj('Missing Poster', [MR('cube', '#fffdf2'), COL(), { type: 'Popup', title: POSTERS[i][0], text: POSTERS[i][1], style: 'paper', prompt: 'Read' }], { position: [x, 1.6, z - Math.sign(z) * 0.3], scale: [0.5, 0.65, 0.04] });
   });
   zone('missing poster', [-12, 1, 7], [3, 2, 3]);
-  // other houses on the street (just for looks)
-  const house = (x, z, w, d, color, roof, face) => { B.box('House', [x, 2.6, z], [w, 5.2, d], color, null, { mr: { pattern: 'bricks', tiling: 0.5 } }); B.box('Roof', [x, 5.9, z], [w + 0.6, 1.4, d + 0.6], roof, null, { shape: 'ramp', rot: [0, face, 0] }); B.box('Door', [x, 1.1, z - Math.sign(z) * (d / 2 + 0.02)], [1.2, 2.2, 0.08], '#6b3d1f', null, { noCol: true }); };
+  // other houses on the street: each on its own lawn, with a driveway, a little fence and a porch
+  const house = (x, z, w, d, color, roof, face) => {
+    const f = Math.sign(z), front = z - f * (d / 2);
+    B.box('House', [x, 2.6, z], [w, 5.2, d], color, null, { mr: { pattern: 'planks', tiling: 0.6 } });
+    B.box('Roof', [x, 6.4, z], [w + 0.8, 2.4, d + 0.8], roof, null, { shape: 'gable', noCol: true, rot: [0, 90, 0] });
+    B.box('Door', [x - w * 0.2, 1.1, front - f * 0.03], [1.2, 2.2, 0.08], '#5a3b22');
+    B.box('Door Overhang', [x - w * 0.2, 2.45, front - f * 0.45], [1.8, 0.12, 0.9], '#ffffff', null, { noCol: true });
+    for (const dx of [0.15, 0.35]) B.box('Window', [x + w * dx, 2.9, front - f * 0.03], [1.2, 1.1, 0.06], '#cfe8ff', null, { noCol: true });
+    B.box('Trim', [x, 5.25, front - f * 0.05], [w + 0.1, 0.18, 0.12], '#ffffff', null, { noCol: true });
+    B.box('Driveway', [x + w / 2 + 1.8, 0.03, (front + Math.sign(z) * 8.1) / 2], [3, 0.06, Math.abs(front - Math.sign(z) * 8.1)], '#bdb6ab', null, { noCol: true });
+    B.box('Front Fence', [x - 1, 0.45, f * 9.7], [w + 1, 0.9, 0.08], '#f4f1ea', null, { mr: { pattern: 'planks', tiling: 2 } });
+    B.box('Path', [x - w * 0.2, 0.03, (front + f * 8.1) / 2], [1.2, 0.05, Math.abs(front - f * 8.1)], '#c2a77c', null, { noCol: true });
+  };
   house(-34, 18, 10, 9, '#e9c46a', '#8a3b2b', 0); house(-56, 18, 9, 9, '#a8dadc', '#3d405b', 0); house(28, 18, 11, 9, '#f4a6a6', '#6d4c41', 0); house(50, 18, 10, 9, '#cdb4db', '#5a3d6b', 0);
   house(-34, -22, 10, 9, '#f1faee', '#457b9d', 180); house(30, -22, 11, 9, '#ffe8c2', '#a0522d', 180); house(52, -22, 10, 9, '#b7e4c7', '#2d6a4f', 180);
+  for (let x = -90; x <= 90; x += 20) { B.box('Street Lamp', [x + 10, 2.2, -8.3], [0.15, 4.4, 0.15], '#3a3a3a', null, { shape: 'cylinder' }); B.box('Lamp Head', [x + 10, 4.5, -7.9], [0.5, 0.25, 0.9], '#fff3b0', null, { noCol: true, mr: { style: 'glow' } }); }
   [[-20, -3, '#e63946'], [14, 3, '#457b9d'], [36, -3, '#f4a261']].forEach(([x, z, c]) => { B.box('Car', [x, 0.7, z], [4, 1, 1.9], c, null, { mr: { style: 'shiny' } }); B.box('Car Top', [x - 0.3, 1.45, z], [2.2, 0.6, 1.7], c, null, { mr: { style: 'shiny' } }); for (const [dx, dz] of [[-1.3, -0.95], [1.3, -0.95], [-1.3, 0.95], [1.3, 0.95]]) B.box('Wheel', [x + dx, 0.35, z + dz], [0.7, 0.25, 0.7], '#222', null, { shape: 'cylinder', rot: [90, 0, 0], noCol: true }); });
 
-  // ===== YOUR HOUSE (the turquoise one) =====
-  B.room('Your House', -5, 5, 12, 22, 0.1, 3, TQ, { s: [{ c: 0, w: 1.6, h: 2.3, b: 0 }, { c: -3, w: 1.6, h: 1.1, b: 1 }, { c: 3, w: 1.6, h: 1.1, b: 1 }], e: [{ c: 17, w: 1.6, h: 2.3, b: 0 }] }, { floor: '#c9a77c', wallX: { mr: { pattern: 'planks', tiling: 0.6 } } });
-  B.box('Your Roof', [0, 3.9, 17], [11, 1.4, 11], '#2a6f6a', null, { shape: 'ramp', rot: [0, 0, 0] });
-  B.box('Porch Step', [0, 0.12, 11.3], [2.4, 0.2, 1.2], '#a8a29a');
-  B.box('Couch', [-3, 0.55, 20.5], [3, 0.8, 1], '#6b8f71'); B.box('Couch Back', [-3, 1.1, 21.1], [3, 0.8, 0.3], '#5a7a60');
-  B.obj('Old TV', [MR('cube', '#2b2d42', { style: 'shiny' }), COL(), RB(5), { type: 'Carryable', throwForce: 15, hold: 1.4, noisy: true }], { position: [3, 0.6, 20.8], scale: [0.9, 0.7, 0.6] });
-  B.box('TV Screen', [3, 0.62, 20.48], [0.75, 0.5, 0.02], '#8ecae6', null, { noCol: true, mr: { style: 'glow' } });
-  B.box('Your Bed', [3.6, 0.4, 14], [1.6, 0.5, 2.4], '#ffb4a2'); B.box('Pillow', [3.6, 0.75, 13.2], [1.2, 0.2, 0.5], '#ffffff', null, { noCol: true });
-  B.box('Bookshelf', [-4.6, 1, 16], [0.4, 2, 2], '#8a5a3c');
-  B.obj('Family Photo', [MR('cube', '#ffe8c2'), COL(), { type: 'Popup', title: 'Moving day', text: 'You and Mum in front of the new house on Maple Street. The house across the street already looked… strange.', style: 'paper', prompt: 'Look' }], { position: [-4.75, 1.6, 18.5], scale: [0.05, 0.4, 0.55] });
-  B.light('Home Lamp', [0, 2.6, 17], 'point', '#ffe8c2', 1, 10);
-  box([-2, 0.6, 14]);
-  // garage with more boxes
-  B.room('Garage', 5, 11, 12, 22, 0.1, 3, '#d8d1c5', { s: [{ c: 8, w: 5, h: 2.6, b: 0 }], w: [{ c: 17, w: 1.6, h: 2.3, b: 0 }] }, { floor: '#9a9a9a', floorPattern: 'tiles' });
-  box([7, 0.6, 20]); box([9, 0.6, 20]); box([8, 1.5, 20.2], 0.8);
-  B.box('Workbench', [10.3, 0.5, 16], [1, 1, 3], '#8a5a3c');
-  B.spot('CaughtSpot', [0, 1.5, 9]); B.spot('WakeSpot', [0, 1.5, 9.5]);
+  // ===== YOUR HOUSE: a two-storey cyan house with a red roof and white trim =====
+  const CY = '#4fc3d9', TRIM = '#ffffff', RED = '#c0392b', Y1 = 3.3;
+  const plank = { mr: { pattern: 'planks', tiling: 0.6 } };
+  // ground floor: front faces the street (z = 11). Front door at x = 0, big living room window at x = 3.5
+  B.wall('Your House Wall', 'x', -6, 6, 11, 0.1, 3.1, 0.25, CY, [{ c: -4, w: 1, h: 1, b: 1.2 }, { c: 0, w: 1.4, h: 2.3, b: 0 }, { c: 3.5, w: 3, h: 1.5, b: 0.9 }], plank);
+  B.wall('Your House Wall', 'x', -6, 6, 23, 0.1, 3.1, 0.25, CY, [{ c: -3, w: 1.2, h: 1, b: 1.2 }, { c: 4, w: 0.8, h: 0.8, b: 1.5 }], plank);
+  B.wall('Your House Wall', 'z', 11, 23, -6, 0.1, 3.1, 0.25, CY, [{ c: 15, w: 1.2, h: 2.3, b: 0 }, { c: 20.5, w: 1.2, h: 1, b: 1.2 }], plank);
+  B.wall('Your House Wall', 'z', 11, 23, 6, 0.1, 3.1, 0.25, CY, [{ c: 14.5, w: 1.2, h: 1.2, b: 1 }, { c: 20.5, w: 1, h: 1, b: 1.2 }], plank);
+  B.box('Your Floor', [0, 0.02, 17], [12, 0.12, 12], '#c9a77c', null, { mr: { pattern: 'planks', tiling: 0.5 } });
+  B.obj('Living Room Window', [MR('cube', '#cfe8ff', { opacity: 0.35 }), COL()], { position: [3.5, 1.65, 11], scale: [3, 1.5, 0.05] });
+  B.obj('Front Door', [MR('cube', '#7a3e1d'), COL(), { type: 'Door', kind: 'swing', hinge: 'left', away: true, sound: 'creak' }], { position: [0, 1.25, 11], scale: [1.4, 2.3, 0.1] });
+  B.box('Door Overhang', [0, 2.7, 10.4], [2.2, 0.14, 1.2], TRIM, null, { noCol: true }); for (const x of [-0.95, 0.95]) B.box('Overhang Post', [x, 1.35, 9.9], [0.12, 2.6, 0.12], TRIM, null, { noCol: true });
+  B.box('Porch Step', [0, 0.12, 10.4], [2.4, 0.2, 1.1], '#a8a29a');
+  // inside: living room (east), the stair hall + storeroom (west), kitchen (back left) and bathroom (back right)
+  B.wall('Inner Wall', 'z', 11, 18, -2, 0.1, 3.1, 0.15, '#f6efe2', [{ c: 16.6, w: 1.4, h: 2.3, b: 0 }, { c: 12.4, w: 1.2, h: 2.2, b: 0 }]);
+  B.wall('Inner Wall', 'x', -6, 6, 18, 0.1, 3.1, 0.15, '#f6efe2', [{ c: -4.3, w: 1.4, h: 2.3, b: 0 }, { c: 0.2, w: 1.4, h: 2.3, b: 0 }, { c: 4.2, w: 1.2, h: 2.3, b: 0 }]);
+  B.wall('Inner Wall', 'z', 18, 23, 2.2, 0.1, 3.1, 0.15, '#dfeef0');
+  // living room
+  B.box('Couch', [2.6, 0.45, 17.2], [3, 0.6, 1], '#6a994e'); B.box('Couch Back', [2.6, 0.95, 17.65], [3, 0.8, 0.25], '#6a994e'); for (const x of [1.25, 3.95]) B.box('Couch Arm', [x, 0.7, 17.2], [0.3, 0.6, 1], '#f28f3b'); for (const x of [1.95, 3.25]) B.box('Cushion', [x, 0.8, 17.05], [1.1, 0.18, 0.7], '#f28f3b', null, { noCol: true });
+  B.box('Coffee Table', [2.6, 0.38, 15.4], [1.8, 0.1, 0.9], '#7a4a2a'); for (const [dx, dz] of [[-0.8, -0.35], [0.8, -0.35], [-0.8, 0.35], [0.8, 0.35]]) B.box('Table Leg', [2.6 + dx, 0.18, 15.4 + dz], [0.08, 0.36, 0.08], '#5a3b22', null, { noCol: true });
+  B.box('Footstool', [0.4, 0.22, 15.2], [0.6, 0.4, 0.6], '#52b788', null, { shape: 'cylinder' });
+  B.box('TV Cabinet', [5.55, 0.35, 15], [0.7, 0.7, 1.8], '#8a5a3c');
+  B.obj('Old TV', [MR('cube', '#2b2d42', { style: 'shiny' }), COL(), RB(5), { type: 'Carryable', throwForce: 15, hold: 1.4, noisy: true }], { position: [5.5, 1.05, 15], scale: [0.6, 0.7, 0.9] });
+  B.box('TV Screen', [5.18, 1.07, 15], [0.02, 0.5, 0.75], '#8ecae6', null, { noCol: true, mr: { style: 'glow' } });
+  B.box('Shelves', [5.7, 1.3, 12.6], [0.45, 2.4, 1.6], '#8a5a3c', null, { mr: { pattern: 'stripes' } });
+  B.obj('Red Radio', [MR('cube', '#e63946', { style: 'shiny' }), COL(), { type: 'Popup', title: 'The radio', text: '*crackle* …and in local news, another child reported missing near Maple Street… police are asking… *bzzzt*', style: 'paper', prompt: 'Listen' }], { position: [5.6, 1.62, 12.6], scale: [0.35, 0.25, 0.55] });
+  B.box('Phone Table', [-1.4, 0.45, 13.8], [0.6, 0.9, 0.6], '#8a5a3c'); B.obj('Blue Telephone', [MR('cube', '#3a86ff', { style: 'shiny' }), COL(), { type: 'Popup', title: 'The telephone', text: 'A dial tone. Nobody to call yet. You only moved in yesterday.', style: 'paper', prompt: 'Pick up' }], { position: [-1.4, 1, 13.8], scale: [0.35, 0.15, 0.25] });
+  for (const [x, z, rot] of [[5.85, 16.8, 90], [1.2, 17.88, 0]]) B.box('Painting', [x, 1.9, z], [0.9, 0.7, 0.04], ['#e9c46a', '#e76f51'][x > 5 ? 0 : 1], null, { noCol: true, rot: [0, rot, 0], mr: { style: 'shiny' } });
+  B.box('Lamp Stand', [4.6, 0.75, 17.3], [0.1, 1.5, 0.1], '#3a3a3a', null, { shape: 'cylinder' }); B.box('Lamp Shade', [4.6, 1.6, 17.3], [0.6, 0.45, 0.6], '#ffe8c2', null, { shape: 'cone', noCol: true, mr: { style: 'glow' } });
+  B.obj('Family Photo', [MR('cube', '#ffe8c2'), COL(), { type: 'Popup', title: 'Moving day', text: 'You and Mum in front of the new house on Maple Street. The house across the street already looked… strange.', style: 'paper', prompt: 'Look' }], { position: [-1.9, 1.6, 15], scale: [0.05, 0.4, 0.55] });
+  B.light('Home Lamp', [2, 2.7, 15], 'point', '#ffe8c2', 1, 10);
+  // the stairs up, with the storeroom underneath
+  B.stairs('Your Stairs', -3.6, 0.1, 12.3, Y1, 17.4, 1.2, '#8a5a3c');
+  B.wall('Storeroom Wall', 'z', 13, 17.4, -4.25, 0.1, 1.6, 0.12, '#e9e2d6', [{ c: 16, w: 0.8, h: 1.3, b: 0 }]);
+  B.box('Storeroom Shelf', [-5.6, 0.9, 15.5], [0.6, 1.8, 2.5], '#8a5a3c'); box([-5.3, 0.6, 13.2]); box([-4.9, 0.6, 17.4], 0.7);
+  // kitchen
+  B.box('Kitchen Counter', [-2.2, 0.5, 22.4], [7, 1, 0.9], '#e9e2d6'); B.box('Counter Top', [-2.2, 1.02, 22.4], [7.1, 0.06, 1], '#adb5bd', null, { noCol: true });
+  B.box('Fridge', [1.4, 1.1, 22.3], [1, 2.2, 0.9], '#f8f9fa', null, { mr: { style: 'shiny' } }); B.box('Stove', [-4.6, 0.5, 22.4], [0.9, 1, 0.9], '#495057', null, { mr: { style: 'metal' } });
+  B.box('Kitchen Table', [-2.4, 0.75, 20], [1.6, 0.08, 1.1], '#a0692e'); B.box('Table Leg', [-2.4, 0.37, 20], [0.15, 0.74, 0.15], '#7a4f22');
+  // bathroom
+  B.box('Bathtub', [4.6, 0.35, 22.1], [2.2, 0.7, 1.1], '#ffffff', null, { mr: { style: 'shiny' } }); B.box('Toilet', [5.4, 0.35, 19], [0.6, 0.7, 0.7], '#ffffff'); B.box('Sink', [2.8, 0.85, 18.6], [0.6, 0.2, 0.45], '#ffffff'); B.box('Mirror', [2.32, 1.6, 19.6], [0.04, 0.7, 0.6], '#cfe8ff', null, { noCol: true, mr: { style: 'shiny' } });
+  // upstairs: smaller than the ground floor; a landing, the kids' bedroom and your parents' bedroom
+  const yslab = (x0, x1, z0, z1, col) => B.box('Upstairs Floor', [(x0 + x1) / 2, Y1 - 0.1, (z0 + z1) / 2], [x1 - x0, 0.2, z1 - z0], col || '#b08a5a', null, { mr: { pattern: 'planks', tiling: 0.5 } });
+  yslab(-6, -4.2, 11, 23); yslab(-3, 6, 11, 23); yslab(-4.2, -3, 17.4, 23); yslab(-4.2, -3, 11, 12.3);
+  // a white ceiling for downstairs, and red roof tiles on the ledge around the upstairs
+  const ceil = (x0, x1, z0, z1) => B.box('Ceiling', [(x0 + x1) / 2, Y1 - 0.215, (z0 + z1) / 2], [x1 - x0, 0.02, z1 - z0], '#fbf7ef', null, { noCol: true });
+  ceil(-5.9, -4.2, 11.1, 22.9); ceil(-3, 5.9, 11.1, 22.9); ceil(-4.2, -3, 17.4, 22.9); ceil(-4.2, -3, 11.1, 12.3);
+  const ledge = (x0, x1, z0, z1) => B.box('Roof Ledge', [(x0 + x1) / 2, Y1 + 0.02, (z0 + z1) / 2], [x1 - x0, 0.04, z1 - z0], RED, null, { noCol: true, mr: { pattern: 'tiles', tiling: 0.5 } });
+  ledge(-6.1, 6.1, 10.9, 12); ledge(-6.1, 6.1, 22.1, 23.1); ledge(-6.1, -4.7, 12, 22.1); ledge(4.7, 6.1, 12, 22.1);
+  const UW = (a, b, k, ax, holes) => B.wall('Upstairs Wall', ax, a, b, k, Y1, 2.8, 0.22, CY, holes, plank);
+  UW(-4.6, 4.6, 12.1, 'x', [{ c: 2, w: 0.8, h: 0.8, b: 1.2 }]); UW(-4.6, 4.6, 22, 'x', [{ c: -2, w: 1.2, h: 1, b: 1 }]); UW(12.1, 22, -4.6, 'z', [{ c: 19, w: 1, h: 1, b: 1 }]); UW(12.1, 22, 4.6, 'z', [{ c: 17, w: 1.6, h: 1.2, b: 0.9 }]);
+  B.wall('Upstairs Inner', 'z', 12.1, 22, -2.4, Y1, 2.8, 0.12, '#f6efe2', [{ c: 18.4, w: 1.1, h: 2.2, b: 0 }, { c: 14, w: 1.1, h: 2.2, b: 0 }]);
+  B.wall('Upstairs Inner', 'x', -2.4, 4.6, 17.1, Y1, 2.8, 0.12, '#f6efe2');
+  B.box('Upstairs Ceiling', [0, Y1 + 2.9, 17.05], [9.4, 0.2, 10.1], '#f6efe2');
+  // the kids' bedroom (back): your room
+  B.box('Your Bed', [3.4, Y1 + 0.35, 20.6], [1.6, 0.5, 2.4], '#ffb4a2'); B.box('Pillow', [3.4, Y1 + 0.7, 21.5], [1.2, 0.2, 0.5], '#ffffff', null, { noCol: true });
+  B.box('Desk', [-1.3, Y1 + 0.75, 21.4], [1.6, 0.08, 0.8], '#a0692e'); B.box('Toy Box', [0.6, Y1 + 0.35, 17.6], [1, 0.7, 0.6], '#ffd166'); B.box('Rug', [1, Y1 + 0.02, 19.6], [2.4, 0.02, 1.8], '#9b5de5', null, { noCol: true, mr: { pattern: 'dots' } });
+  // your parents' bedroom (front), with the little square window
+  B.box('Big Bed', [1.8, Y1 + 0.35, 14.7], [2.2, 0.5, 2.4], '#457b9d'); B.box('Pillows', [1.8, Y1 + 0.7, 15.7], [1.9, 0.2, 0.45], '#ffffff', null, { noCol: true });
+  B.box('Wardrobe', [4.1, Y1 + 1.1, 13.3], [0.8, 2.2, 1.6], '#6b4a2f'); B.box('Bedside Table', [0.2, Y1 + 0.3, 15.9], [0.5, 0.6, 0.5], '#8a5a3c');
+  B.light('Upstairs Lamp', [1, Y1 + 2.5, 17], 'point', '#ffe8c2', 0.7, 9);
+  // the roofs: a red pyramid on top, little gabled roofs on the bits that stick out, an antenna
+  B.box('Your Roof', [0, Y1 + 2.9 + 1.4, 17.05], [10.2, 2.8, 10.9], RED, null, { shape: 'pyramid', mr: { pattern: 'tiles', tiling: 0.4 } });
+  B.box('Front Bump', [-2.8, Y1 + 1.2, 11.55], [2, 2.4, 0.9], CY, null, plank); B.box('Front Bump Roof', [-2.8, Y1 + 2.8, 11.5], [2.4, 0.9, 1.1], RED, null, { shape: 'gable', noCol: true, rot: [0, 90, 0] });
+  B.box('Side Bump', [5.15, Y1 + 1.1, 19.5], [0.9, 2.2, 2.4], CY, null, plank); B.box('Side Bump Roof', [5.2, Y1 + 2.6, 19.5], [1, 0.9, 2.8], RED, null, { shape: 'gable', noCol: true });
+  B.box('Antenna', [0.6, Y1 + 5.8, 17], [0.06, 1.6, 0.06], '#adb5bd', null, { noCol: true }); B.box('Antenna Bar', [0.6, Y1 + 6.4, 17], [1.2, 0.05, 0.05], '#adb5bd', null, { noCol: true }); B.box('Antenna Bar', [0.6, Y1 + 6.1, 17], [0.8, 0.05, 0.05], '#adb5bd', null, { noCol: true });
+  // white trim on the corners and along the floors
+  for (const [x, z] of [[-6, 11], [6, 11], [-6, 23], [6, 23]]) B.box('Trim', [x, 1.65, z], [0.3, 3.3, 0.3], TRIM, null, { noCol: true });
+  B.box('Trim', [0, 3.2, 10.86], [12.3, 0.2, 0.08], TRIM, null, { noCol: true }); B.box('Trim', [0, Y1 + 2.8, 12], [9.5, 0.18, 0.1], TRIM, null, { noCol: true });
+  // the yard: an old white picket fence, a dirt path, mailbox, bins and a leaning streetlight
+  B.box('Picket Fence', [-5.25, 0.5, 9.6], [7.5, 1, 0.08], '#f4f1ea', null, { mr: { pattern: 'planks', tiling: 2 } }); B.box('Picket Fence', [5.25, 0.5, 9.6], [7.5, 1, 0.08], '#f4f1ea', null, { mr: { pattern: 'planks', tiling: 2 } });
+  for (const x of [-9, 9]) B.box('Picket Fence', [x, 0.5, 17.3], [0.08, 1, 15.4], '#f4f1ea', null, { mr: { pattern: 'planks', tiling: 2 } });
+  B.box('Picket Fence', [0, 0.5, 25], [18, 1, 0.08], '#f4f1ea', null, { mr: { pattern: 'planks', tiling: 2 } });
+  [[-6.2, 9.65, 14], [3.4, 9.7, -11], [8.95, 13, 9], [-8.9, 21, -16]].forEach(([x, z, tilt], i) => B.box('Loose Picket', [x, 0.5, z], [0.14, 1.1, 0.05], '#e9e4d8', null, { noCol: true, rot: [i > 1 ? 0 : tilt, i > 1 ? 90 : 0, i > 1 ? tilt : 0] }));
+  B.box('Dirt Path', [0, 0.03, 9.2], [1.6, 0.05, 2.4], '#9c7a54', null, { noCol: true });
+  B.box('Mailbox Post', [-2.4, 0.55, 8.9], [0.12, 1.1, 0.12], '#5a3b22'); B.box('Mailbox', [-2.4, 1.2, 8.9], [0.35, 0.35, 0.6], '#3d5a80', null, { mr: { style: 'shiny' } });
+  B.box('Trash Bin', [2.5, 0.5, 9], [0.65, 1, 0.65], '#2d6a4f'); B.box('Trash Bin', [3.3, 0.5, 9], [0.65, 1, 0.65], '#495057');
+  B.box('Leaning Streetlight', [6, 2.2, 8.9], [0.15, 4.4, 0.15], '#3a3a3a', null, { shape: 'cylinder', rot: [0, 0, -12] }); B.box('Lamp Head', [6.5, 4.4, 8.6], [0.5, 0.25, 0.9], '#fff3b0', null, { noCol: true, mr: { style: 'glow' }, rot: [0, 0, -12] });
+  // the little wooden porch on the side, up to the electrical box
+  B.box('Side Porch', [-7.2, 0.25, 15], [2.2, 0.3, 3], '#a0692e', null, { mr: { pattern: 'planks' } });
+  B.obj('Electrical Box', [MR('cube', '#6c757d', { style: 'metal' }), COL(), { type: 'Popup', title: 'Electrical box', text: 'DANGER! HIGH VOLTAGE. Someone has scratched a little drawing on it: a house with a red door.', style: 'paper', prompt: 'Look' }], { position: [-6.2, 1.4, 16.2], scale: [0.25, 0.8, 0.6] });
+  // the driveway on the right
+  B.box('Driveway', [7.6, 0.03, 15], [2.6, 0.06, 14], '#bdb6ab', null, { noCol: true });
+  box([7.6, 0.6, 19]); box([7.4, 0.6, 20.2]); box([7.6, 1.5, 19.6], 0.8);
+  B.spot('CaughtSpot', [0, 1.5, 8.6]); B.spot('WakeSpot', [0, 1.5, 8.8]);
 
   // ===== MR. GRIMSBY'S HOUSE =====
   const H0 = 0.1, H1 = 3.3, H2 = 6.5;
   // ground floor walls: front door at x=-2, peek window at x=4
-  B.wall('Grimsby Wall', 'x', -8, 8, -14, H0, 3.2, 0.3, GW, [{ c: -2, w: 1.6, h: 2.4, b: 0 }, { c: 4, w: 2, h: 1.4, b: 1 }], { mr: { pattern: 'bricks', tiling: 0.5 } });
-  B.wall('Grimsby Wall', 'x', -8, 8, -28, H0, 3.2, 0.3, GW, [], { mr: { pattern: 'bricks', tiling: 0.5 } });
-  B.wall('Grimsby Wall', 'z', -28, -14, -8, H0, 3.2, 0.3, GW, [], { mr: { pattern: 'bricks', tiling: 0.5 } });
-  B.wall('Grimsby Wall', 'z', -28, -14, 8, H0, 3.2, 0.3, GW, [{ c: -24, w: 1.4, h: 1.3, b: 1 }], { mr: { pattern: 'bricks', tiling: 0.5 } });
+  B.wall('Grimsby Wall', 'x', -8, 8, -14, H0, 3.2, 0.3, GW, [{ c: -2, w: 1.6, h: 2.4, b: 0 }, { c: 4, w: 2, h: 1.4, b: 1 }], { mr: { pattern: 'planks', tiling: 0.6 } });
+  B.wall('Grimsby Wall', 'x', -8, 8, -28, H0, 3.2, 0.3, GW, [{ c: 3.5, w: 1.4, h: 2.3, b: 0 }], { mr: { pattern: 'planks', tiling: 0.6 } });
+  B.wall('Grimsby Wall', 'z', -28, -14, -8, H0, 3.2, 0.3, GW, [], { mr: { pattern: 'planks', tiling: 0.6 } });
+  B.wall('Grimsby Wall', 'z', -28, -14, 8, H0, 3.2, 0.3, GW, [{ c: -24, w: 1.4, h: 1.3, b: 1 }], { mr: { pattern: 'planks', tiling: 0.6 } });
   B.box('Grimsby Floor', [1.5, 0.05, -21], [13, 0.1, 14], '#7a5230', null, { mr: { pattern: 'planks', tiling: 0.5 } });
   B.box('Grimsby Floor', [-6.5, 0.05, -24.5], [3, 0.1, 7], '#7a5230', null, { mr: { pattern: 'planks', tiling: 0.5 } });
   B.obj('Peek Glass', [MR('cube', '#9fd8ff', { opacity: 0.35 }), COL()], { position: [4, 1.8, -14], scale: [2, 1.4, 0.06] });
@@ -487,10 +567,10 @@ function buildAct1(p, S, common) {
   const slab = (n, x0, x1, z0, z1, y) => B.box(n, [(x0 + x1) / 2, y - 0.1, (z0 + z1) / 2], [x1 - x0, 0.2, z1 - z0], '#7a5230', null, { mr: { pattern: 'planks', tiling: 0.5 } });
   slab('Upstairs Floor', -8, 8, -25.6, -14, H1); slab('Upstairs Floor', -8, -1.8, -28, -25.6, H1); slab('Upstairs Floor', 5.2, 8, -28, -25.6, H1);
   // upstairs walls: front window above the porch (x=-2), east door onto the balcony platform
-  B.wall('Grimsby Wall Up', 'x', -8, 8, -14, H1, 3.2, 0.3, GW, [{ c: -2, w: 1.8, h: 2.3, b: 0.15 }], { mr: { pattern: 'bricks', tiling: 0.5 } });
-  B.wall('Grimsby Wall Up', 'x', -8, 8, -28, H1, 3.2, 0.3, GW, [], { mr: { pattern: 'bricks', tiling: 0.5 } });
-  B.wall('Grimsby Wall Up', 'z', -28, -14, -8, H1, 3.2, 0.3, GW, [], { mr: { pattern: 'bricks', tiling: 0.5 } });
-  B.wall('Grimsby Wall Up', 'z', -28, -14, 8, H1, 3.2, 0.3, GW, [{ c: -17, w: 1.6, h: 2.4, b: 0 }], { mr: { pattern: 'bricks', tiling: 0.5 } });
+  B.wall('Grimsby Wall Up', 'x', -8, 8, -14, H1, 3.2, 0.3, GW, [{ c: -2, w: 1.8, h: 2.3, b: 0.15 }], { mr: { pattern: 'planks', tiling: 0.6 } });
+  B.wall('Grimsby Wall Up', 'x', -8, 8, -28, H1, 3.2, 0.3, GW, [], { mr: { pattern: 'planks', tiling: 0.6 } });
+  B.wall('Grimsby Wall Up', 'z', -28, -14, -8, H1, 3.2, 0.3, GW, [], { mr: { pattern: 'planks', tiling: 0.6 } });
+  B.wall('Grimsby Wall Up', 'z', -28, -14, 8, H1, 3.2, 0.3, GW, [{ c: -17, w: 1.6, h: 2.4, b: 0 }], { mr: { pattern: 'planks', tiling: 0.6 } });
   B.obj('Upstairs Window', [MR('cube', '#9fd8ff', { opacity: 0.35 }), COL(), { type: 'Breakable', strength: 4, pieces: 12, sound: 'glassbreak', loud: 3, message: 'upstairs window broke' }], { position: [-2, H1 + 1.3, -14], scale: [1.8, 2.3, 0.06] });
   // fan room (front left): walls
   B.wall('Fan Room Wall', 'x', -8, 2, -20.5, H1, 3.2, 0.2, WALL, [{ c: 0.5, w: 1.4, h: 2.3, b: 0 }]);
@@ -518,7 +598,14 @@ function buildAct1(p, S, common) {
   B.light('Upstairs Lamp', [3, H1 + 2.9, -20], 'point', '#ffd8a8', 0.9, 10);
   // roof of the upstairs, the attic on top (only reachable with the platform)
   slab('Roof', -8, 2.5, -28, -14, H2 + 0.05); slab('Roof', 4, 8, -28, -14, H2 + 0.05); slab('Roof', 2.5, 4, -28, -16.4, H2 + 0.05); slab('Roof', 2.5, 4, -15, -14, H2 + 0.05); B.box('Roof Ledge', [0, H2 + 0.25, -14], [16.4, 0.3, 0.3], '#5a2e0e');
-  B.room('Attic', 2.5, 8, -21, -15, H2 + 0.05, 2.6, '#8d6e63', { e: [{ c: -17, w: 1.6, h: 2.2, b: 0 }] }, { noFloor: true, wallX: { mr: { pattern: 'planks' } } });
+  B.room('Attic', 2.5, 8, -21, -15, H2 + 0.05, 2.6, '#e8d5b0', { e: [{ c: -17, w: 1.6, h: 2.2, b: 0 }] }, { noFloor: true, wallX: { mr: { pattern: 'stripes', tiling: 0.4 } } });
+  // the attic is Toby's old room: beige wallpaper, a little bed, toys
+  B.box('Little Bed', [7, H2 + 0.3, -19.9], [1.2, 0.4, 2], '#f4a261'); B.box('Little Pillow', [7, H2 + 0.58, -20.6], [0.9, 0.15, 0.4], '#ffffff', null, { noCol: true });
+  B.box('Toy Blocks', [3.2, H2 + 0.2, -20.3], [0.3, 0.3, 0.3], '#e63946'); B.box('Toy Blocks', [3.55, H2 + 0.2, -20.4], [0.3, 0.3, 0.3], '#ffd166'); B.box('Toy Blocks', [3.35, H2 + 0.5, -20.35], [0.3, 0.3, 0.3], '#3a86ff');
+  B.box('Toy Train', [6.6, H2 + 0.15, -16.4], [0.8, 0.25, 0.3], '#2a9d8f'); B.box('Rocking Horse', [3.3, H2 + 0.45, -17.9], [0.3, 0.7, 0.9], '#b5651d');
+  B.obj('Crayon Drawing', [MR('cube', '#ffffff'), COL(), { type: 'Popup', title: 'A crayon drawing', text: 'A stick man with a mustache, holding the hand of a little stick boy. Written in wobbly letters: ME AND DAD. Someone has scribbled over the boy in black crayon.', style: 'paper', prompt: 'Look' }], { position: [5.5, H2 + 1.5, -20.86], scale: [0.7, 0.5, 0.03] });
+  B.box('Attic Outside', [5.25, H2 + 1.35, -21.16], [5.8, 2.7, 0.06], GW, null, { noCol: true, mr: { pattern: 'planks', tiling: 0.6 } }); B.box('Attic Outside', [5.25, H2 + 1.35, -14.84], [5.8, 2.7, 0.06], GW, null, { noCol: true, mr: { pattern: 'planks', tiling: 0.6 } }); B.box('Attic Outside', [2.34, H2 + 1.35, -18], [0.06, 2.7, 6.4], GW, null, { noCol: true, mr: { pattern: 'planks', tiling: 0.6 } });
+  B.box('Attic Roof', [5.25, H2 + 3.35, -18], [6.4, 1.5, 7], '#6d4c41', null, { shape: 'gable', noCol: true, rot: [0, 90, 0], mr: { pattern: 'tiles', tiling: 0.4 } });
   B.box('Attic Table', [4.5, H2 + 0.9, -19.5], [1.6, 0.1, 1], '#8a5a3c'); B.box('Table Leg', [4.5, H2 + 0.45, -19.5], [0.2, 0.9, 0.2], '#6b3d1f');
   B.obj('RedKey', [MR('cylinder', '#e63946', { style: 'shiny' }), { type: 'Item', name: 'Red Key', icon: '🔑', pickup: 'interact', goes: 'inventory', desc: 'Opens the red door', message: 'got red key', sound: 'coin' }], { position: [4.5, H2 + 1.05, -19.5], scale: [0.13, 0.3, 0.13], rotation: [0, 0, 90] });
   B.light('Attic Bulb', [4.5, H2 + 2.3, -18], 'point', '#ffcf6b', 0.9, 7);
@@ -541,6 +628,29 @@ function buildAct1(p, S, common) {
   B.obj('Zone: reached ball', [COL({ isTrigger: true }), scr(common.zone, { message: 'reached ball', once: true })], { position: [5.5, 1, -4], scale: [4, 2, 4] });
   B.obj('Ball', [MR('sphere', '#ff4f5a', { style: 'shiny', pattern: 'stripes' }), COL({ shape: 'sphere' })], { position: [-14, 0.4, 5], scale: [0.6, 0.6, 0.6] });
   B.spot('BallStop', [5.5, 0.4, -4.5]);
+  // the outside of his house: white trim, the red window, the bit upstairs that sticks out, a ladder at the back
+  for (const [x, z] of [[-8, -14], [8, -14], [-8, -28], [8, -28]]) B.box('Grimsby Trim', [x, H2 / 2, z], [0.4, H2, 0.4], '#ffffff', null, { noCol: true });
+  B.box('Grimsby Trim', [0, H1, -13.82], [16.4, 0.22, 0.1], '#ffffff', null, { noCol: true }); B.box('Grimsby Trim', [0, H2, -13.82], [16.4, 0.22, 0.1], '#ffffff', null, { noCol: true });
+  B.box('Red Window Frame', [5, H1 + 1.5, -13.8], [1.4, 1.4, 0.08], '#d62828', null, { noCol: true, mr: { style: 'shiny' } }); B.box('Red Window Glass', [5, H1 + 1.5, -13.75], [1.05, 1.05, 0.04], '#3b1d2a', null, { noCol: true });
+  B.box('Window Frame', [-5, H1 + 1.5, -13.8], [1.4, 1.4, 0.08], '#ffffff', null, { noCol: true }); B.box('Window Glass', [-5, H1 + 1.5, -13.75], [1.05, 1.05, 0.04], '#1d3557', null, { noCol: true });
+  B.box('Overhang Room', [-8.75, H1 + 1.3, -21], [1.5, 2.6, 6], GW, null, { mr: { pattern: 'planks', tiling: 0.6 } }); B.box('Overhang Roof', [-8.75, H1 + 3, -21], [2, 0.9, 6.6], '#6d4c41', null, { shape: 'gable', noCol: true });
+  for (const z of [-23.6, -18.4]) B.box('Overhang Beam', [-9.2, H1 / 2, z], [0.2, H1, 0.2], '#6b4a2f', null, { noCol: true });
+  // the back: bedroom, bathroom and workshop (one storey), a ladder to its roof and another up to the main roof
+  B.wall('Back Rooms Wall', 'x', -8, 8, -34, H0, 3.2, 0.3, GW, [{ c: -4, w: 1.3, h: 1.1, b: 1 }, { c: 5.5, w: 1.3, h: 1.1, b: 1 }], { mr: { pattern: 'planks', tiling: 0.6 } });
+  B.wall('Back Rooms Wall', 'z', -34, -28, -8, H0, 3.2, 0.3, GW, [{ c: -31, w: 1.2, h: 1, b: 1.1 }], { mr: { pattern: 'planks', tiling: 0.6 } }); B.wall('Back Rooms Wall', 'z', -34, -28, 8, H0, 3.2, 0.3, GW, [], { mr: { pattern: 'planks', tiling: 0.6 } });
+  B.wall('Back Rooms Inner', 'z', -34, -28, 0, H0, 3.2, 0.15, WALL, [{ c: -31, w: 1.2, h: 2.3, b: 0 }]); B.wall('Back Rooms Inner', 'z', -34, -28, 2.8, H0, 3.2, 0.15, '#cde4e8', [{ c: -31, w: 1.1, h: 2.3, b: 0 }]);
+  B.box('Back Rooms Floor', [0, 0.05, -31], [16, 0.1, 6], '#7a5230', null, { mr: { pattern: 'planks', tiling: 0.5 } }); slab('Back Rooms Roof', -8.15, 8.15, -34.15, -28, H1);
+  B.box('His Bed', [-5.5, 0.4, -32.4], [2, 0.5, 2.4], '#6b705c'); B.box('His Pillow', [-5.5, 0.75, -33.3], [1.6, 0.2, 0.45], '#e9e2d6', null, { noCol: true });
+  B.box('Chest Of Drawers', [-1.2, 0.6, -33.5], [1.4, 1.2, 0.6], '#6b4a2f'); B.box('Bedside Table', [-7.3, 0.3, -30.7], [0.5, 0.6, 0.5], '#8a5a3c');
+  B.box('His Toilet', [1.4, 0.35, -33.5], [0.6, 0.7, 0.7], '#f8f9fa'); B.box('His Sink', [2.3, 0.85, -29], [0.5, 0.2, 0.45], '#f8f9fa'); B.box('His Bathtub', [1.4, 0.35, -29.3], [1.9, 0.7, 0.9], '#f8f9fa');
+  B.box('Workbench', [6.4, 0.5, -33.4], [2.6, 1, 0.9], '#8a5a3c'); B.box('Vice', [5.6, 1.12, -33.3], [0.3, 0.25, 0.3], '#495057', null, { mr: { style: 'metal' } });
+  B.box('Tool Board', [7.82, 1.7, -31], [0.06, 1.2, 2.2], '#c79a5a', null, { noCol: true }); B.box('Saw', [7.76, 1.8, -31.6], [0.04, 0.2, 0.8], '#adb5bd', null, { noCol: true, mr: { style: 'metal' } }); B.box('Hammer', [7.76, 1.5, -30.5], [0.04, 0.6, 0.12], '#6b4a2f', null, { noCol: true });
+  B.box('Paint Cans', [4, 0.25, -33.5], [0.8, 0.5, 0.4], '#e76f51');
+  B.light('Back Rooms Bulb', [0, 2.8, -31], 'point', '#ffd8a8', 0.8, 10);
+  B.obj('Back Ladder', [MR('cube', '#8a5a3c', { pattern: 'planks' }), COL(), { type: 'Ladder' }], { position: [-5, H1 / 2, -34.3], scale: [0.8, H1 + 0.2, 0.15] });
+  B.obj('Roof Ladder', [MR('cube', '#8a5a3c', { pattern: 'planks' }), COL(), { type: 'Ladder' }], { position: [-5, (H1 + H2) / 2 + 0.1, -28.3], scale: [0.8, H2 - H1 + 0.4, 0.15] });
+  // a pile of junk by the bedroom: handy for climbing
+  box([-9.4, 0.5, -31.5]); box([-9.4, 0.5, -32.5]); box([-9.4, 1.4, -32], 0.8); B.box('Old Tyres', [-9.6, 0.3, -29.8], [1, 0.6, 1], '#222', null, { shape: 'cylinder' });
   // his yard fence
   for (const [x, z, w, d] of [[-13, -11, 10, 0.1], [12, -11, 8, 0.1], [-18, -30, 0.1, 38], [16, -30, 0.1, 38]]) B.box('Fence', [x, 0.6, z], [w, 1.2, d || 0.1], '#e9e2d6', null, { mr: { pattern: 'planks' } });
 
@@ -1219,19 +1329,28 @@ function buildAct2(p, S, common) {
   box([-24, 0.5, 18]); box([-22, 0.5, 12]); box([-25, 0.5, 21]); box([4, 0.5, -20]); box([18, 0.5, 18]);
   // the house: tall, stacked, odd
   const HX0 = -10, HX1 = 10, HZ0 = 8, HZ1 = 20;
-  B.room('House Ground', HX0, HX1, HZ0, HZ1, 0.1, 3.2, '#f4a261', { s: [{ c: 0, w: 1.8, h: 2.4, b: 0 }, { c: -6, w: 1.6, h: 1.3, b: 1 }, { c: 6, w: 1.6, h: 1.3, b: 1 }] }, { noCeil: true, wallX: { mr: { pattern: 'bricks', tiling: 0.5 } } });
+  B.room('House Ground', HX0, HX1, HZ0, HZ1, 0.1, 3.2, '#4a78b5', { s: [{ c: 0, w: 1.8, h: 2.4, b: 0 }, { c: -6, w: 1.6, h: 1.3, b: 1 }, { c: 6, w: 1.6, h: 1.3, b: 1 }] }, { noCeil: true, wallX: { mr: { pattern: 'planks', tiling: 0.6 } } });
   const slab2 = (x0, x1, z0, z1, y) => B.box('Upstairs Floor', [(x0 + x1) / 2, y - 0.1, (z0 + z1) / 2], [x1 - x0, 0.2, z1 - z0], '#7a5230', null, { mr: { pattern: 'planks', tiling: 0.5 } });
   slab2(HX0, HX1, 8, 16.6, 3.4); slab2(HX0, 2, 16.6, 20, 3.4); slab2(8, HX1, 16.6, 20, 3.4);
   B.stairsX('House Stairs', 18.3, 0.1, 2, 3.3, 8, 3.2, '#6b4a2f');
   B.obj('Bolted Hatch', [MR('cube', '#495057', { style: 'metal' }), COL(), { type: 'Interactable', prompt: 'Look at the hatch', range: 3 }, scr(hatch)], { position: [5, 1.9, 18.3], scale: [0.2, 3.6, 3.2], rotation: [0, 0, -32] });
   B.spot('HatchAside', [5, -5, 18.3]);
-  B.room('House Upper', HX0, HX1, HZ0, HZ1, 3.4, 3.2, '#e76f51', { s: [{ c: 6, w: 1.6, h: 2.3, b: 0 }, { c: -5, w: 1.6, h: 1.3, b: 1 }] }, { noFloor: true, wallX: { mr: { pattern: 'bricks', tiling: 0.5 } } });
+  B.room('House Upper', HX0, HX1, HZ0, HZ1, 3.4, 3.2, '#e9c46a', { s: [{ c: 6, w: 1.6, h: 2.3, b: 0 }, { c: -5, w: 1.6, h: 1.3, b: 1 }] }, { noFloor: true, wallX: { mr: { pattern: 'planks', tiling: 0.6 } } });
   B.box('Inner Wall', [0, 5, 14], [0.2, 3.2, 12], '#ffe8c2');
   // extra weird stories stacked on top (just to look strange and tall)
-  B.box('Tower 1', [-4, 9.5, 14], [8, 6, 8], '#e9c46a', null, { mr: { pattern: 'bricks', tiling: 0.5 } });
-  B.box('Tower 2', [3, 14.5, 12], [5, 4, 6], '#2a9d8f', null, { mr: { pattern: 'planks', tiling: 0.5 } });
+  B.box('Tower 1', [-4, 9.5, 14], [8, 6, 8], '#4a78b5', null, { mr: { pattern: 'planks', tiling: 0.6 } });
+  B.box('Tower 2', [3, 14.5, 12], [5, 4, 6], '#7b2d3b', null, { mr: { pattern: 'planks', tiling: 0.5 } });
   B.box('Tower Roof', [3, 17.3, 12], [6, 1.6, 7], '#9b2226', null, { shape: 'ramp' });
-  B.box('Crooked Room', [-7, 13.5, 18], [4, 3, 4], '#8ecae6', null, { rot: [0, 0, 8] });
+  B.box('Crooked Room', [-7, 13.5, 18], [4, 3, 4], '#c1121f', null, { rot: [0, 0, 8], mr: { pattern: 'planks', tiling: 0.6 } });
+  // the outside: white trim, boarded-up windows, pipes everywhere, an extra ladder, his smashed car
+  for (const x of [HX0, HX1]) B.box('House Trim', [x, 3.3, HZ0], [0.35, 6.6, 0.35], '#ffffff', null, { noCol: true });
+  B.box('House Trim', [0, 3.35, HZ0 - 0.15], [20.4, 0.22, 0.1], '#ffffff', null, { noCol: true });
+  for (const [x, y] of [[-6, 1.65], [-5, 5.05]]) for (const r of [18, -18]) B.box('Boards', [x, y, HZ0 - 0.2], [1.9, 0.22, 0.06], '#a0774f', null, { noCol: true, rot: [0, 0, r], mr: { pattern: 'planks' } });
+  for (const [x, z] of [[-10.3, 8.2], [10.3, 8.2], [-10.3, 19.8]]) B.box('Pipe', [x, 7, z], [0.3, 14, 0.3], '#b08968', null, { shape: 'cylinder', noCol: true, mr: { style: 'metal' } });
+  B.box('Pipe', [0, 6.9, 7.7], [20.6, 0.3, 0.3], '#b08968', null, { shape: 'cylinder', rot: [0, 0, 90], noCol: true, mr: { style: 'metal' } }); B.box('Pipe', [-8.2, 12.6, 9.8], [0.3, 0.3, 4], '#8d99ae', null, { shape: 'cylinder', rot: [90, 0, 0], noCol: true, mr: { style: 'metal' } });
+  for (let i = 0; i < 9; i++) B.box('Old Ladder', [-8.6, 7.2 + i * 0.6, 9.9], [0.9, 0.08, 0.08], '#8a5a3c', null, { noCol: true }); for (const dx of [-0.45, 0.45]) B.box('Old Ladder', [-8.6 + dx, 9.6, 9.9], [0.08, 5.4, 0.08], '#8a5a3c', null, { noCol: true });
+  B.box('Smashed Car', [-22, 0.7, -20], [4.2, 1, 2], '#6c757d', null, { rot: [0, 25, 4], mr: { style: 'shiny' } }); B.box('Smashed Car Top', [-22.3, 1.35, -20.1], [2.2, 0.45, 1.7], '#5c636a', null, { rot: [8, 25, -6] });
+  B.box('Broken Windscreen', [-21.2, 1.4, -19.6], [0.05, 0.5, 1.5], '#cfe8ff', null, { noCol: true, rot: [0, 25, 30], mr: { opacity: 0.4 } }); B.box('Flat Tyre', [-20.5, 0.2, -18.6], [0.75, 0.25, 0.75], '#222', null, { shape: 'cylinder', rot: [90, 25, 0], noCol: true });
   // the balcony upstairs (yellow lever 2)
   B.box('Balcony', [6, 3.3, 6.8], [3, 0.2, 2.4], '#7a5230');
   B.obj('Yellow Lever 2', [MR('cube', '#ffd60a', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Pull the yellow lever', range: 2 }, scr(lever, { message: 'yellow lever' })], { position: [7, 4.1, 6.2], scale: [0.1, 0.6, 0.1] });
@@ -1295,7 +1414,7 @@ function buildAct2(p, S, common) {
   // the street outside (for the ending)
   const X = 200;
   B.box('Escape Street', [X, 0, 0], [80, 0.2, 10], '#4a4c57'); B.box('Escape Grass', [X, -0.1, 12], [80, 0.2, 20], '#6fbf4a'); B.box('Escape Grass', [X, -0.1, -14], [80, 0.2, 18], '#6fbf4a');
-  B.box('Your House', [X + 14, 2.6, 14], [10, 5.2, 8], '#3fb8af', null, { mr: { pattern: 'planks', tiling: 0.6 } }); B.box('Your Roof', [X + 14, 5.9, 14], [10.6, 1.4, 8.6], '#2a6f6a', null, { shape: 'ramp' });
+  B.box('Your House', [X + 14, 2.6, 14], [10, 5.2, 8], '#4fc3d9', null, { mr: { pattern: 'planks', tiling: 0.6 } }); B.box('Your Roof', [X + 14, 6.4, 14], [10.6, 2.4, 8.6], '#c0392b', null, { shape: 'pyramid', mr: { pattern: 'tiles', tiling: 0.4 } });
   B.box('Your Door', [X + 14, 1.15, 9.95], [1.4, 2.3, 0.1], '#ffffff');
   B.box('The Tall House', [X - 10, 9, -16], [14, 18, 10], '#e76f51', null, { mr: { pattern: 'bricks', tiling: 0.4 } });
   B.box('His Window', [X - 6, 6, -10.9], [2, 1.6, 0.1], '#9fd8ff', null, { mr: { opacity: 0.5 } });
