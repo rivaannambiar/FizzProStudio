@@ -2059,9 +2059,9 @@ when start
         Player.goTo find(dreamSpawn).position
         dreamSpawn = ""
     else
-        title "THE DREAM HOUSE", 3.2, "Everything is bigger in here…"
+        title "THE DREAM HOUSE", 3.2, "His house… the way you remember it"
         wait 3.4
-        showMessage "It's his house… but HUGE. Explore! (H for hints)", 4
+        showMessage "It's his house… but it keeps going UP. Explore! (H for hints)", 4
     end
     goal()
 end
@@ -2134,22 +2134,29 @@ end
 `;
 const DH_HINTS = `when key pressed "h"
     if not hasGlide
-        showMessage "Hint: upstairs west room: climb the drawers, then the lamp, then the wardrobe.", 5
+        showMessage "Hint: first floor: move the BIG PAINTING in the purple room → secret passage → tall room. Climb the stool, drawers, shelf and books to the WARDROBE.", 6
     elif not martDone
-        showMessage "Hint: the BLUE door (big hall, by the front door) is open. Go in!", 4
+        showMessage "Hint: the BLUE DOOR is high up in the tall room. Throw a box at the BLUE target on the wall and a ladder comes down.", 6
     elif not has("Red Key") and not pantryDone
-        showMessage "Hint: the red key is behind a little door upstairs (west room). Throw a box at the RED TARGET above it.", 5
+        showMessage "Hint: the red key is behind a little door in the tall room. Throw a box (or the old shoe) at the RED TARGET high on the back wall.", 6
     elif not pantryDone
-        showMessage "Hint: ride the train (control panel in the hall) up to the ROOF, then glide to the red door on the tower.", 5
+        showMessage "Hint: top floor, train room → ride the train to the ROOF. Climb the ladders up the stacked floors, then GLIDE (hold Space) to the red tower behind the house.", 7
     elif not classDone and not magnetOff
-        showMessage "Hint: green key: stuck to the giant magnet (hall, north). The magnet's cables are on the ROOF, under the tomato plants. Shrink them with the RED phonograph (flood room upstairs).", 7
+        showMessage "Hint: green key: stuck to the MAGNET (ground floor, back). Its cables come out of a hatch on the ROOF, under tomato plants. Shrink them with the RED phonograph (flood room, top floor: freeze the water with a frozen GLOBE first).", 8
     elif not classDone
-        showMessage "Hint: the green door is in the hall next to the stairs.", 4
+        showMessage "Hint: the green door is in the hall, next to the stairs.", 4
     elif not iceMelted
-        showMessage "Hint: KEYCARD: it's frozen in the freezer. Turn off the generator in the kids' bedroom (put the toys where the painting shows).", 6
+        showMessage "Hint: the KEYCARD is frozen in the kitchen freezer. Turn off the generator in the kids' bedroom (first floor): put the toys where the painting shows.", 6
     else
-        showMessage "Hint: the basement door is in the hall's front wall, right of the front door: crowbar for the boards, keycard for the reader.", 5
+        showMessage "Hint: the yellow basement door is in the hall, under the EXIT sign: crowbar for the boards, keycard for the reader.", 5
     end
+end
+`;
+const DH_LADDER = `# 🪜 The ladder to the blue door: it only comes down when you hit the BLUE target.
+when message "mart ladder"
+    playSound "thud"
+    glideTo MartLadderDown.position, 0.8
+    showMessage "A ladder slides down to the ledge with the BLUE DOOR!", 3
 end
 `;
 const DH_DOOR = `# 🚪 A Nightmare door: goes into one of the Nightmare rooms. which = mart / pantry / class
@@ -2212,7 +2219,7 @@ when interact
         plantsGrown = yes
         showMessage "🍅 The tomato plants are GROWING! They block the pitching machines.", 4
         for name in ["Tomato Plant 1", "Tomato Plant 2"]
-            find(name).growTo (2.4, 6, 2.4), 3
+            find(name).growTo (1.6, 3.6, 1.6), 3
         end
     else
         plantsShrunk = yes
@@ -2384,199 +2391,238 @@ function buildDream(p, S, common) {
   B.obj('Performance', [{ type: 'PerformanceBoost', maxLights: 6, drawDistance: 0, instancing: false, shadowDistance: 0, maxPixelRatio: 0 }]);
   B.ui('Objective', '🎯 …', 'top-left', { fontSize: 19 });
   B.ui('Help', 'H = hint', 'bottom-left', { fontSize: 15, color: '#e0d4ff' });
-  B.box('Dream Ground', [0, -0.5, 30], [220, 1, 220], '#3d3354', null, { mr: { pattern: 'grass', tiling: 0.05 } });
-  // ===== THE BIG HALL =====
-  const HH = 24;
-  B.box('Hall Floor', [0, 0.05, 0], [40, 0.1, 40], '#8a5a3c', null, { mr: { pattern: 'planks', tiling: 0.15 } });
-  B.wall('Hall Wall', 'x', -20, 20, 20, 0, HH, 0.6, WP, [{ c: 0, w: 3.4, h: 5, b: 0 }, { c: -12, w: 2.4, h: 3.6, b: 0 }, { c: 10, w: 2.2, h: 3.2, b: 0 }], { mr: { pattern: 'stripes', tiling: 0.2 } });
-  B.wall('Hall Wall', 'x', -20, 20, -20, 0, HH, 0.6, WP, [{ c: -12, w: 3, h: 4, b: 10 }, { c: 12, w: 3, h: 4, b: 10 }], { mr: { pattern: 'stripes', tiling: 0.2 } });
-  B.wall('Hall Wall', 'z', -20, 20, -20, 0, HH, 0.6, WP2, [{ c: 4, w: 3, h: 4.4, b: 0 }, { c: -16, w: 3, h: 4, b: 10 }], { mr: { pattern: 'stripes', tiling: 0.2 } });
-  B.wall('Hall Wall', 'z', -20, 20, 20, 0, HH, 0.6, WP2, [{ c: 2, w: 3, h: 4.4, b: 0 }, { c: 16, w: 2.4, h: 3.6, b: 0 }], { mr: { pattern: 'stripes', tiling: 0.2 } });
-  B.box('Hall Ceiling', [0, HH + 0.1, 0], [41, 0.2, 41], '#3c2a52');
-  // the balcony upstairs and the giant stairs
-  B.box('Balcony', [0, 9.9, -16], [40, 0.4, 8], '#7a5230', null, { mr: { pattern: 'planks', tiling: 0.3 } });
-  B.box('Balcony Rail', [-3, 10.7, -11.9], [34, 1.2, 0.2], '#3e2723');
-  B.stairs('Giant Stairs', 15.5, 0.1, 16, 10.1, -11.6, 4.4, '#6b4a2f');
-  B.box('Stairs Rail', [17.8, 6, 2], [0.2, 1.2, 28], '#3e2723', null, { noCol: true, rot: [-20, 0, 0] });
-  // oversized furniture (to look at, and to climb)
-  B.box('Giant Rug', [-2, 0.12, 6], [18, 0.04, 12], '#9d0208', null, { noCol: true, mr: { pattern: 'dots', tiling: 0.3 } });
-  B.box('Giant Armchair Seat', [-12, 2, 8], [6, 4, 6], '#2a9d8f'); B.box('Giant Armchair Back', [-12, 6, 10.5], [6, 8, 1.2], '#2a9d8f');
-  B.box('Giant Lamp Pole', [-17, 7, 0], [0.6, 14, 0.6], '#adb5bd', null, { shape: 'cylinder' }); B.box('Giant Lampshade', [-17, 14.5, 0], [4, 3, 4], '#ffd166', null, { shape: 'cone', noCol: true, mr: { style: 'glow' } });
-  B.light('Hall Light', [-17, 13, 0], 'point', '#ffd8a8', 1.2, 30); B.light('Hall Light 2', [6, 18, 4], 'point', '#c8b6ff', 1, 34);
-  B.box('Giant Books', [8, 1.5, 14], [6, 3, 4], '#e76f51', null, { mr: { pattern: 'stripes' } }); B.box('Giant Book', [8, 3.6, 14], [5, 1.2, 3.5], '#264653');
-  B.box('Giant Clock', [0, 8, 19.4], [4, 6, 0.6], '#6d4c41'); B.box('Clock Face', [0, 8.6, 19.05], [3, 3, 0.1], '#fefae0', null, { noCol: true, shape: 'cylinder', rot: [90, 0, 0] });
-  for (const [x, y, c] of [[-8, 14, '#ff006e'], [10, 15, '#3a86ff']]) B.box('Crooked Painting', [x, y, -19.6], [5, 4, 0.2], c, null, { noCol: true, rot: [0, 0, x > 0 ? 8 : -6], mr: { pattern: 'stripes' } });
-  // nightmare doors in the hall
   const ndoor = (name, pos, rotY, color, vars) => { B.obj(name, [MR('cube', color, { style: 'glow' }), COL(), { type: 'Interactable', prompt: 'Open the ' + name, range: 3 }, scr(door, vars)], { position: pos, scale: [2.4, 3.6, 0.3], rotation: [0, rotY, 0] }); };
-  ndoor('Blue Door', [-12, 1.8, 19.6], 0, '#3a86ff', { which: 'mart', need: '', scene: 'Nightmare Mart', spawn: 'MartReturn' });
-  ndoor('Green Door', [19.6, 1.8, 16], 90, '#2dc653', { which: 'class', need: 'Green Key', scene: 'Nightmare Classroom', spawn: 'ClassReturn' });
-  B.spot('MartReturn', [-12, 1.5, 16.5]); B.spot('ClassReturn', [16.5, 1.5, 16]);
-  // ===== the basement door (front wall, right of the front door) =====
-  B.obj('BasementDoor', [MR('cube', '#3d2b1f', { pattern: 'planks' }), COL(), { type: 'Door', kind: 'swing', hinge: 'left', away: true, locked: true, openBy: 'none', sound: 'creak', lockedText: 'Boarded up, with a card reader.' }], { position: [10, 1.5, 19.75], scale: [2, 3, 0.2] });
-  B.obj('Basement Boards', [MR('cube', '#a0774f', { pattern: 'planks' }), COL(), { type: 'Interactable', prompt: 'Pry off the boards', range: 3 }, scr(boards)], { position: [10, 1.6, 19.4], scale: [2.6, 2.6, 0.15] });
-  B.spot('BoardsGone', [8, 0.2, 18.4]);
-  B.obj('Card Reader', [MR('cube', '#212529', { style: 'metal' }), COL(), { type: 'Interactable', prompt: 'Use the card reader', range: 2.4 }, scr(reader)], { position: [12, 1.6, 19.6], scale: [0.35, 0.5, 0.12] });
-  B.obj('ReaderLight', [MR('sphere', '#e63946', { style: 'glow' })], { position: [12, 1.95, 19.5], scale: [0.12, 0.12, 0.12] });
-  B.box('Basement Stairwell', [10, -0.05, 22.5], [3, 0.1, 4], '#2b2d31'); zone('to basement', [10, 1, 23], [2, 2, 2]);
-  B.box('Stairwell Wall', [8.4, 2, 22.5], [0.2, 4, 4], '#2b2d31'); B.box('Stairwell Wall', [11.6, 2, 22.5], [0.2, 4, 4], '#2b2d31'); B.box('Stairwell Wall', [10, 2, 24.6], [3.4, 4, 0.2], '#2b2d31'); B.box('Stairwell Roof', [10, 4.1, 22.5], [3.4, 0.2, 4.4], '#2b2d31');
-  // ===== the giant magnet (hall, north side, under the balcony) =====
-  B.box('Magnet Pillar', [-3, 4.5, -17], [2, 9, 2], '#d62828', null, { mr: { style: 'shiny' } }); B.box('Magnet Pillar', [3, 4.5, -17], [2, 9, 2], '#d62828', null, { mr: { style: 'shiny' } });
-  B.box('Magnet Tip', [-3, 0.8, -17], [2.1, 1.6, 2.1], '#ced4da', null, { mr: { style: 'metal' } }); B.box('Magnet Tip', [3, 0.8, -17], [2.1, 1.6, 2.1], '#ced4da', null, { mr: { style: 'metal' } });
-  B.box('Magnet Top', [0, 8.6, -17], [8, 1.6, 2], '#d62828', null, { mr: { style: 'shiny' } });
-  B.box('Stuck Pan', [-1.6, 8, -15.9], [1.2, 0.15, 1.2], '#495057', null, { noCol: true, shape: 'cylinder', rot: [90, 0, 0] });
-  B.box('Stuck Kettle', [1.6, 8.1, -15.9], [0.9, 0.9, 0.9], '#adb5bd', null, { noCol: true, shape: 'sphere', mr: { style: 'metal' } });
-  B.box('Stuck Radio', [-3, 6, -15.9], [1.2, 0.8, 0.5], '#6c757d', null, { noCol: true });
-  B.box('Stuck Bin', [3, 6.2, -15.9], [0.9, 1.2, 0.9], '#868e96', null, { noCol: true, shape: 'cylinder', mr: { style: 'metal' } });
-  B.box('StuckKey', [0, 7.4, -15.9], [0.15, 0.6, 0.15], '#2dc653', null, { noCol: true, shape: 'cylinder', rot: [0, 0, 90], mr: { style: 'shiny' } });
-  item('GreenKey', 'Green Key', 'cylinder', '#2dc653', [0, -20, -15], [0.15, 0.5, 0.15], 'got green key', '🗝', { rot: [0, 0, 90] });
-  B.spot('GreenKeyDrop', [0, 0.4, -14]);
-  // ===== the train station (hall, south-west corner) =====
-  B.box('Station Platform', [-16, 0.3, 14], [6, 0.6, 8], '#6c757d');
-  B.obj('TrainCar', [MR('cube', '#8ecae6', { style: 'shiny' })], { position: [-16, 1.6, 12.5], scale: [3, 2, 5] });
-  B.box('Train Rail', [-19.4, 22, 0], [0.4, 0.3, 40], '#495057', null, { noCol: true }); B.box('Train Rail', [0, 22, 19.4], [40, 0.3, 0.4], '#495057', null, { noCol: true });
-  B.obj('Train Control', [MR('cube', '#ffd166', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Ride the train', range: 2.6 }, scr(train, { to: 'roof' })], { position: [-13.4, 1.3, 15.5], scale: [0.6, 1.4, 0.6] });
-  B.spot('TrainMid', [-19, 22.6, 0]); B.spot('TrainRoof', [-16, 25.6, 12.5]); B.spot('TrainHall', [-16, 1.6, 12.5]); B.spot('RoofStation', [-13, 25.5, 9]); B.spot('HallStation', [-13, 1.5, 12]);
-  B.shot('Shot Train', [-8, 14, 8]); B.shot('Shot Roof', [-6, 29, 4]);
-  // ===== upstairs west: the hot crowbar, the umbrella, the red key =====
-  B.room('Crowbar Room', -20, -4, -36, -20, 10, 10, '#4a3a6a', { s: [{ c: -12, w: 3, h: 4, b: 0 }] }, { floor: '#6b4a2f', wallX: { mr: { pattern: 'stripes', tiling: 0.3 } } });
-  B.box('Hot Table', [-12, 11, -32], [3, 0.2, 1.6], '#6d4c41'); B.box('Table Leg', [-12, 10.5, -32], [0.3, 1, 0.3], '#4e342e');
-  B.obj('Hot Crowbar', [MR('cube', '#ff4d00', { style: 'glow' }), COL(), { type: 'Interactable', prompt: 'Pick up the crowbar', range: 2.4 }, scr(crow)], { position: [-12, 11.2, -32], scale: [0.15, 0.12, 1.4] });
-  B.light('Crowbar Glow', [-12, 12, -32], 'point', '#ff6b35', 0.8, 5);
-  // climb to the wardrobe: stool → drawers → shelf → lamp → books → wardrobe
-  [[-6, 11.1 - 10, -34, 1.6], [-8.5, 12.3 - 10, -34.5, 1.6], [-11, 13.5 - 10, -34.6, 1.4], [-13.5, 14.7 - 10, -34.6, 1.4], [-16, 15.9 - 10, -34.4, 1.4]].forEach(([x, h, z, w], i) => B.box(['Stool', 'Drawers', 'Shelf', 'Lamp Base', 'Book Pile'][i], [x, 10 + h / 2, z], [w, h, w], ['#8d6e63', '#6d4c41', '#a1887f', '#ffd166', '#e76f51'][i], null, { mr: { pattern: i === 1 ? 'planks' : 'none' } }));
-  B.box('Tall Wardrobe', [-18.4, 10 + 3.55, -33], [2.6, 7.1, 3.4], '#3e2723', null, { mr: { pattern: 'planks' } });
-  B.obj('Umbrella', [MR('cone', '#e63946', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Take the umbrella', range: 2.4 }, scr(umb)], { position: [-18.4, 17.6, -33], scale: [1.2, 0.6, 1.2] });
-  // the red target + the little compartment with the red key
-  B.obj('Red Target', [MR('cylinder', '#e63946', { style: 'glow' }), COL(), { type: 'Breakable', strength: 2, pieces: 8, sound: 'switch', loud: 1, message: 'lever target' }], { position: [-4.4, 17, -28], scale: [1, 0.12, 1], rotation: [0, 0, 90] });
-  B.box('Target Ring', [-4.5, 17, -28], [0.08, 1.3, 1.3], '#ffffff', null, { noCol: true, shape: 'cylinder', rot: [0, 0, 90] });
-  B.box('Key Shelf', [-4.6, 11.2, -25], [0.6, 0.1, 1], '#6d4c41');
-  item('Red Key', 'Red Key', 'cylinder', '#e63946', [-4.6, 11.4, -25], [0.13, 0.3, 0.13], 'got red key', '🔑', { rot: [0, 0, 90] });
-  B.obj('RedCompartment', [MR('cube', '#5a3d7a')], { position: [-4.2, 11.6, -25], scale: [0.15, 1.2, 1.4] });
-  B.spot('RedCompartmentOpen', [-4.2, 13.2, -25]);
-  box([-9, 10.6, -24]); box([-14, 10.6, -24]);
-  B.light('West Room Lamp', [-12, 18, -28], 'point', '#c8b6ff', 0.9, 16);
-  // ===== upstairs east: the kids' bedroom, the toys, the cage and the generator =====
-  B.room('Kids Bedroom', 4, 20, -36, -20, 10, 10, '#457b9d', { s: [{ c: 12, w: 3, h: 4, b: 0 }] }, { floor: '#8a5a3c', wallX: { mr: { pattern: 'dots', tiling: 0.3 } } });
-  B.obj('Arrangement Painting', [MR('cube', '#ffe8c2'), COL(), { type: 'Popup', title: 'A painting of this room', text: 'In the painting: the TEDDY sits on the BED. The ROCKET stands on the DESK. The BALL is in the TOY BOX. Everything in its place.', style: 'paper', prompt: 'Look at the painting' }], { position: [12, 14, -35.6], scale: [4, 3, 0.15] });
-  B.box('Kid Bed', [16, 10.6, -32], [4, 1.2, 6], '#ffafcc'); B.box('Kid Desk', [7, 11.2, -33.5], [3, 0.2, 2], '#8a5a3c'); B.box('Desk Leg', [7, 10.6, -33.5], [0.3, 1.2, 0.3], '#6d4c41');
-  B.box('Toy Box', [18, 10.5, -24], [2.4, 1, 2.4], '#ffbe0b', null, { mr: { pattern: 'stripes' } });
-  const plate = (pos) => B.obj('Toy Spot', [MR('cylinder', '#ffffff', { opacity: 0.5 }), COL(), { type: 'PressurePlate', minSize: 0.3, who: 'objects', message: 'toy on', offMessage: 'toy off', color: '#ffffff', onColor: '#3ddc84' }], { position: pos, scale: [1, 0.05, 1] });
-  plate([16, 11.25, -33]); plate([7, 11.35, -33.5]); plate([18, 11.05, -24]);
-  const toy = (name, shape, color, pos, sc) => B.obj(name, [MR(shape, color, { style: 'shiny' }), COL(), RB(1), { type: 'Carryable', throwForce: 8, hold: 1.4, noisy: false }], { position: pos, scale: sc });
-  toy('Teddy', 'sphere', '#b08968', [9, 10.6, -24], [0.7, 0.8, 0.6]); toy('Rocket', 'cone', '#e63946', [5, 10.8, -28], [0.5, 1, 0.5]); toy('Ball', 'sphere', '#3a86ff', [14, 10.5, -25], [0.6, 0.6, 0.6]);
-  B.obj('Cage', [MR('cube', '#adb5bd', { style: 'metal', pattern: 'grid', opacity: 0.7 }), COL()], { position: [6.5, 11.6, -22.5], scale: [2.6, 3.2, 2.6] });
-  B.spot('CageUp', [6.5, 17, -22.5]);
-  B.obj('Freezer Generator', [MR('cube', '#2a9d8f', { style: 'metal' }), COL(), { type: 'Interactable', prompt: 'Switch off the generator', range: 2.6 }, scr(gen)], { position: [6.5, 10.7, -22.5], scale: [1.4, 1.4, 1.4] });
-  B.light('Bedroom Lamp', [12, 18, -28], 'point', '#ffe8c2', 0.9, 16);
-  // ===== the kitchen (ground, west): giant fridge, the freezer chest with the frozen keycard =====
-  B.room('Kitchen', -40, -20, -6, 14, 0.1, 12, '#e9c46a', { e: [{ c: 4, w: 3, h: 4.4, b: 0 }] }, { floor: '#adb5bd', floorPattern: 'tiles', wallX: { mr: { pattern: 'tiles', tiling: 0.3 } } });
-  B.box('Giant Fridge', [-37, 4.5, 4], [4, 9, 4], '#f1faee', [{ type: 'Interactable', prompt: 'Open the fridge', range: 3.4 }, scr(fridge)], { mr: { style: 'shiny' } });
-  B.box('Fridge Handle', [-34.9, 5, 3], [0.2, 2, 0.3], '#adb5bd', null, { noCol: true });
-  B.box('Freezer Chest', [-30, 0.8, 12], [3, 1.6, 2], '#dee2e6', null, { mr: { style: 'shiny' } });
-  B.obj('IceBlock', [MR('cube', '#bde0fe', { style: 'glass', opacity: 0.8 }), COL()], { position: [-30, 2.2, 12], scale: [1.2, 1.2, 1.2] });
-  item('Keycard', 'Keycard', 'cube', '#f8f9fa', [-30, -20, 12], [0.6, 0.05, 0.4], 'got keycard', '💳');
-  B.spot('KeycardSpot', [-30, 1.75, 11.3]);
-  B.box('Giant Counter', [-25, 2, -4.4], [8, 4, 2.4], '#d4c4a8');
-  B.light('Kitchen Lamp', [-30, 10, 4], 'point', '#fff3e0', 1, 22);
-  // ===== the garden hall (ground, east): pitching machines, tomato plants, the green phonograph, the globe =====
-  B.room('Garden Hall', 20, 44, -10, 14, 0.1, 12, '#2d6a4f', { w: [{ c: 2, w: 3, h: 4.4, b: 0 }] }, { floor: '#52796f', floorPattern: 'grass', wallX: { mr: { pattern: 'grid', tiling: 0.3 } } });
-  for (const z of [-4, 8]) {
-    B.box('Pitching Machine', [42, 1.2, z], [2, 2.4, 2], '#adb5bd', [scr(pitch)], { mr: { style: 'metal' } });
-    B.box('Machine Barrel', [40.6, 1.8, z], [1.4, 0.6, 0.6], '#495057', null, { shape: 'cylinder', rot: [0, 0, 90], noCol: true });
-    B.box('Lever Post', [30, 0.8, z], [0.4, 1.6, 0.4], '#495057');
-    B.obj('Garden Lever ' + (z < 0 ? 1 : 2), [MR('cube', '#ffd60a', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Pull the lever', range: 2.4 }, scr(glever)], { position: [30, 1.9, z], scale: [0.12, 0.7, 0.12] });
+  B.box('Dream Ground', [0, -0.5, 10], [240, 1, 240], '#3d3354', null, { mr: { pattern: 'grass', tiling: 0.05 } });
+  const dk = (n, pos, size, col, x) => B.box(n, pos, size, col, null, Object.assign({ noCol: true }, x || {}));
+  // ===== MR. GRIMSBY'S HOUSE… as you remember it, but it keeps going UP =====
+  const X0 = -12, X1 = 12, ZF = 9, ZB = -9, L0 = 0.1, L1 = 4.3, L2 = 8.5, L3 = 12.7, FH = 4.2, GW = '#4a78b5';
+  const PL = { mr: { pattern: 'planks', tiling: 0.6 } };
+  const ow = (ax, a, b, k, y0, holes) => B.wall('Dream Wall', ax, a, b, k, y0, FH, 0.3, GW, holes, PL);
+  const iw = (ax, a, b, k, y0, holes, col) => B.wall('Inner Wall', ax, a, b, k, y0, FH, 0.18, col || '#d9cfbf', holes, { mr: { pattern: 'planks', tiling: 0.8 } });
+  const paper = (ax, a, b, k, dir, y0, col, pat, holes) => B.wall('Wallpaper', ax, a, b, k + dir * 0.17, y0, FH, 0.03, col, (holes || []).filter(h => h.c - h.w / 2 >= a && h.c + h.w / 2 <= b), { noCol: true, mr: { pattern: pat, tiling: pat === 'dots' || pat === 'stripes' ? 1.6 : 0.5 } });
+  const slab = (n, x0, x1, z0, z1, y, col, pat) => B.box(n, [(x0 + x1) / 2, y, (z0 + z1) / 2], [x1 - x0, 0.2, z1 - z0], col || '#8a5a3c', null, { mr: { pattern: pat || 'planks', tiling: 0.4 } });
+  // outside walls, floor by floor
+  const F0 = [{ c: -7, w: 1.6, h: 1.4, b: 1.2 }, { c: 0, w: 1.8, h: 2.8, b: 0 }, { c: 7, w: 2, h: 1.6, b: 1.1 }], B0 = [{ c: -6, w: 1.4, h: 1.2, b: 1.6 }, { c: 7, w: 1.4, h: 1.2, b: 1.6 }], W0 = [{ c: 5, w: 1.4, h: 1.2, b: 1.4 }], E0 = [{ c: -4, w: 1.6, h: 1.4, b: 1.2 }];
+  const F1 = [{ c: -7, w: 1.5, h: 1.4, b: 1.1 }, { c: 7, w: 1.5, h: 1.4, b: 1.1 }], B1 = [{ c: -7, w: 1.4, h: 1.3, b: 1.4 }, { c: 7, w: 1.4, h: 1.3, b: 1.1 }], W1 = [{ c: -4, w: 1.4, h: 1.2, b: 1.5 }, { c: 6, w: 1.2, h: 1.2, b: 1.2 }], E1 = [{ c: -4, w: 1.5, h: 1.3, b: 1.1 }];
+  const F2 = [{ c: -7, w: 1.5, h: 1.4, b: 1.1 }, { c: 7, w: 1.5, h: 1.4, b: 1.1 }], B2 = [{ c: -7, w: 1.4, h: 1.3, b: 1.4 }, { c: 5, w: 1.4, h: 1.3, b: 1.4 }], W2 = [{ c: 5, w: 2, h: 1.8, b: 0.8 }, { c: -4, w: 1.4, h: 1.2, b: 1.4 }], E2 = [{ c: -4, w: 1.4, h: 1.2, b: 1.4 }];
+  [[L0, F0, B0, W0, E0], [L1, F1, B1, W1, E1], [L2, F2, B2, W2, E2]].forEach(([y, f, b, w, e]) => { ow('x', X0, X1, ZF, y, f); ow('x', X0, X1, ZB, y, b); ow('z', ZB, ZF, X0, y, w); ow('z', ZB, ZF, X1, y, e); dk('Trim', [0, y + FH - 0.05, ZF + 0.2], [24.6, 0.18, 0.12], '#f1faee'); dk('Trim', [0, y + FH - 0.05, ZB - 0.2], [24.6, 0.18, 0.12], '#f1faee'); });
+  for (const [x, z] of [[X0, ZF], [X1, ZF], [X0, ZB], [X1, ZB]]) dk('Corner Board', [x, 6.4, z], [0.4, 12.6, 0.4], '#f1faee');
+  for (const h of [...F0, ...F1.map(o => Object.assign({ y: L1 }, o)), ...F2.map(o => Object.assign({ y: L2 }, o))]) if (h.b > 0) { const y = (h.y || L0) + h.b; dk('Window Frame', [h.c, y + h.h + 0.06, ZF + 0.2], [h.w + 0.3, 0.12, 0.1], '#f1faee'); dk('Window Frame', [h.c, y - 0.06, ZF + 0.2], [h.w + 0.3, 0.12, 0.1], '#f1faee'); }
+  // floors (holes for the two staircases and the tall crowbar room)
+  slab('Floor', X0, X1, ZB, ZF, 0, '#8a5a3c');
+  for (const r of [[X0, X1, ZB, 1.3], [X0, X1, 3.5, ZF], [X0, 3.5, 1.3, 3.5], [11, X1, 1.3, 3.5]]) slab('Floor 2', r[0], r[1], r[2], r[3], L1 - 0.1, '#7a5230');
+  for (const r of [[-3, X1, ZB, 6.5], [X0, -3, 0, ZF], [-3, X1, 8.7, ZF], [-3, -2, 6.5, 8.7], [5.5, X1, 6.5, 8.7]]) slab('Floor 3', r[0], r[1], r[2], r[3], L2 - 0.1, '#7a5230');
+  slab('Roof Terrace', X0 - 0.3, X1 + 0.3, ZB - 0.3, ZF + 0.3, L3 - 0.1, '#6d4c41');
+  for (const [x, z, w, d] of [[0, ZF + 0.2, 24.6, 0.25], [0, ZB - 0.2, 24.6, 0.25], [X0 - 0.2, 0, 0.25, 18.6], [X1 + 0.2, 0, 0.25, 18.6]]) B.box('Roof Rail', [x, L3 + 0.45, z], [w, 0.7, d], '#4e342e');
+  // the stairs
+  B.stairsX('Stairs', 2.4, L0, 11, L1, 3.5, 2.2, '#6b4a2f'); B.box('Stair Rail', [7.25, L1 + 0.5, 3.6], [7.5, 1, 0.1], '#3e2723');
+  B.stairsX('Stairs Up', 7.6, L1, -2, L2, 5.5, 2.2, '#6b4a2f'); B.box('Stair Rail', [1.75, L2 + 0.5, 6.4], [7.5, 1, 0.1], '#3e2723');
+  // ---------- GROUND FLOOR ----------
+  iw('x', X0, X1, 1, L0, [{ c: -7, w: 1.2, h: 2.4, b: 0 }, { c: 0.5, w: 2, h: 3, b: 0 }, { c: 2.75, w: 1.1, h: 2.4, b: 0 }]);
+  iw('z', 1, ZF, -3, L0, [{ c: 5, w: 1.2, h: 2.4, b: 0 }]); iw('z', ZB, 1, 2, L0, []);
+  iw('z', -3, 1, -1, L0, [], '#3a3a3a'); iw('x', -1, 2, -3, L0, [], '#3a3a3a');
+  paper('x', -3, X1, ZF, -1, L0, '#2d8f8f', 'diamonds', F0); paper('z', 1, ZF, X1, -1, L0, '#2d8f8f', 'diamonds');
+  paper('x', X0, -3, ZF, -1, L0, '#f1e3c8', 'tiles', F0); paper('z', 1, ZF, X0, 1, L0, '#f1e3c8', 'tiles', W0);
+  paper('x', X0, 2, ZB, 1, L0, '#8d99ae', 'stripes', B0); paper('z', ZB, 1, X0, 1, L0, '#8d99ae', 'stripes');
+  paper('x', 2, X1, ZB, 1, L0, '#2d6a4f', 'grid', B0); paper('z', ZB, 1, X1, -1, L0, '#2d6a4f', 'grid', E0);
+  // hall: the green door next to the stairs, the boarded basement door
+  B.box('Hall Rug', [5, 0.12, 6], [5, 0.02, 3], '#9d0208', null, { noCol: true, mr: { pattern: 'rug' } });
+  B.box('Coat Stand', [-2, 1, 8.2], [0.2, 2, 0.2], '#3e2723', null, { shape: 'cylinder' }); B.box('Hall Table', [-2, 0.45, 4], [0.6, 0.9, 1.4], '#6d4c41');
+  B.light('Hall Light', [4, 3.6, 5.5], 'point', '#ffd8a8', 1, 14);
+  // kitchen: the fridge, the freezer chest (with the frozen keycard)
+  B.box('Giant Fridge', [-11.3, 1.15, 3], [1.2, 2.2, 1.1], '#f1faee', [{ type: 'Interactable', prompt: 'Open the fridge', range: 2.4 }, scr(fridge)], { mr: { style: 'shiny' } });
+  dk('Fridge Handle', [-10.66, 1.4, 2.6], [0.06, 0.8, 0.08], '#adb5bd');
+  B.box('Freezer Chest', [-8, 0.5, 1.7], [1.6, 0.9, 0.9], '#dee2e6', null, { mr: { style: 'shiny' } });
+  B.obj('IceBlock', [MR('cube', '#bde0fe', { style: 'glass', opacity: 0.8 }), COL()], { position: [-8, 1.25, 1.7], scale: [0.7, 0.6, 0.6] });
+  item('Keycard', 'Keycard', 'cube', '#f8f9fa', [-8, -20, 1.7], [0.4, 0.04, 0.26], 'got keycard', '💳');
+  B.spot('KeycardSpot', [-8, 1.0, 1.7]);
+  B.box('Counter', [-11.4, 0.5, 6.5], [1, 1, 4], '#d4c4a8'); B.box('Stove', [-11.4, 0.5, 8.1], [1, 1, 1], '#495057', null, { mr: { style: 'metal' } }); dk('Sink', [-11.4, 1.02, 5.6], [0.7, 0.05, 0.9], '#adb5bd', { mr: { style: 'metal' } });
+  B.box('Kitchen Table', [-6.5, 0.75, 5.5], [2, 0.1, 1.2], '#8a5a3c'); for (const [x, z] of [[-7.3, 5], [-5.7, 6]]) B.box('Kitchen Chair', [x, 0.45, z + (z > 5.5 ? 0.9 : -0.9)], [0.5, 0.9, 0.5], '#6d4c41');
+  B.light('Kitchen Lamp', [-7.5, 3.6, 5], 'point', '#fff3e0', 0.9, 12);
+  // the coil room: a giant magnet with metal things stuck to it (and the GREEN KEY)
+  for (const x of [-8.2, -4.8]) { B.box('Magnet Pillar', [x, 1.6, -7.4], [1.2, 3, 1.2], '#d62828', null, { mr: { style: 'shiny' } }); B.box('Magnet Tip', [x, 0.5, -7.4], [1.25, 0.8, 1.25], '#ced4da', null, { mr: { style: 'metal' } }); }
+  B.box('Magnet Top', [-6.5, 3.4, -7.4], [4.6, 0.8, 1.2], '#d62828', null, { mr: { style: 'shiny' } });
+  for (let i = 0; i < 6; i++) dk('Coil Wire', [-6.5, 2.6 - i * 0.35, -7.4], [2.2, 0.08, 1.05], '#c9a227', { mr: { style: 'metal' } });
+  dk('Stuck Pan', [-8.2, 2.6, -6.75], [0.7, 0.08, 0.7], '#495057', { shape: 'cylinder', rot: [90, 0, 0] }); dk('Stuck Kettle', [-4.8, 2.3, -6.6], [0.5, 0.5, 0.5], '#adb5bd', { shape: 'sphere', mr: { style: 'metal' } });
+  dk('Stuck Bin', [-4.8, 1.2, -6.6], [0.5, 0.7, 0.5], '#868e96', { shape: 'cylinder', mr: { style: 'metal' } });
+  B.box('StuckKey', [-6.5, 3.0, -6.75], [0.08, 0.4, 0.08], '#2dc653', null, { noCol: true, shape: 'cylinder', rot: [0, 0, 90], mr: { style: 'shiny' } });
+  item('GreenKey', 'Green Key', 'cylinder', '#2dc653', [0, -20, -15], [0.1, 0.35, 0.1], 'got green key', '🗝', { rot: [0, 0, 90] });
+  B.spot('GreenKeyDrop', [-6.5, 0.3, -5.8]);
+  dk('Magnet Cable', [-6.5, 3.95, -7.9], [0.15, 0.5, 0.15], '#111');
+  B.light('Coil Lamp', [-6.5, 3.6, -3], 'point', '#ffd6a5', 0.8, 12);
+  for (let i = 0; i < 3; i++) B.box('Old Crate', [-11, 0.4 + i * 0.8, -1 - (i % 2) * 0.3], [1, 0.8, 1], '#8d6e63', null, { mr: { pattern: 'planks' } });
+  // the basement door (boarded, with a card reader), and the dark stairwell behind it
+  B.obj('BasementDoor', [MR('cube', '#c9a227', { pattern: 'planks' }), COL(), { type: 'Door', kind: 'swing', hinge: 'left', away: true, locked: true, openBy: 'none', sound: 'creak', lockedText: 'Boarded up, with a card reader.' }], { position: [0.5, 1.5, 1], scale: [2, 3, 0.2] });
+  dk('Silver Handle', [1.2, 1.4, 1.14], [0.25, 0.08, 0.06], '#ced4da', { mr: { style: 'metal' } }); dk('EXIT Sign', [0.5, 3.4, 1.12], [1.2, 0.35, 0.05], '#2dc653', { mr: { style: 'glow' } });
+  B.obj('Basement Boards', [MR('cube', '#a0774f', { pattern: 'planks' }), COL(), { type: 'Interactable', prompt: 'Pry off the boards', range: 2.6 }, scr(boards)], { position: [0.5, 1.6, 1.25], scale: [2.4, 2.6, 0.12] });
+  B.spot('BoardsGone', [-1.4, 0.2, 2.6]); B.box('Blocking Chair', [0.5, 0.45, 2], [0.6, 0.9, 0.6], '#6d4c41', null, { noCol: true, rot: [0, 0, 15] });
+  B.obj('Card Reader', [MR('cube', '#212529', { style: 'metal' }), COL(), { type: 'Interactable', prompt: 'Use the card reader', range: 2.2 }, scr(reader)], { position: [1.85, 1.5, 1.14], scale: [0.25, 0.4, 0.08] });
+  B.obj('ReaderLight', [MR('sphere', '#e63946', { style: 'glow' })], { position: [1.85, 1.8, 1.2], scale: [0.08, 0.08, 0.08] });
+  B.box('Stairwell Floor', [0.5, 0.12, -1], [3, 0.04, 4], '#1b1b1f', null, { noCol: true }); zone('to basement', [0.5, 1, -1.8], [2, 2, 1.6]);
+  // the garden room: apple pitching machines, tomato plants, the green phonograph, the globe in a cage
+  B.box('Garden Soil', [7.5, 0.13, -3.5], [8.8, 0.06, 7], '#5c4033', null, { noCol: true });
+  for (const z of [-5.5, -1.5]) {
+    B.box('Pitching Machine', [11.2, 0.8, z], [1.2, 1.6, 1.2], '#adb5bd', [scr(pitch)], { mr: { style: 'metal' } });
+    dk('Machine Barrel', [10.4, 1.2, z], [0.8, 0.4, 0.4], '#495057', { shape: 'cylinder', rot: [0, 0, 90] });
+    B.box('Lever Post', [5.5, 0.6, z], [0.3, 1.2, 0.3], '#495057');
+    B.obj('Garden Lever ' + (z < -3 ? 1 : 2), [MR('cube', '#e63946', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Pull the lever', range: 2.2 }, scr(glever)], { position: [5.5, 1.45, z], scale: [0.1, 0.55, 0.1] });
   }
-  B.obj('Tomato Plant 1', [MR('cylinder', '#386641'), COL()], { position: [36, 0.6, -4], scale: [0.6, 1.2, 0.6] });
-  B.obj('Tomato Plant 2', [MR('cylinder', '#386641'), COL()], { position: [36, 0.6, 8], scale: [0.6, 1.2, 0.6] });
-  for (const z of [-4, 8]) B.box('Tomato', [36.4, 1.4, z + 0.3], [0.4, 0.4, 0.4], '#e63946', null, { noCol: true, shape: 'sphere' });
-  B.obj('Green Phonograph', [MR('cube', '#2dc653', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Play the green phonograph', range: 2.6 }, scr(phono, { kind: 'grow' })], { position: [24, 0.6, 12], scale: [1.2, 1.2, 1.2] });
-  B.box('Phonograph Horn', [24, 1.8, 12], [1.2, 1.4, 1.2], '#c9a227', null, { shape: 'cone', noCol: true, mr: { style: 'shiny' } });
-  B.obj('GlobeGate', [MR('cube', '#adb5bd', { style: 'metal', pattern: 'grid', opacity: 0.8 }), COL(), { type: 'Door', kind: 'lift', openBy: 'none', locked: true, slide: 3.5, seconds: 1.4, sound: 'creak' }], { position: [24, 1.6, -6.4], scale: [3.4, 3.2, 0.15] });
-  B.box('Globe Cage', [22.3, 1.6, -8], [0.15, 3.2, 3.2], '#adb5bd', null, { mr: { pattern: 'grid', style: 'metal' } }); B.box('Globe Cage', [25.7, 1.6, -8], [0.15, 3.2, 3.2], '#adb5bd', null, { mr: { pattern: 'grid', style: 'metal' } });
-  item('Globe', 'Globe', 'sphere', '#4cc9f0', [24, 1, -8], [0.7, 0.7, 0.7], '', '🌍');
-  B.box('Globe Stand', [24, 0.4, -8], [0.5, 0.6, 0.5], '#6d4c41', null, { shape: 'cylinder' });
-  B.light('Garden Lamp', [32, 10, 2], 'point', '#d8f3dc', 1, 22);
-  // ===== the flood room (west of the balcony): deep icy water, the red phonograph on a ledge =====
-  B.room('Flood Room', -40, -20, -24, -8, 0.1, 20, '#264653', { e: [{ c: -16, w: 3, h: 4, b: 10 }] }, { floor: '#1b263b', wallX: { mr: { pattern: 'tiles', tiling: 0.3 } } });
-  B.box('Door Ledge', [-21.5, 9.9, -16], [3, 0.4, 4], '#7a5230');
-  B.obj('FloodWater', [MR('cube', '#1d4e89', { style: 'water', opacity: 0.85 })], { position: [-30.5, 4.95, -16], scale: [19, 9.7, 15.6] });
-  B.obj('Flood Zone', [COL({ isTrigger: true }), scr(water)], { position: [-31.5, 7, -16], scale: [17, 5.6, 15.6] });
-  B.obj('FloodIce', [MR('cube', '#caf0f8', { style: 'ice' }), COL()], { position: [-30.5, -30, -16], scale: [19, 0.4, 15.6] });
-  B.spot('FloodIceSpot', [-30.5, 9.8, -16]); B.spot('FloodGone', [-30.5, -40, -16]); B.spot('FloodDoorSpot', [-17.5, 11.5, -16]);
-  B.box('Phonograph Ledge', [-38, 13.8, -16], [4, 0.4, 8], '#7a5230');
-  B.obj('Ledge Ladder', [MR('cube', '#8a5a3c', { pattern: 'planks' }), COL(), { type: 'Ladder' }], { position: [-35.9, 12, -16], scale: [0.15, 4.4, 1.2] });
-  B.obj('Red Phonograph', [MR('cube', '#d62828', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Play the red phonograph', range: 2.6 }, scr(phono, { kind: 'shrink' })], { position: [-38.5, 14.6, -16], scale: [1.2, 1.2, 1.2] });
-  B.box('Phonograph Horn', [-38.5, 15.8, -16], [1.2, 1.4, 1.2], '#c9a227', null, { shape: 'cone', noCol: true, mr: { style: 'shiny' } });
-  B.obj('Globe Holder', [MR('cylinder', '#c9a227', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Place something in the holder', range: 2.6 }, scr(holder)], { position: [-17.5, 10.6, -13.6], scale: [0.8, 1.2, 0.8] });
-  B.light('Flood Lamp', [-30, 16, -16], 'point', '#90e0ef', 1, 22);
-  // ===== the roof: tomato plants over the magnet hatch, the second train stop, the glide to the red tower =====
-  B.box('Roof', [0, HH + 0.3, 0], [41, 0.4, 41], '#6d4c41', null, { mr: { pattern: 'planks', tiling: 0.2 } });
-  for (const [x, z, w, d] of [[0, -20.3, 41, 0.4], [-20.3, 0, 0.4, 41], [20.3, 0, 0.4, 41]]) B.box('Roof Edge', [x, HH + 0.9, z], [w, 0.8, d], '#4e342e');
-  B.obj('Roof Hatch', [MR('cube', '#495057', { style: 'metal' }), COL(), { type: 'Interactable', prompt: 'Yank the cables', range: 2.6 }, scr(hatch)], { position: [8, HH + 0.7, -10], scale: [1.6, 0.4, 1.6] });
-  [[6, -10], [10, -10], [8, -12]].forEach(([x, z], i) => B.obj('Roof Plant ' + (i + 1), [MR('cylinder', '#386641'), COL()], { position: [x, HH + 3.5, z], scale: [2.2, 6, 2.2] }));
-  B.box('Roof Station', [-16, HH + 0.8, 12.5], [6, 0.6, 8], '#6c757d');
-  B.obj('Roof Train Control', [MR('cube', '#ffd166', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Ride the train down', range: 2.6 }, scr(train, { to: 'hall' })], { position: [-13.4, HH + 1.8, 15.5], scale: [0.6, 1.4, 0.6] });
-  B.box('Roof Sign', [0, HH + 1.6, 19.8], [6, 1.2, 0.2], '#ffd60a', null, { noCol: true, mr: { style: 'glow' } });
-  // ===== the outside: rooms sticking out on beams, the train track all the way round, a windmill on top =====
-  const OUT = (n, pos, size, col) => B.box(n, pos, size, col, null, { noCol: true, mr: { pattern: 'planks', tiling: 0.4 } });
-  OUT('Stuck-On Room', [-24, 13, -6], [8, 6, 9], '#4a78b5'); OUT('Stuck-On Roof', [-24, 17, -6], [8.6, 2, 9.6], '#6d4c41');
-  OUT('Stuck-On Room', [24.5, 9, 6], [9, 5, 8], '#e9c46a'); OUT('Stuck-On Roof', [24.5, 12.5, 6], [9.6, 2, 8.6], '#9b2226');
-  OUT('Stuck-On Room', [23, 19, -12], [6, 4, 6], '#c1121f'); OUT('Hanging Box', [-23, 6, 12], [5, 4, 5], '#7b2d3b');
-  for (const [x, z, h] of [[-27, -9.5, 10], [-21, -2.5, 10], [28.5, 3, 6.5], [21, 9, 6.5], [-23, 12, 4]]) B.box('Wooden Pole', [x, h / 2, z], [0.5, h, 0.5], '#6b4a2f', null, { noCol: true });
-  for (const [y, z] of [[19, -14], [21, -10]]) B.box('Beam', [21.5, y - 2, z], [4, 0.4, 0.4], '#6b4a2f', null, { noCol: true, rot: [0, 0, 35] });
-  // the train track: rails on poles, all the way round the outside
-  for (const [x, z, w, d] of [[0, -23, 48, 0.3], [0, 23, 48, 0.3], [-24, 0, 0.3, 46], [24, 0, 0.3, 46]]) { B.box('Track', [x, 18, z], [w, 0.25, d], '#495057', null, { noCol: true, mr: { style: 'metal' } }); B.box('Track Sleepers', [x, 17.8, z], [Math.max(w, 1.6), 0.15, Math.max(d, 1.6)], '#5d4037', null, { noCol: true, mr: { pattern: 'stripes', tiling: 0.3 } }); }
-  for (let i = -20; i <= 20; i += 10) for (const [x, z] of [[i, -23], [-24, i], [24, i]]) B.box('Track Pole', [x, 8.9, z], [0.35, 17.8, 0.35], '#6b4a2f', null, { noCol: true });
-  // the windmill on the roof
-  B.box('Windmill Tower', [-12, HH + 4, -12], [3, 7.5, 3], '#d4a373', null, { noCol: true, mr: { pattern: 'planks', tiling: 0.4 } }); B.box('Windmill Cap', [-12, HH + 8.6, -12], [3.6, 1.8, 3.6], '#9b2226', null, { shape: 'pyramid', noCol: true });
-  const hub = B.obj('Windmill Hub', [MR('cylinder', '#6b4a2f'), { type: 'Spinner', speed: 40 }], { position: [-12, HH + 7, -10.2], rotation: [90, 0, 0] });
-  for (const [x, z, sx, sz] of [[2, 0, 3.4, 0.7], [-2, 0, 3.4, 0.7], [0, 2, 0.7, 3.4], [0, -2, 0.7, 3.4]]) B.box('Windmill Blade', [x, 0, z], [sx, 0.12, sz], '#f1faee', null, { noCol: true, parent: hub, mr: { pattern: 'grid' } });
-  // the little red tower (glide there from the roof!)
-  B.box('Red Tower', [0, 7, 33], [9, 14, 9], '#9d0208', null, { mr: { pattern: 'bricks', tiling: 0.4 } });
-  B.box('Tower Top', [0, 14.1, 33], [9.6, 0.2, 9.6], '#6d4c41');
-  // it hangs off a crane arm, like a box on a rope
-  B.box('Crane Arm', [0, HH - 1, 27], [0.6, 0.6, 15], '#6b4a2f', null, { noCol: true }); for (const [x, z] of [[-4.3, 29], [4.3, 29], [-4.3, 37], [4.3, 37]]) B.box('Chain', [x, (14.2 + HH - 1) / 2, z], [0.1, HH - 15.2, 0.1], '#adb5bd', null, { noCol: true, mr: { style: 'metal' } });
-  ndoor('Red Door', [0, 15.9, 37.1], 180, '#e63946', { which: 'pantry', need: 'Red Key', scene: 'Nightmare Pantry', spawn: 'PantryReturn' });
-  B.spot('PantryReturn', [0, 15.5, 31]);
-  B.light('Tower Lamp', [0, 17, 33], 'point', '#ff8fa3', 1, 12);
+  B.obj('Tomato Plant 1', [MR('cylinder', '#386641'), COL()], { position: [8.3, 0.5, -5.5], scale: [0.4, 0.8, 0.4] });
+  B.obj('Tomato Plant 2', [MR('cylinder', '#386641'), COL()], { position: [8.3, 0.5, -1.5], scale: [0.4, 0.8, 0.4] });
+  B.obj('Green Phonograph', [MR('cube', '#2dc653', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Play the green phonograph', range: 2.4 }, scr(phono, { kind: 'grow' })], { position: [10.8, 0.45, 0.2], scale: [0.8, 0.8, 0.8] });
+  dk('Phonograph Horn', [10.8, 1.25, 0.2], [0.8, 0.9, 0.8], '#c9a227', { shape: 'cone', mr: { style: 'shiny' } });
+  B.obj('GlobeGate', [MR('cube', '#adb5bd', { style: 'metal', pattern: 'grid', opacity: 0.8 }), COL(), { type: 'Door', kind: 'lift', openBy: 'none', locked: true, slide: 2.6, seconds: 1.4, sound: 'creak' }], { position: [3.5, 1.2, -6.6], scale: [2.4, 2.4, 0.12] });
+  for (const x of [2.3, 4.7]) B.box('Globe Cage', [x, 1.2, -7.8], [0.12, 2.4, 2.4], '#adb5bd', null, { mr: { pattern: 'grid', style: 'metal' } });
+  item('Globe', 'Globe', 'sphere', '#4cc9f0', [3.5, 0.95, -8], [0.5, 0.5, 0.5], '', '🌍');
+  B.box('Globe Stand', [3.5, 0.35, -8], [0.4, 0.5, 0.4], '#6d4c41', null, { shape: 'cylinder' });
+  B.light('Garden Lamp', [7, 3.6, -3.5], 'point', '#d8f3dc', 0.9, 12);
+  // ---------- FIRST FLOOR ----------
+  iw('z', ZB, ZF, -3, L1, [{ c: 5, w: 1.2, h: 2.4, b: 0 }]); iw('x', -3, X1, 1, L1, [{ c: 0, w: 1.2, h: 2.4, b: 0 }]);
+  iw('x', X0, -3, 0, L1, [{ c: -7, w: 1.2, h: 2.4, b: 0 }]); iw('x', X0, -3, 2.5, L1, [{ c: -7, w: 1.2, h: 2, b: 0.2 }]);
+  paper('x', -3, X1, ZF, -1, L1, '#f6efe2', 'stripes', F1); paper('z', 1, ZF, X1, -1, L1, '#f6efe2', 'stripes');
+  paper('x', -3, X1, ZB, 1, L1, '#457b9d', 'dots', B1); paper('z', ZB, 1, X1, -1, L1, '#457b9d', 'dots', E1);
+  paper('x', X0, -3, ZF, -1, L1, '#cdb4db', 'stripes', F1); paper('z', 2.5, ZF, X0, 1, L1, '#cdb4db', 'stripes', W1);
+  B.light('Landing Light', [4, L1 + 3.6, 6], 'point', '#ffe8c2', 0.8, 12);
+  // the picture room: a BIG painting hides a passage
+  B.obj('Big Painting', [MR('cube', '#6a4c93', { style: 'shiny', pattern: 'stripes' }), COL(), { type: 'Interactable', prompt: 'Move the painting', range: 2.4 }, scr(common.aside, { message: 'painting moved', to: 'Painting Aside' })], { position: [-7, L1 + 1.3, 2.68], scale: [1.7, 2.1, 0.1] });
+  B.spot('Painting Aside', [-9.2, L1 + 1.3, 2.75]);
+  B.box('Armchair', [-10.5, L1 + 0.45, 7.5], [1.2, 0.9, 1.1], '#2a9d8f'); B.box('Armchair Back', [-10.5, L1 + 1.1, 8.1], [1.2, 0.8, 0.25], '#2a9d8f');
+  B.box('Floor Lamp', [-11.3, L1 + 0.8, 3.4], [0.15, 1.6, 0.15], '#adb5bd', null, { shape: 'cylinder' }); dk('Lamp Shade', [-11.3, L1 + 1.7, 3.4], [0.6, 0.45, 0.6], '#ffd166', { shape: 'cone', mr: { style: 'glow' } });
+  dk('Picture Rug', [-7, L1 + 0.12, 6], [4, 0.02, 3], '#e76f51', { mr: { pattern: 'rug' } });
+  // the secret passage
+  for (let i = 0; i < 4; i++) B.box('Dusty Crate', [-11 + i * 2.6, L1 + 0.4, 1.2 + (i % 2) * 0.3], [0.9, 0.8, 0.9], '#8d6e63', null, { mr: { pattern: 'planks' } });
+  B.light('Passage Bulb', [-7, L1 + 3.4, 1.2], 'point', '#ff9e5e', 0.6, 7);
+  // the tall crowbar room (two floors high): hot crowbar, the wardrobe climb, the red target, the ladder to the BLUE DOOR
+  paper('x', X0, -3, ZB, 1, L1, '#4a3a6a', 'stripes', B1); paper('x', X0, -3, ZB, 1, L2, '#4a3a6a', 'stripes', B2);
+  B.box('Hot Table', [-5, L1 + 0.85, -3.5], [1.6, 0.1, 0.9], '#6d4c41'); B.box('Table Leg', [-5, L1 + 0.4, -3.5], [0.2, 0.8, 0.2], '#4e342e');
+  B.obj('Hot Crowbar', [MR('cube', '#ff4d00', { style: 'glow' }), COL(), { type: 'Interactable', prompt: 'Pick up the crowbar', range: 2.2 }, scr(crow)], { position: [-5, L1 + 0.95, -3.5], scale: [0.1, 0.08, 1] });
+  B.light('Crowbar Glow', [-5, L1 + 1.6, -3.5], 'point', '#ff6b35', 0.8, 5);
+  [[-4.6, 0.6], [-5.9, 1.2], [-7.2, 1.8], [-8.5, 2.4]].forEach(([x, h], i) => B.box(['Stool', 'Drawers', 'Shelf', 'Book Pile'][i], [x, L1 + h / 2, -7.6], [1.2, h, 1.2], ['#8d6e63', '#6d4c41', '#a1887f', '#e76f51'][i], null, { mr: { pattern: i === 1 ? 'planks' : 'none' } }));
+  B.box('Tall Wardrobe', [-10.9, L1 + 1.8, -7.6], [2, 3.6, 2.4], '#3e2723', null, { mr: { pattern: 'planks' } });
+  B.obj('Umbrella', [MR('cone', '#e63946', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Take the umbrella', range: 2.2 }, scr(umb)], { position: [-10.9, L1 + 3.95, -7.6], scale: [0.8, 0.4, 0.8] });
+  B.obj('Red Target', [MR('cylinder', '#e63946', { style: 'glow' }), COL(), { type: 'Breakable', strength: 2, pieces: 8, sound: 'switch', loud: 1, message: 'lever target' }], { position: [-5, L1 + 5.6, -8.75], scale: [0.9, 0.1, 0.9], rotation: [90, 0, 0] });
+  dk('Target Ring', [-5, L1 + 5.6, -8.8], [1.2, 0.06, 1.2], '#ffffff', { shape: 'cylinder', rot: [90, 0, 0] });
+  B.box('Key Shelf', [-3.5, L1 + 1.6, -8.5], [1, 0.1, 0.5], '#6d4c41');
+  item('Red Key', 'Red Key', 'cylinder', '#e63946', [-3.5, L1 + 1.75, -8.5], [0.1, 0.25, 0.1], 'got red key', '🔑', { rot: [0, 0, 90] });
+  B.obj('RedCompartment', [MR('cube', '#4a3a6a')], { position: [-3.5, L1 + 1.9, -8.2], scale: [1.2, 0.8, 0.12] });
+  B.spot('RedCompartmentOpen', [-3.5, L1 + 3.1, -8.2]);
+  B.obj('Old Shoe', [MR('cube', '#5c4033'), COL(), RB(1), { type: 'Carryable', throwForce: 14, hold: 1.1, noisy: true }], { position: [-6.5, L1 + 0.2, -2], scale: [0.3, 0.25, 0.6] });
+  box([-8, L1 + 0.5, -3.5], 0.7); box([-6, L1 + 0.5, -5.5], 0.7);
+  // the BLUE DOOR on a ledge high up; its ladder only comes down when you hit the blue target
+  B.box('Blue Ledge', [-10.8, L2 - 0.1, -1.6], [2.4, 0.2, 3], '#7a5230');
+  B.obj('Blue Target', [MR('cylinder', '#3a86ff', { style: 'glow' }), COL(), { type: 'Breakable', strength: 2, pieces: 8, sound: 'switch', loud: 1, message: 'mart ladder' }], { position: [-3.25, L1 + 5.8, -5.5], scale: [0.9, 0.1, 0.9], rotation: [0, 0, 90] });
+  dk('Target Ring', [-3.3, L1 + 5.8, -5.5], [0.06, 1.2, 1.2], '#ffffff', { shape: 'cylinder', rot: [0, 0, 90] });
+  B.obj('Mart Ladder', [MR('cube', '#8a5a3c', { pattern: 'planks' }), { type: 'Ladder' }, scr(S('Mart ladder', DH_LADDER))], { position: [-9.5, L1 + 5.9, -1.6], scale: [0.15, 4.4, 1.1] });
+  B.spot('MartLadderDown', [-9.5, L1 + 2.2, -1.6]);
+  B.light('West Room Lamp', [-7.5, L2 + 3, -4.5], 'point', '#c8b6ff', 0.9, 14);
+  // the kids' bedroom: put the toys where the painting shows → the cage opens → switch off the generator
+  B.obj('Arrangement Painting', [MR('cube', '#ffe8c2'), COL(), { type: 'Popup', title: 'A painting of this room', text: 'In the painting: the TEDDY sits on the BED. The ROCKET stands on the DESK. The BALL is in the TOY BOX. Everything in its place.', style: 'paper', prompt: 'Look at the painting' }], { position: [2.5, L1 + 2.2, -8.75], scale: [1.6, 1.2, 0.06] });
+  B.box('Kid Bed', [9.5, L1 + 0.4, -6.6], [2, 0.6, 3.2], '#ffafcc'); dk('Kid Pillow', [9.5, L1 + 0.8, -7.8], [1.4, 0.2, 0.5], '#ffffff');
+  B.box('Kid Desk', [-1, L1 + 0.8, -7.5], [2, 0.1, 1.2], '#8a5a3c'); B.box('Desk Leg', [-1, L1 + 0.4, -7.5], [0.2, 0.8, 0.2], '#6d4c41');
+  B.box('Toy Box', [10, L1 + 0.4, -0.8], [1.6, 0.6, 1.6], '#ffbe0b', null, { mr: { pattern: 'stripes' } });
+  const plate = (pos) => B.obj('Toy Spot', [MR('cylinder', '#ffffff', { opacity: 0.5 }), COL(), { type: 'PressurePlate', minSize: 0.3, who: 'objects', message: 'toy on', offMessage: 'toy off', color: '#ffffff', onColor: '#3ddc84' }], { position: pos, scale: [0.8, 0.04, 0.8] });
+  plate([9.5, L1 + 0.72, -6.4]); plate([-1, L1 + 0.87, -7.5]); plate([10, L1 + 0.72, -0.8]);
+  const toy = (name, shape, color, pos, sc) => B.obj(name, [MR(shape, color, { style: 'shiny' }), COL(), RB(1), { type: 'Carryable', throwForce: 8, hold: 1.2, noisy: false }], { position: pos, scale: sc });
+  toy('Teddy', 'sphere', '#b08968', [2, L1 + 0.4, -2], [0.5, 0.6, 0.45]); toy('Rocket', 'cone', '#e63946', [6, L1 + 0.45, -4.5], [0.35, 0.7, 0.35]); toy('Ball', 'sphere', '#3a86ff', [-1.5, L1 + 0.3, -3], [0.45, 0.45, 0.45]);
+  B.obj('Cage', [MR('cube', '#adb5bd', { style: 'metal', pattern: 'grid', opacity: 0.7 }), COL()], { position: [6, L1 + 1.25, -7.9], scale: [2, 2.4, 1.6] });
+  B.spot('CageUp', [3.4, L1 + 1.25, -7.9]);
+  B.obj('Freezer Generator', [MR('cube', '#2a9d8f', { style: 'metal' }), COL(), { type: 'Interactable', prompt: 'Switch off the generator', range: 2.4 }, scr(gen)], { position: [6, L1 + 0.6, -7.9], scale: [1.1, 1.1, 1.1] });
+  dk('Generator Cable', [6, L1 + 0.05, -4], [0.1, 0.06, 6.6], '#111');
+  dk('Kids Rug', [4, L1 + 0.12, -4], [4, 0.02, 3], '#ffd166', { mr: { pattern: 'dots' } });
+  B.light('Bedroom Lamp', [4, L1 + 3.6, -4], 'point', '#ffe8c2', 0.9, 13);
+  // ---------- SECOND FLOOR ----------
+  iw('z', ZB, ZF, -3, L2, [{ c: 4, w: 1.2, h: 2.4, b: 0 }]); iw('x', -3, X1, 1, L2, [{ c: 8, w: 1.4, h: 3.4, b: 0 }]); iw('x', X0, -3, 0, L2, []);
+  paper('x', -3, X1, ZF, -1, L2, '#a8dadc', 'stripes', F2); paper('z', 1, ZF, X1, -1, L2, '#a8dadc', 'stripes');
+  paper('x', X0, -3, ZF, -1, L2, '#ffd6a5', 'dots', F2); paper('z', 0, ZF, X0, 1, L2, '#ffd6a5', 'dots', W2);
+  paper('x', -3, X1, ZB, 1, L2, '#264653', 'tiles', B2); paper('z', ZB, 1, X1, -1, L2, '#264653', 'tiles', E2);
+  B.light('Top Hall Light', [6, L2 + 3.6, 5], 'point', '#ffe8c2', 0.8, 12);
+  // the flood room: icy water, the red phonograph on the far shelf, the globe holder by the door
+  B.box('Door Step', [8, L2 + 0.35, 1.9], [1.6, 0.7, 1.2], '#7a5230');
+  B.obj('FloodWater', [MR('cube', '#1d4e89', { style: 'water', opacity: 0.85 })], { position: [4.5, L2 + 0.7, -4], scale: [14.7, 1.3, 9.8] });
+  B.obj('Flood Zone', [COL({ isTrigger: true }), scr(water)], { position: [4.5, L2 + 0.6, -4.3], scale: [14.7, 1.1, 9.2] });
+  B.obj('FloodIce', [MR('cube', '#caf0f8', { style: 'ice' }), COL()], { position: [4.5, -30, -4], scale: [14.7, 0.3, 9.8] });
+  B.spot('FloodIceSpot', [4.5, L2 + 0.95, -4]); B.spot('FloodGone', [4.5, -40, -4]); B.spot('FloodDoorSpot', [8, L2 + 1.5, 3]);
+  B.box('Phonograph Shelf', [-1.6, L2 + 1.9, -6], [2.4, 0.2, 3], '#7a5230');
+  B.obj('Red Phonograph', [MR('cube', '#d62828', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Play the red phonograph', range: 2.4 }, scr(phono, { kind: 'shrink' })], { position: [-2.2, L2 + 2.4, -6], scale: [0.8, 0.8, 0.8] });
+  dk('Phonograph Horn', [-2.2, L2 + 3.2, -6], [0.8, 0.9, 0.8], '#c9a227', { shape: 'cone', mr: { style: 'shiny' } });
+  B.obj('Globe Holder', [MR('cylinder', '#c9a227', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Place something in the holder', range: 2.4 }, scr(holder)], { position: [10, L2 + 0.6, 1.8], scale: [0.6, 1, 0.6] });
+  B.light('Flood Lamp', [4, L2 + 3.4, -4], 'point', '#90e0ef', 1, 14);
+  // the train room: the control panel, and the train waiting outside the window
+  B.box('Ticket Desk', [-6, L2 + 0.5, 8.2], [3, 1, 0.8], '#6d4c41'); dk('Train Map', [-7.5, L2 + 2, 0.2], [2.4, 1.4, 0.04], '#ffe8c2');
+  B.obj('Train Control', [MR('cube', '#ffd166', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Ride the train', range: 2.4 }, scr(train, { to: 'roof' })], { position: [-10.8, L2 + 0.7, 7.2], scale: [0.6, 1.4, 0.6] });
+  B.light('Train Room Lamp', [-7.5, L2 + 3.5, 4.5], 'point', '#ffe8c2', 0.8, 12);
+  // ---------- THE TRAIN TRACK all the way round, on wooden poles ----------
+  const TY = L2 - 0.1;
+  for (const [x, z, w, d] of [[0, -11.5, 29, 0.3], [0, 11.5, 29, 0.3], [-14.5, 0, 0.3, 23], [14.5, 0, 0.3, 23]]) for (const o of [-0.5, 0.5]) dk('Track', [x + (d > 1 ? o : 0), TY + 0.2, z + (w > 1 ? o : 0)], [w, 0.14, d], '#495057', { mr: { style: 'metal' } });
+  for (const [x, z, w, d] of [[0, -11.5, 29, 1.6], [0, 11.5, 29, 1.6], [-14.5, 0, 1.6, 23], [14.5, 0, 1.6, 23]]) dk('Track Bed', [x, TY, z], [w, 0.15, d], '#5d4037', { mr: { pattern: 'planks', tiling: 1 } });
+  for (let i = -14; i <= 14; i += 7) for (const [x, z] of [[i, -11.5], [i, 11.5], [-14.5, i * 0.8], [14.5, i * 0.8]]) dk('Track Pole', [x, TY / 2, z], [0.3, TY, 0.3], '#6b4a2f');
+  B.obj('TrainCar', [MR('cube', '#8ecae6', { style: 'shiny' })], { position: [-14.5, L2 + 0.9, 5], scale: [2, 1.6, 3.6] });
+  B.spot('TrainHall', [-14.5, L2 + 0.9, 5]); B.spot('HallStation', [-9.8, L2 + 1.3, 5]);
+  B.spot('TrainMid', [-14.5, L2 + 0.9, 11.5]); B.spot('TrainRoof', [-9.5, L3 + 1, 6.6]); B.spot('RoofStation', [-7, L3 + 1.2, 4.5]);
+  B.shot('Shot Train', [-24, 12, 14]); B.shot('Shot Roof', [-20, 19, 16]);
+  // ---------- THE ROOF: terraces, trees, tomato plants over the hatch, stacked floors, a windmill ----------
+  B.box('Roof Station', [-9.5, L3 + 0.15, 6.2], [4.4, 0.3, 4.6], '#6c757d');
+  B.obj('Roof Train Control', [MR('cube', '#ffd166', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Ride the train down', range: 2.4 }, scr(train, { to: 'hall' })], { position: [-11.2, L3 + 1, 4.3], scale: [0.6, 1.4, 0.6] });
+  B.obj('Roof Hatch', [MR('cube', '#495057', { style: 'metal' }), COL(), { type: 'Interactable', prompt: 'Yank the cables', range: 2.4 }, scr(hatch)], { position: [8.5, L3 + 0.15, -6.5], scale: [1.4, 0.3, 1.4] });
+  [[7, -6.5], [10, -6.5], [8.5, -8]].forEach(([x, z], i) => B.obj('Roof Plant ' + (i + 1), [MR('cylinder', '#386641'), COL()], { position: [x, L3 + 1.5, z], scale: [1.4, 3, 1.4] }));
+  for (const [x, z] of [[-1, -7.5], [3, -8]]) dk('Roof Tomato', [x, L3 + 0.4, z], [0.8, 0.8, 0.8], '#386641', { shape: 'sphere' });
+  B.tree([9, L3, 6], 4); B.tree([-10.5, L3, -7], 3.5); B.tree([10, L3, 1.5], 3);
+  const stack = (n, pos, size, col, rotY) => B.box(n, pos, size, col, null, { rot: [0, rotY, 0], mr: { pattern: 'planks', tiling: 0.5 } });
+  stack('Stacked Floor', [0, L3 + 2.1, -2], [12, 4.2, 10], '#4a78b5', 4);
+  stack('Stacked Floor', [0.5, L3 + 6.3, -2.6], [8, 4.2, 7], '#e9c46a', -5);
+  stack('Stacked Room', [2.6, L3 + 9.9, -3.2], [3.4, 3, 3.4], '#c1121f', 10);
+  dk('Stacked Roof', [2.6, L3 + 12.2, -3.2], [4, 1.6, 4], '#6d4c41', { shape: 'pyramid', rot: [0, 10, 0] });
+  for (const [x, y, z, r] of [[-3, L3 + 2.4, 3.05, 4], [3, L3 + 2.4, 3.1, 4], [-1.5, L3 + 6.6, 0.95, -5], [2.5, L3 + 6.6, 0.85, -5], [2.6, L3 + 10, -1.45, 10]]) dk('Stacked Window', [x, y, z], [1.4, 1.4, 0.06], '#ffd166', { rot: [0, r, 0], mr: { style: 'glow' } });
+  B.obj('Stack Ladder 1', [MR('cube', '#8a5a3c', { pattern: 'planks' }), { type: 'Ladder' }], { position: [4.6, L3 + 2.2, 3.35], scale: [1.1, 4.4, 0.15] });
+  B.obj('Stack Ladder 2', [MR('cube', '#8a5a3c', { pattern: 'planks' }), { type: 'Ladder' }], { position: [2, L3 + 6.4, 1.15], scale: [1.1, 4.4, 0.15], rotation: [0, -5, 0] });
+  B.box('Windmill Tower', [-2, L3 + 10.2, -4.4], [1.6, 3.6, 1.6], '#d4a373', null, { noCol: true, mr: { pattern: 'planks', tiling: 0.4 } }); dk('Windmill Cap', [-2, L3 + 12.4, -4.4], [2, 1, 2], '#9b2226', { shape: 'pyramid' });
+  const hub = B.obj('Windmill Hub', [MR('cylinder', '#6b4a2f'), { type: 'Spinner', speed: 40 }], { position: [-2, L3 + 11.6, -3.5], rotation: [90, 0, 0] });
+  for (const [x, z, sx, sz] of [[1.6, 0, 2.8, 0.5], [-1.6, 0, 2.8, 0.5], [0, 1.6, 0.5, 2.8], [0, -1.6, 0.5, 2.8]]) B.box('Windmill Blade', [x, 0, z], [sx, 0.1, sz], '#f1faee', null, { noCol: true, parent: hub, mr: { pattern: 'grid' } });
+  // rooms stuck on the outside, on wooden beams
+  dk('Stuck-On Room', [-16, L3 + 1.9, -4], [4, 3.4, 5], '#e9c46a', { mr: { pattern: 'planks', tiling: 0.5 } }); dk('Stuck-On Roof', [-16, L3 + 4.1, -4], [4.6, 1.2, 5.6], '#9b2226', { shape: 'gable' });
+  for (const z of [-6, -2]) dk('Wooden Beam', [-14, L3 - 0.6, z], [4.4, 0.3, 0.3], '#6b4a2f', { rot: [0, 0, -35] });
+  dk('Stuck-On Room', [16.2, L2 + 2, -5], [4, 3.6, 4.6], '#c1121f', { mr: { pattern: 'planks', tiling: 0.5 } }); dk('Stuck-On Roof', [16.2, L2 + 4.4, -5], [4.6, 1.2, 5.2], '#6d4c41', { shape: 'gable' });
+  dk('Wooden Beam', [16.2, L2 / 2, -5], [0.35, L2, 0.35], '#6b4a2f');
+  // ---------- THE LITTLE RED TOWER behind the house (glide there from the top of the stacked floors!) ----------
+  B.box('Red Tower', [0, 6.5, -22], [7, 13, 7], '#9d0208', null, { mr: { pattern: 'bricks', tiling: 0.6 } });
+  B.box('Tower Top', [0, 13.1, -22], [7.6, 0.2, 7.6], '#6d4c41');
+  B.box('Tower Hut', [0, 15, -24.3], [3.6, 3.8, 2.6], '#6d4c41', null, { mr: { pattern: 'planks' } }); dk('Hut Roof', [0, 17.4, -24.3], [4, 1.2, 3], '#3e2723', { shape: 'gable' });
+  ndoor('Red Door', [0, 14.9, -22.95], 0, '#e63946', { which: 'pantry', need: 'Red Key', scene: 'Nightmare Pantry', spawn: 'PantryReturn' });
+  B.spot('PantryReturn', [3, 1.5, -15]);
+  B.light('Tower Lamp', [0, 16, -20], 'point', '#ff8fa3', 1, 12);
+  // the nightmare doors
+  ndoor('Blue Door', [-11.8, L2 + 1.8, -1.6], 90, '#3a86ff', { which: 'mart', need: '', scene: 'Nightmare Mart', spawn: 'MartReturn' });
+  ndoor('Green Door', [11.8, 1.8, 6], 90, '#2dc653', { which: 'class', need: 'Green Key', scene: 'Nightmare Classroom', spawn: 'ClassReturn' });
+  B.spot('MartReturn', [-10.6, L2 + 1.3, -1.6]); B.spot('ClassReturn', [10, 1.5, 6]);
   cutscene(p, 'Train Up', [
     { type: 'fade', to: 'black', seconds: 0.3 }, { type: 'camera', move: 'cut', camera: 'Shot Train', target: 'TrainCar', seconds: 0 }, { type: 'fade', to: 'clear', seconds: 0.3 },
-    { type: 'sound', name: 'bell' }, { type: 'move', object: 'TrainCar', to: 'TrainMid', mode: 'arc', height: 6, seconds: 2.4, ease: 'smooth' },
-    { type: 'camera', move: 'cut', camera: 'Shot Roof', target: 'TrainRoof', seconds: 0 }, { type: 'move', object: 'TrainCar', to: 'TrainRoof', mode: 'glide', seconds: 1.6 },
+    { type: 'sound', name: 'bell' }, { type: 'move', object: 'TrainCar', to: 'TrainMid', mode: 'glide', seconds: 1.6, ease: 'smooth' },
+    { type: 'camera', move: 'cut', camera: 'Shot Roof', target: 'TrainRoof', seconds: 0 }, { type: 'move', object: 'TrainCar', to: 'TrainRoof', mode: 'arc', height: 3, seconds: 1.8 },
     { type: 'move', object: 'Player', to: 'RoofStation', mode: 'teleport' }, { type: 'camera', move: 'player', seconds: 0.8 },
-    { type: 'say', speaker: '', text: 'The roof! From up here you can see a little red tower… close enough to GLIDE to?', seconds: 3 }
+    { type: 'say', speaker: '', text: 'The roof! Climb the stacked floors… from the very top you could GLIDE to the little red tower behind the house.', seconds: 3.4 }
   ]);
   cutscene(p, 'Train Down', [
     { type: 'fade', to: 'black', seconds: 0.3 }, { type: 'move', object: 'TrainCar', to: 'TrainHall', mode: 'teleport' }, { type: 'move', object: 'Player', to: 'HallStation', mode: 'teleport' },
     { type: 'camera', move: 'player', seconds: 0 }, { type: 'fade', to: 'clear', seconds: 0.5 }
   ]);
-  // ===== the nightmare street out front (you start here, like waking up inside the dream) =====
-  const dk = (n, pos, size, col, x) => B.box(n, pos, size, col, null, Object.assign({ noCol: true }, x || {}));
-  B.box('Dream Street', [0, 0.03, 54], [220, 0.06, 10], '#24212e', null, { mr: { pattern: 'concrete', tiling: 0.1 } });
-  for (const z of [47.6, 60.4]) B.box('Dream Sidewalk', [0, 0.1, z], [220, 0.14, 3], '#4a4458', null, { mr: { pattern: 'tiles', tiling: 0.3 } });
-  B.box('Dream Path', [7, 0.08, 34.5], [3, 0.08, 26], '#4a4458', null, { mr: { pattern: 'tiles', tiling: 0.4 } }); B.box('Dream Path', [3.5, 0.09, 23], [10, 0.08, 3], '#4a4458', null, { mr: { pattern: 'tiles', tiling: 0.4 } });
-  for (let x = -60; x <= 60; x += 20) { const lean = ((x / 20) % 2 ? 9 : -7); B.box('Crooked Lamp', [x, 3, 46.4], [0.2, 6, 0.2], '#1b1a22', null, { shape: 'cylinder', rot: [0, 0, lean] }); dk('Lamp Glow', [x - lean * 0.05, 6.1, 46.4], [0.7, 0.5, 0.7], x === 0 || x === 20 ? '#2dc653' : '#ffd166', { shape: 'sphere', mr: { style: 'glow' } }); }
-  B.light('Street Green', [10, 6, 46], 'point', '#2dc653', 1, 18);
-  for (const [x, z] of [[-30, 44], [26, 44], [-16, 64], [34, 64], [-44, 64]]) { B.box('Twisted Tree', [x, 3, z], [0.6, 6, 0.6], '#2a1f2d', null, { shape: 'cylinder', rot: [0, 0, 6] }); dk('Twisted Branch', [x + 0.8, 5.4, z], [0.18, 2.6, 0.18], '#2a1f2d', { rot: [0, 0, 50] }); dk('Twisted Branch', [x - 0.7, 4.6, z], [0.15, 2, 0.15], '#2a1f2d', { rot: [0, 0, -45] }); }
-  for (let x = -40; x <= 40; x += 2.2) if (Math.abs(x - 7) > 2.2) dk('Picket', [x, 0.7, 44.6], [0.25, 1.4 + ((x * 7) % 3) * 0.15, 0.08], '#3d3550', { rot: [0, 0, ((x * 13) % 5) - 2] });
-  B.box('Dream Mailbox', [9.2, 0.7, 44.4], [0.12, 1.4, 0.12], '#3d3550'); dk('Mailbox Top', [9.2, 1.5, 44.4], [0.4, 0.4, 0.7], '#9d0208');
-  // the other houses on the street are dark and tilted, like a bad dream
-  for (const [x, z, c, r] of [[-40, 30, '#3a3150', 4], [40, 30, '#2f3b4f', -5], [-36, 74, '#3d2e3a', -3], [30, 74, '#2e3a3a', 6]]) { B.box('Dream House Next Door', [x, 4, z], [12, 8, 10], c, null, { rot: [0, 0, r], mr: { pattern: 'planks', tiling: 0.5 } }); dk('Next Door Roof', [x, 9.8, z], [13, 3.6, 11], '#1b1a22', { shape: 'gable', rot: [0, 0, r] }); dk('Lit Window', [x + 2, 4.5, z + (z > 50 ? -5.05 : 5.05)], [1.4, 1.4, 0.05], '#ffd166', { mr: { style: 'glow' } }); }
-  // the green front door (in the video it's the one door with a green light)
-  for (const x of [-1.95, 1.95]) dk('Green Frame', [x, 2.6, 20.35], [0.3, 5.2, 0.15], '#2dc653', { mr: { style: 'glow' } });
-  dk('Green Frame', [0, 5.25, 20.35], [4.2, 0.3, 0.15], '#2dc653', { mr: { style: 'glow' } });
-  B.light('Green Door Light', [0, 4.5, 22], 'point', '#2dc653', 1.3, 12);
-  B.box('Front Steps', [0, 0.15, 21.2], [5, 0.3, 1.8], '#3d3550');
-  // the house keeps going UP: crooked floors stacked on the roof, like a tower of houses
-  const stack = (n, pos, size, col, rotY, collide) => B.box(n, pos, size, col, null, { noCol: !collide, rot: [0, rotY, 0], mr: { pattern: 'planks', tiling: 0.4 } });
-  stack('Stacked Floor', [12, HH + 4.2, 8], [10, 8, 9], '#4a78b5', 6, true);
-  stack('Stacked Floor', [10.5, HH + 11.2, 7], [8, 6, 7.5], '#c1121f', -9);
-  stack('Stacked Floor', [12, HH + 16.6, 7.5], [6, 4.8, 6], '#e9c46a', 14);
-  dk('Stacked Roof', [12, HH + 21, 7.5], [7, 4, 7], '#3c2a52', { shape: 'pyramid', rot: [0, 14, 0] });
-  B.light('Stack Light', [20, HH + 14, 18], 'point', '#c8b6ff', 1.3, 30); B.light('House Front Light', [8, 10, 30], 'point', '#9d8cff', 1, 26);
-  dk('Stacked Chimney', [13.5, HH + 23.4, 6.5], [0.8, 3, 0.8], '#6d4c41', { rot: [0, 0, 8] });
-  for (const [x, y, z, r] of [[12.5, HH + 4.5, 12.55, 6], [9.5, HH + 4.5, 12.4, 6], [10.5, HH + 11.5, 10.8, -9], [12, HH + 16.8, 10.6, 14]]) dk('Stacked Window', [x, y, z], [1.4, 1.6, 0.06], '#2dc653', { rot: [0, r, 0], mr: { style: 'glow' } });
-  B.obj('Player', [PLAYER({ walkSpeed: 4.6, runSpeed: 7.5 }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [16, 1.5, 55], rotation: [0, 8, 0] }).tag = 'Player';
+  // ---------- THE NIGHTMARE STREET out front (you start here) ----------
+  B.box('Dream Street', [0, 0.03, 30], [240, 0.06, 10], '#24212e', null, { mr: { pattern: 'concrete', tiling: 0.1 } });
+  for (const z of [23.6, 36.4]) B.box('Dream Sidewalk', [0, 0.1, z], [240, 0.14, 3], '#4a4458', null, { mr: { pattern: 'tiles', tiling: 0.3 } });
+  B.box('Dream Path', [0, 0.08, 16.3], [2.4, 0.08, 12.6], '#4a4458', null, { mr: { pattern: 'tiles', tiling: 0.4 } });
+  for (let x = -60; x <= 60; x += 20) { const lean = ((x / 20) % 2 ? 9 : -7); B.box('Crooked Lamp', [x, 3, 22.4], [0.2, 6, 0.2], '#1b1a22', null, { shape: 'cylinder', rot: [0, 0, lean] }); dk('Lamp Glow', [x - lean * 0.05, 6.1, 22.4], [0.7, 0.5, 0.7], x === 0 || x === 20 ? '#2dc653' : '#ffd166', { shape: 'sphere', mr: { style: 'glow' } }); }
+  B.light('Street Green', [4, 6, 22], 'point', '#2dc653', 1, 18);
+  for (const [x, z] of [[-22, 20], [18, 20], [-16, 40], [26, 40], [-40, 40]]) { B.box('Twisted Tree', [x, 3, z], [0.6, 6, 0.6], '#2a1f2d', null, { shape: 'cylinder', rot: [0, 0, 6] }); dk('Twisted Branch', [x + 0.8, 5.4, z], [0.18, 2.6, 0.18], '#2a1f2d', { rot: [0, 0, 50] }); dk('Twisted Branch', [x - 0.7, 4.6, z], [0.15, 2, 0.15], '#2a1f2d', { rot: [0, 0, -45] }); }
+  for (let x = -14; x <= 14; x += 1.1) if (Math.abs(x) > 1.4) dk('Picket', [x, 0.5, 21], [0.18, 1 + ((Math.abs(x) * 7) % 3) * 0.12, 0.06], '#d8d0c0', { rot: [0, 0, ((Math.abs(x) * 13) % 5) - 2] });
+  B.box('Dream Mailbox', [2.2, 0.7, 21.6], [0.12, 1.4, 0.12], '#3d3550'); dk('Mailbox Top', [2.2, 1.5, 21.6], [0.4, 0.4, 0.7], '#9d0208');
+  for (const [x, z, c, r] of [[-34, 4, '#3a3150', 4], [34, 4, '#2f3b4f', -5], [-30, 50, '#3d2e3a', -3], [28, 50, '#2e3a3a', 6]]) { B.box('House Next Door', [x, 4, z], [12, 8, 10], c, null, { rot: [0, 0, r], mr: { pattern: 'planks', tiling: 0.5 } }); dk('Next Door Roof', [x, 9.8, z], [13, 3.6, 11], '#1b1a22', { shape: 'gable', rot: [0, 0, r] }); dk('Lit Window', [x + 2, 4.5, z + (z > 30 ? -5.05 : 5.05)], [1.4, 1.4, 0.05], '#ffd166', { mr: { style: 'glow' } }); }
+  // the green-lit front door
+  for (const x of [-1.05, 1.05]) dk('Green Frame', [x, 1.5, ZF + 0.22], [0.2, 3, 0.12], '#2dc653', { mr: { style: 'glow' } });
+  dk('Green Frame', [0, 2.95, ZF + 0.22], [2.3, 0.2, 0.12], '#2dc653', { mr: { style: 'glow' } });
+  B.light('Green Door Light', [0, 3, ZF + 2], 'point', '#2dc653', 1.2, 10);
+  B.box('Front Steps', [0, 0.15, ZF + 0.9], [3, 0.3, 1.6], '#3d3550');
+  B.box('Porch Roof', [0, 3.4, ZF + 1.3], [4, 0.15, 2.4], '#f1faee', null, { noCol: true });
+  B.light('Stack Light', [10, L3 + 9, 12], 'point', '#c8b6ff', 1.2, 30); B.light('House Front Light', [0, 9, 20], 'point', '#9d8cff', 1, 26);
+  B.obj('Player', [PLAYER({ walkSpeed: 4.6, runSpeed: 7.5 }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [4, 1.5, 32], rotation: [0, 180, 0] }).tag = 'Player';
   return s;
 }
 
