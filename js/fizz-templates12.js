@@ -1633,53 +1633,77 @@ function buildAct3Intro(p, S, common) {
   B.obj('Game Rules', [scr(story), scr(common.keeper)]);
   B.obj('Performance', [{ type: 'PerformanceBoost', maxLights: 5, drawDistance: 0, instancing: false, shadowDistance: 0, maxPixelRatio: 0 }]);
   B.ui('Objective', '🎯 …', 'top-left', { fontSize: 21 });
-  // ===== the city apartment (high up) =====
+  const deco = (n, pos, size, col, x) => B.box(n, pos, size, col, null, Object.assign({ noCol: true }, x || {}));
+  // ===== the city apartment (high up): warm orange light through the blinds =====
   const AY = 30;
-  B.room('Apartment', -4, 4, -3, 3, AY, 2.8, '#cdb4db', { s: [{ c: 0, w: 2.4, h: 1.4, b: 0.9 }], n: [{ c: 2.5, w: 1.2, h: 2.2, b: 0 }] }, { floor: '#a68a64' });
-  B.box('City Window Glass', [0, AY + 1.6, -3], [2.4, 1.4, 0.05], '#9fd8ff', null, { mr: { opacity: 0.3 } });
-  for (let i = 0; i < 14; i++) { const h = 10 + (i * 7) % 18; B.box('City Tower', [-28 + i * 4.5, AY - 15 + h / 2, -24 - (i % 3) * 6], [3.5, h, 3.5], '#2b2d42', null, { noCol: true, mr: { pattern: 'grid', style: 'glow', tiling: 0.4 } }); }
-  B.box('Bed', [-2.6, AY + 0.35, 1.5], [1.4, 0.5, 2.2], '#6d6875'); B.box('Desk', [2.8, AY + 0.75, -1.8], [1.6, 0.1, 0.8], '#8a5a3c');
-  B.box('Moving Boxes', [3.2, AY + 0.4, 1.8], [1, 0.8, 1], '#c79a5a', null, { mr: { pattern: 'planks' } });
-  B.obj('Suitcase', [MR('cube', '#9d0208', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Pack your things', range: 2.4 }, scr(suit)], { position: [-1.2, AY + 0.35, 2.3], scale: [0.8, 0.6, 0.3] });
-  B.obj('Letter', [MR('cube', '#ffffff'), COL(), { type: 'Popup', title: '⚠ NOTICE TO VACATE', text: 'Dear tenant: the building is being sold. You must leave your apartment within 7 days. We are sorry for the trouble. — The Landlord', style: 'paper', prompt: 'Read' }, scr(S('Letter', `when message "Popup closed"\n    broadcast "read letter"\nend\nwhen interact\n    broadcast "read letter"\nend\n`))], { position: [2.5, AY + 0.04, 3.6], scale: [0.35, 0.02, 0.25] });
-  B.spot('LetterIn', [2.5, AY + 0.04, 2.3]); B.shot('Shot Door', [0, AY + 1.6, -1]);
-  B.light('Apartment Lamp', [0, AY + 2.5, 0], 'point', '#ffe8c2', 0.9, 8);
-  B.box('Apartment Base', [0, AY - 0.5, 0], [12, 0.6, 10], '#3d405b', null, { noCol: true });
-  // ===== Maple Street, years later =====
-  const X = 120;
-  B.box('Old Ground', [X, -0.5, 0], [140, 1, 140], '#7a8b5a', null, { mr: { pattern: 'grass', tiling: 0.08 } });
-  B.box('Old Street', [X, 0.02, 0], [140, 0.05, 10], '#3d3f46');
-  for (let x = X - 60; x <= X + 60; x += 20) { B.box('Old Lamp', [x, 2.2, 8.3], [0.15, 4.4, 0.15], '#3a3a3a', null, { shape: 'cylinder' }); }
-  B.box('Old Car', [X + 6, 0.8, 4], [4, 1.1, 1.9], '#6c757d'); B.box('Car Top', [X + 5.7, 1.6, 4], [2.2, 0.6, 1.7], '#6c757d');
-  // your old house (faded turquoise)
-  B.room('Old House', X - 5, X + 5, 12, 22, 0.1, 3, '#7fb5b0', { s: [{ c: X, w: 1.6, h: 2.3, b: 0 }, { c: X + 3, w: 1.6, h: 1.1, b: 1 }] }, { floor: '#a89070' });
-  // the same cyan house with the red roof… just old now: faded, boarded, the fence falling down
-  B.box('Old Upstairs', [X, 4.4, 17], [9.2, 2.8, 10], '#7fb5b0', null, { mr: { pattern: 'planks', tiling: 0.6 } });
-  B.box('Old Roof', [X, 7.2, 17], [10.2, 2.8, 10.9], '#8e4a43', null, { shape: 'pyramid', mr: { pattern: 'tiles', tiling: 0.4 } });
-  B.box('Broken Antenna', [X + 0.6, 9, 17], [0.06, 1.4, 0.06], '#868e96', null, { noCol: true, rot: [0, 0, 35] });
-  B.box('Old Roof Ledge', [X, 3.15, 17], [11.2, 0.15, 11.2], '#8e4a43', null, { noCol: true });
-  for (const r of [20, -20]) B.box('Boards', [X + 3, 1.65, 11.8], [1.9, 0.2, 0.06], '#7d6b57', null, { noCol: true, rot: [0, 0, r], mr: { pattern: 'planks' } });
-  for (const [x, r] of [[X - 7, 30], [X - 4, -55], [X + 5, 70], [X + 7.5, 20]]) B.box('Fallen Fence', [x, 0.15, 10.2], [2.5, 0.12, 0.9], '#cfc8b8', null, { noCol: true, rot: [0, r, 0], mr: { pattern: 'planks', tiling: 2 } });
-  B.box('Overgrown Grass', [X, 0.2, 9.5], [14, 0.4, 2], '#4f772d', null, { noCol: true, mr: { pattern: 'grass' } });
-  B.box('Rusty Mailbox', [X - 2.4, 1.1, 9.4], [0.35, 0.35, 0.6], '#7f5539', null, { rot: [0, 0, 15] });
-  zone('home again', [X, 1, 13.5], [2, 2, 2]);
-  B.obj('Old Couch', [MR('cube', '#6b8f71'), COL(), { type: 'Interactable', prompt: 'Lie down', range: 2.6 }, scr(couch)], { position: [X - 3, 0.55, 20.5], scale: [3, 0.8, 1] });
-  B.obj('Old Photo', [MR('cube', '#ffe8c2'), COL(), { type: 'Popup', title: 'An old photo', text: 'You, age 13, holding a red ball, in front of this house. Across the street, small in the corner, a boy in a cap is waving from a window.', style: 'paper', prompt: 'Look' }], { position: [X - 4.75, 1.6, 17], scale: [0.05, 0.4, 0.55] });
-  B.obj('Phone', [MR('cube', '#e63946', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Answer the phone', range: 2.2 }, scr(phone)], { position: [X + 3.5, 0.95, 20.8], scale: [0.4, 0.15, 0.25] });
-  B.box('Phone Table', [X + 3.5, 0.45, 20.8], [0.8, 0.9, 0.6], '#8a5a3c');
-  B.light('Old Lamp', [X, 2.6, 17], 'point', '#ffd08a', 0.8, 9);
+  B.room('Apartment', -6, 6, -4, 4, AY, 3.2, '#b5472f', { s: [{ c: 0, w: 3, h: 1.6, b: 0.9 }], n: [{ c: 4, w: 1.2, h: 2.3, b: 0 }] }, { floor: '#8a5a3c', ceil: '#d98b5f', wallX: { mr: { pattern: 'stripes', tiling: 1.6 } } });
+  B.box('City Window Glass', [0, AY + 1.7, -4], [3, 1.6, 0.05], '#ffd6a5', null, { mr: { opacity: 0.3 } });
+  for (let i = 0; i < 8; i++) deco('Blind', [0, AY + 1.0 + i * 0.2, -3.9], [3, 0.06, 0.04], '#f4d3a2');
+  for (let i = 0; i < 14; i++) { const h = 10 + (i * 7) % 18; deco('City Tower', [-28 + i * 4.5, AY - 15 + h / 2, -24 - (i % 3) * 6], [3.5, h, 3.5], '#3d2c3e', { mr: { pattern: 'grid', style: 'glow', tiling: 0.4 } }); }
+  B.box('Bed', [-4.4, AY + 0.35, 2], [1.6, 0.5, 2.4], '#8e5a4c'); deco('Pillow', [-4.4, AY + 0.7, 3], [1.2, 0.2, 0.4], '#f4d3a2');
+  B.box('Desk', [4.2, AY + 0.75, -2.6], [2, 0.1, 0.9], '#6b4a2f'); B.box('Desk Drawers', [4.9, AY + 0.37, -2.6], [0.6, 0.74, 0.8], '#6b4a2f');
+  B.box('Record Player', [3.6, AY + 0.95, -2.6], [0.6, 0.3, 0.5], '#2b2d42'); deco('Record', [3.6, AY + 1.11, -2.6], [0.45, 0.02, 0.45], '#111', { shape: 'cylinder' });
+  B.box('Floor Lamp', [-5.4, AY + 0.8, -3.2], [0.12, 1.6, 0.12], '#2b2d42', null, { shape: 'cylinder' }); deco('Lamp Shade', [-5.4, AY + 1.7, -3.2], [0.6, 0.45, 0.6], '#f4a261', { shape: 'cone', mr: { style: 'glow' } });
+  B.box('Moving Boxes', [3.6, AY + 0.45, 2.6], [1.1, 0.9, 1.1], '#c79a5a', null, { mr: { pattern: 'planks' } }); B.box('Moving Boxes', [4.8, AY + 0.35, 3.1], [0.8, 0.7, 0.8], '#c79a5a', null, { mr: { pattern: 'planks' } });
+  B.box('Toy Box', [-1.5, AY + 0.3, 3.2], [1, 0.6, 0.6], '#ffd166'); deco('Red Ball', [-1.5, AY + 0.75, 3.2], [0.4, 0.4, 0.4], '#ff4f5a', { shape: 'sphere', mr: { style: 'shiny', pattern: 'stripes' } });
+  B.obj('Suitcase', [MR('cube', '#9d0208', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Pack your things', range: 2.4 }, scr(suit)], { position: [-2.6, AY + 0.35, 3.1], scale: [0.8, 0.6, 0.3] });
+  B.obj('Letter', [MR('cube', '#ffffff'), COL(), { type: 'Popup', title: '⚠ NOTICE TO VACATE', text: 'Dear tenant: the building is being sold. You must leave your apartment within 7 days. We are sorry for the trouble. — The Landlord', style: 'paper', prompt: 'Read' }, scr(S('Letter', `when message "Popup closed"\n    broadcast "read letter"\nend\nwhen interact\n    broadcast "read letter"\nend\n`))], { position: [4, AY + 0.04, 4.6], scale: [0.35, 0.02, 0.25] });
+  B.spot('LetterIn', [4, AY + 0.04, 3.2]); B.shot('Shot Door', [0, AY + 1.7, -1.5]);
+  B.light('Apartment Lamp', [0, AY + 2.8, 0], 'point', '#ffb38a', 1, 10); B.light('Window Sun', [0, AY + 2, -6], 'point', '#ff9e5e', 1.2, 10);
+  deco('Apartment Base', [0, AY - 0.5, 0], [16, 0.6, 12], '#3d405b');
+  // ===== Maple Street, years later: the same big street, overgrown and quiet =====
+  const X = 120, CY = '#7fb5b0', FH = 4.2;
+  B.box('Old Ground', [X, -0.5, 0], [200, 1, 200], '#7a8b5a', null, { mr: { pattern: 'grass', tiling: 0.08 } });
+  B.box('Old Street', [X, 0.02, 0], [200, 0.06, 14], '#3d3f46', null, { mr: { pattern: 'concrete', tiling: 0.1 } });
+  for (const z of [8.6, -8.6]) B.box('Old Sidewalk', [X, 0.1, z], [200, 0.14, 3.2], '#a8a29a', null, { mr: { pattern: 'tiles', tiling: 0.3 } });
+  for (let x = X - 90; x <= X + 90; x += 28) if (Math.abs(x - X) > 14) { B.box('Old Lamp', [x, 2.6, 10.6], [0.16, 5.2, 0.16], '#3a3a3a', null, { shape: 'cylinder', rot: [0, 0, (x % 3) * 4] }); }
+  for (let x = X - 90; x <= X + 90; x += 30) { B.box('Old Pole', [x + 14, 4.5, 12.6], [0.3, 9, 0.3], '#5c4430', null, { shape: 'cylinder', rot: [0, 0, 3] }); deco('Saggy Wire', [x + 29, 7.6, 12.6], [30, 0.04, 0.04], '#222'); }
+  for (const [x, z] of [[X - 18, 11.8], [X + 22, 11.8], [X + 16, -11.8], [X - 26, -11.8], [X - 40, 11.8]]) { B.box('Dead Tree', [x, 2.5, z], [0.5, 5, 0.5], '#4a3b30', null, { shape: 'cylinder' }); deco('Dead Branch', [x + 0.5, 4.5, z], [0.15, 2, 0.15], '#4a3b30', { rot: [0, 0, 40] }); }
+  B.box('Old Car', [X + 8, 0.8, 5], [4.4, 1.1, 2], '#9d0208', null, { mr: { style: 'shiny' } }); B.box('Car Top', [X + 7.7, 1.65, 5], [2.4, 0.65, 1.8], '#9d0208', null, { mr: { style: 'shiny' } });
+  for (const [x, z, c] of [[X - 45, 24, '#b9a77a'], [X + 42, 24, '#a98e8e'], [X - 45, -28, '#c2c0b6'], [X + 45, -28, '#b4a48a']]) { B.box('Old House', [x, 3.6, z], [15, 7.2, 13], c, null, { mr: { pattern: 'planks', tiling: 0.6 } }); deco('Old House Roof', [x, 9.2, z], [16, 4, 14], '#5c4a42', { shape: 'gable' }); deco('Boarded Window', [x + 3, 2.1, z - Math.sign(z) * 6.55], [1.6, 1.4, 0.06], '#7d6b57', { mr: { pattern: 'planks' } }); }
+  // your old house: the same big cyan house with the red roof, faded and boarded up. Only the living room is open now
+  const yw = (ax, a, b, k, y0, holes) => B.wall('Old House Wall', ax, a, b, k, y0, FH, 0.3, CY, holes, { mr: { pattern: 'planks', tiling: 0.6 } });
+  yw('x', X - 12, X + 12, 14, 0.1, [{ c: X - 6, w: 1.5, h: 1.4, b: 1.2 }, { c: X, w: 1.6, h: 2.7, b: 0 }, { c: X + 6, w: 3.4, h: 1.8, b: 0.9 }]); yw('x', X - 12, X + 12, 30, 0.1, []);
+  yw('z', 14, 30, X - 12, 0.1, []); yw('z', 14, 30, X + 12, 0.1, []); yw('x', X - 12, X + 12, 14, 4.3, [{ c: X - 6, w: 1.5, h: 1.4, b: 1 }, { c: X + 6, w: 1.6, h: 1.5, b: 1 }]); yw('x', X - 12, X + 12, 30, 4.3, []); yw('z', 14, 30, X - 12, 4.3, []); yw('z', 14, 30, X + 12, 4.3, []);
+  B.box('Old Floor', [X, 0.04, 22], [24, 0.12, 16], '#9c7c58', null, { mr: { pattern: 'planks', tiling: 0.5 } }); B.box('Old Ceiling', [X, 4.25, 22], [24.3, 0.2, 16.3], '#d9cfbf'); B.box('Old Top', [X, 8.6, 22], [24.3, 0.2, 16.3], '#d9cfbf');
+  B.box('Old Roof', [X, 11.1, 22], [26, 5, 18], '#8e4a43', null, { shape: 'pyramid', noCol: true, mr: { pattern: 'tiles', tiling: 0.4 } });
+  deco('Broken Antenna', [X + 3, 14, 22], [0.07, 2, 0.07], '#868e96', { rot: [0, 0, 35] });
+  B.wall('Old Inner Wall', 'z', 14, 30, X - 7.5, 0.1, FH, 0.15, '#cfc6b0', []); B.wall('Old Inner Wall', 'x', X - 7.5, X + 12, 22.5, 0.1, FH, 0.15, '#cfc6b0', []);
+  deco('Old Wallpaper', [X + 2.25, 2.2, 14.18], [19.4, 4.1, 0.03], '#a8c5c4', { mr: { pattern: 'stripes', tiling: 1.6 } });
+  for (const r of [20, -20]) deco('Boards', [X - 6, 1.9, 13.8], [1.9, 0.2, 0.06], '#7d6b57', { rot: [0, 0, r], mr: { pattern: 'planks' } });
+  for (const r of [15, -15]) deco('Boards', [X + 6, 5.8, 13.8], [2, 0.2, 0.06], '#7d6b57', { rot: [0, 0, r], mr: { pattern: 'planks' } });
+  B.box('Old Porch', [X, 0.3, 12.6], [9, 0.4, 2.8], '#7d6b57', null, { mr: { pattern: 'planks' } }); deco('Porch Roof', [X, 3.6, 12.6], [9.4, 0.2, 3.2], '#cfc6b0', { rot: [0, 0, 3] });
+  for (const [x, r] of [[X - 9, 30], [X - 5, -55], [X + 6, 70], [X + 10, 20]]) deco('Fallen Fence', [x, 0.15, 12.2], [3, 0.12, 0.9], '#cfc8b8', { rot: [0, r, 0], mr: { pattern: 'planks', tiling: 2 } });
+  deco('Overgrown Grass', [X, 0.25, 11.2], [24, 0.5, 2], '#4f772d', { mr: { pattern: 'grass' } });
+  B.box('Rusty Mailbox', [X - 3, 1.1, 11.2], [0.38, 0.38, 0.65], '#7f5539', null, { rot: [0, 0, 15] });
+  zone('home again', [X, 1, 12.6], [2.4, 2, 2]);
+  // inside: dust sheets, the couch, the phone, the photo
+  B.obj('Old Couch', [MR('cube', '#6b8f71'), COL(), { type: 'Interactable', prompt: 'Lie down', range: 2.6 }, scr(couch)], { position: [X + 4, 0.55, 21.4], scale: [3.6, 0.8, 1.1] });
+  B.box('Old Couch Back', [X + 4, 1.15, 21.9], [3.6, 0.9, 0.3], '#6b8f71'); deco('Dust Sheet', [X + 11, 0.7, 18], [0.9, 1.4, 2.4], '#e9e2d6');
+  deco('Faded Rug', [X + 4, 0.06, 18.4], [6, 0.02, 4.2], '#7f8fa6', { mr: { pattern: 'rug', tiling: 1 } });
+  B.obj('Old Photo', [MR('cube', '#ffe8c2'), COL(), { type: 'Popup', title: 'An old photo', text: 'You, age 13, holding a red ball, in front of this house. Across the street, small in the corner, a boy in a cap is waving from a window.', style: 'paper', prompt: 'Look' }], { position: [X - 7.35, 1.8, 19], scale: [0.05, 0.45, 0.6] });
+  B.box('Phone Table', [X - 6.6, 0.45, 15.4], [0.8, 0.9, 0.6], '#8a5a3c');
+  B.obj('Phone', [MR('cube', '#e63946', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Answer the phone', range: 2.2 }, scr(phone)], { position: [X - 6.6, 0.95, 15.4], scale: [0.4, 0.15, 0.25] });
+  B.light('Old Lamp', [X + 2, 3.6, 18], 'point', '#ffd08a', 0.8, 12);
   B.spot('HomeSpot', [X + 1, 1.3, 9]);
-  // the burnt ruin across the street
-  const R = '#2b2522';
-  B.box('Ruin Wall', [X - 7, 2, -14], [0.4, 4, 14], R); B.box('Ruin Wall', [X + 7, 1.2, -16], [0.4, 2.4, 10], R); B.box('Ruin Wall', [X - 2, 3, -24], [10, 6, 0.4], R);
-  B.box('Ruin Wall', [X + 3, 1, -9.5], [6, 2, 0.4], R); B.box('Burnt Beam', [X, 2.5, -15], [10, 0.4, 0.4], '#1b1715', null, { rot: [0, 30, 20] });
-  B.box('Ashes', [X, 0.05, -16], [14, 0.1, 14], '#3a3330', null, { noCol: true });
-  B.box('Burnt Stairs', [X - 3, 1.5, -19], [2, 0.2, 5], '#1b1715', null, { rot: [-35, 0, 0] });
-  B.box('Red Padlock', [X - 6.7, 1.2, -12], [0.12, 0.3, 0.25], '#9d0208', null, { noCol: true, mr: { style: 'shiny' } });
-  zone('at ruin', [X, 1, -11], [10, 2, 3]);
+  // the burnt ruin across the street: Mr. Grimsby's big house, black and broken
+  const R = '#2b2522', R2 = '#3b2e28';
+  B.box('Ruin Wall', [X - 12, 3, -27], [0.4, 6, 18], R); B.box('Ruin Wall', [X + 12, 2, -30], [0.4, 4, 12], R); B.box('Ruin Wall', [X + 12, 5.5, -22], [0.4, 3, 6], R2);
+  B.box('Ruin Wall', [X - 4, 4, -36], [16, 8, 0.4], R); B.box('Ruin Wall', [X + 8, 2.5, -36], [8, 5, 0.4], R2);
+  B.box('Ruin Wall', [X - 8, 3.5, -18], [8, 7, 0.4], R); B.box('Ruin Wall', [X + 7, 1.5, -18], [10, 3, 0.4], R2);
+  B.box('Ruin Inner Wall', [X - 2.5, 2.1, -26], [0.3, 4.2, 10], R2);
+  for (const [x, z, r] of [[X, -24, 25], [X - 5, -30, -35], [X + 6, -27, 15]]) deco('Burnt Beam', [x, 4 + (r > 0 ? 1 : 0), z], [14, 0.4, 0.4], '#1b1715', { rot: [0, r, 18] });
+  B.box('Fallen Roof', [X + 3, 1.6, -30], [10, 0.3, 7], '#1b1715', null, { rot: [22, 10, -8] });
+  deco('Ashes', [X, 0.05, -27], [24, 0.1, 18], '#3a3330');
+  B.box('Burnt Stairs', [X + 1.4, 1.5, -27], [2, 0.2, 7], '#1b1715', null, { rot: [-30, 0, 0] });
+  B.box('Red Door Frame', [X - 2.4, 1.4, -22], [0.15, 2.6, 1.6], '#5c1010', null, { mr: { pattern: 'planks' } }); deco('Red Padlock', [X - 2.25, 1.3, -22.4], [0.12, 0.34, 0.28], '#9d0208', { mr: { style: 'shiny' } });
+  deco('Burnt Porch', [X + 7.5, 0.3, -15.9], [9.4, 0.4, 4.2], '#2b2522'); for (const x of [X + 3, X + 12]) deco('Burnt Post', [x, 1.5, -14], [0.24, 3, 0.24], '#1b1715', { rot: [0, 0, x > X + 5 ? 12 : -8] });
+  for (const [x, w] of [[X - 14, 12], [X + 14, 12]]) deco('Burnt Fence', [x, 0.5, -11.2], [w, 1, 0.08], '#3b2e28', { rot: [0, 0, 4] });
+  deco('Police Tape', [X, 1.1, -11.4], [16, 0.12, 0.02], '#ffd60a');
+  zone('at ruin', [X, 1, -12.5], [12, 2, 3]);
   const gl = gloom(B, [X, -20, -30], 0); gl.name = 'Gloom';
-  B.spot('GloomRuin', [X - 1, 1.6, -18]); B.spot('GloomHidden', [X, -20, -30]); B.spot('GloomStreet', [X - 1, 1.6, -6]);
-  B.shot('Shot Window Out', [X + 1, 1.7, 12.6]);
+  B.spot('GloomRuin', [X - 1, 1.6, -26]); B.spot('GloomHidden', [X, -20, -30]); B.spot('GloomStreet', [X - 1, 1.6, -6]);
+  B.shot('Shot Window Out', [X + 6, 1.9, 14.8]);
   // cutscenes
   cutscene(p, 'Knock Knock', [
     { type: 'sound', name: 'thud' }, { type: 'wait', seconds: 0.25 }, { type: 'sound', name: 'thud' }, { type: 'wait', seconds: 0.25 }, { type: 'sound', name: 'thud' },
@@ -1709,7 +1733,7 @@ function buildAct3Intro(p, S, common) {
     { type: 'title', small: 'YOU FALL ASLEEP…', text: 'and the house comes back.', seconds: 3.2 },
     { type: 'scene', name: 'The Dream House', transition: 'fade' }
   ]);
-  B.obj('Player', [PLAYER({ walkSpeed: 4.4 }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [-1.5, AY + 1.3, 0], rotation: [0, 180, 0] }).tag = 'Player';
+  B.obj('Player', [PLAYER({ walkSpeed: 4.4 }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [-2, AY + 1.3, 0], rotation: [0, 180, 0] }).tag = 'Player';
   return s;
 }
 
