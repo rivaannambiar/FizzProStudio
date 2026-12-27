@@ -57,7 +57,7 @@ function builder(s) {
 }
 const THEME = (accent, panel) => ({ theme: { font: 'Nunito', titleFont: 'Lilita One', accent, panel, text: '#ffffff', radius: 16, button: 'pill' }, pause: { enabled: true, title: '⏸ Paused', key: 'p', restart: true, settings: true, saves: true }, save: { enabled: true, slots: 3, autosave: false }, mobile: { mode: 'auto', look: true, run: true } });
 const PLAYER = (x) => Object.assign({ type: 'PlayerController', view: 'first', walkSpeed: 4.2, runSpeed: 7, jumpHeight: 1.3, canCrawl: true, crawlSpeed: 1.8, crawlKey: 'c', headBob: true }, x || {});
-const cutscene = (p, name, steps, x) => p.cutscenes.push(Object.assign({ id: U.id('c'), name, bars: true, skippable: true, then: 'continue', blendBack: 0.8, steps }, x || {}));
+const cutscene = (p, name, steps, x) => p.cutscenes.push(Object.assign({ id: U.id('c'), name, bars: false, skippable: true, then: 'continue', blendBack: 0.8, steps }, x || {}));
 
 /* ---------------- characters ---------------- */
 const GRIMSBY_COLOR = '#5b7bd5', TOBY_COLOR = '#f4a261', GLOOM_COLOR = '#14101c';

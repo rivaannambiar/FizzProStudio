@@ -170,7 +170,7 @@ function FizzKit17Module(Fizz) {
   ];
   const newRule = (what, count, x) => Object.assign({ what, object: '', count, minH: 0.08, maxH: 0.75, maxSlope: 35, biome: 'any', cluster: 0.4, spacing: 2, scaleMin: 0.8, scaleMax: 1.3, align: false, harvest: true, gives: '', when: '', message: '' }, x || {});
   K.def('WorldGen', {
-    label: 'World generator', cat: 'World', icon: 'globe', color: '#4caf50',
+    label: 'World generator', cat: 'World', icon: '🌍', color: '#4caf50',
     desc: 'Makes a whole world from a SEED with Perlin noise: hills, mountains, islands, canyons… plus water, biomes, grass, and spawn rules for trees (10 wood types), rocks, plants, chests or your own objects. Same seed = same world.',
     defaults: { seed: '', size: 240, res: 128, height: 34, scale: 70, octaves: 5, roughness: 0.5, shape: 'hills', water: true, waterLevel: 0.22, waterColor: '#2f8fd8', biomes: true, biomeSize: 3,
       sand: '#e3cf8f', grass: '#5aa845', rock: '#7d7f84', snow: '#f4f7fb', desert: '#e8c27a', snowLine: 0.78, rockSlope: 38, lowPoly: false, collide: true,
@@ -442,7 +442,7 @@ function FizzKit17Module(Fizz) {
     return im;
   };
   K.def('GrassField', {
-    label: 'Grass field', cat: 'World', icon: 'sparkle', color: '#7cb342',
+    label: 'Grass field', cat: 'World', icon: '🌾', color: '#7cb342',
     desc: 'Lots of swaying grass blades on this area (its size is the box). It waves in the wind and bends away when you walk through it, like in Muck. Grows on top of whatever ground is under it.',
     defaults: { count: 15000, height: 0.55, base: '#2f6b23', tip: '#a8d85a', wind: 1 },
     fields: [{ k: 'count', label: 'Blades', type: 'number', step: 1000, min: 0 }, { k: 'height', label: 'Height', type: 'number', step: 0.05 }, { k: 'base', label: 'Bottom colour', type: 'color' }, { k: 'tip', label: 'Tip colour', type: 'color' }, { k: 'wind', label: 'Wind', type: 'number', step: 0.1 }],
@@ -462,7 +462,7 @@ function FizzKit17Module(Fizz) {
    * 🕐 CLOCK: the time system
    * ================================================================= */
   K.def('Clock', {
-    label: 'Clock (time system)', cat: 'World', icon: 'sun', color: '#ffb347',
+    label: 'Clock (time system)', cat: 'World', icon: '🕐', color: '#ffb347',
     desc: 'Game time: hours, days and seasons. Sends "hour 7", "morning", "noon", "evening", "midnight", "new day" and "season Summer". Can show a clock, and moves the Day & night sun if you have one. Code: hour(), minute(), day(), setTime 18.',
     defaults: { minutes: 10, start: 8, startDay: 1, seasons: false, seasonDays: 7, seasonNames: 'Spring, Summer, Autumn, Winter', show: 'digital', corner: 'top-right', twelve: false, hourly: true, pauseInCutscenes: true },
     fields: [
@@ -520,7 +520,7 @@ function FizzKit17Module(Fizz) {
   const use0 = K.useItem;
   K.useItem = function (rt, name) { const def = K.itemDef(rt, name); if (def.use === 'armor' || (def.armorSlot && (!def.use || def.use === 'none'))) { K17.equip(rt, name); return; } return use0.apply(this, arguments); };
   K.def('Armor', {
-    label: 'Armour', cat: 'Combat', icon: 'physics', color: '#90a4ae',
+    label: 'Armour', cat: 'Combat', icon: '🛡️', color: '#90a4ae',
     desc: 'Lets this character wear armour items (helmet, chestplate, leggings, boots, shield, ring). Armour soaks up damage. Make an Item with an "Armour slot", pick it up, then use it (right-click) to wear it. Press K to see what you\'re wearing.',
     defaults: { formula: 'percent', hud: true, key: 'k', start: [] },
     fields: [{ k: 'formula', label: 'Armour works by', type: 'select', options: () => [['percent', 'Less damage the more you wear (100 points = half damage)'], ['flat', 'Takes away its points from every hit']] }, { k: 'hud', label: 'Show armour on screen', type: 'bool' }, { k: 'key', label: 'Armour screen key', type: 'text' }],
@@ -715,7 +715,7 @@ function FizzKit17Module(Fizz) {
   }
   const PLACE_FIELDS = [{ k: 'thing', label: 'Thing', type: 'select', options: () => Object.keys(FURN).map(k => [k, FURN[k].icon + ' ' + FURN[k].name]).concat([['object', '🧩 An object or prefab (by name)']]) }, { k: 'object', label: 'Object / prefab name', type: 'text', when: r => r.thing === 'object' }, { k: 'cost', label: 'Costs item (blank = free)', type: 'text' }, { k: 'amount', label: 'How many', type: 'number', step: 1, min: 1, when: r => !!r.cost }];
   K.def('Placer', {
-    label: 'Place things (build menu)', cat: 'Items & interaction', icon: 'plus', color: '#ffb703',
+    label: 'Place things (build menu)', cat: 'Items & interaction', icon: '🪑', color: '#ffb703',
     desc: 'Press B to open a menu of things to place: tables, chairs, chests, beds, lamps, campfires, fences, doors… or your own objects. A see-through ghost shows where it goes: R turns it, click (or E) places it, Esc cancels. Things can cost items.',
     defaults: { key: 'b', grid: 0.5, reach: 6, things: [{ thing: 'table', cost: '', amount: 1 }, { thing: 'chair', cost: '', amount: 1 }, { thing: 'chest', cost: '', amount: 1 }, { thing: 'bed', cost: '', amount: 1 }, { thing: 'lamp', cost: '', amount: 1 }, { thing: 'campfire', cost: '', amount: 1 }, { thing: 'fence', cost: '', amount: 1 }, { thing: 'crate', cost: '', amount: 1 }] },
     fields: [{ k: 'key', label: 'Menu key', type: 'text' }, { k: 'grid', label: 'Snap to grid (m, 0 = free)', type: 'number', step: 0.25, min: 0 }, { k: 'reach', label: 'Reach (m)', type: 'number', step: 1, min: 1 }, { k: 'things', label: 'Things you can place', type: 'list', itemFields: PLACE_FIELDS, addLabel: 'thing', add: () => ({ thing: 'table', cost: '', amount: 1 }) }],
@@ -767,7 +767,7 @@ function FizzKit17Module(Fizz) {
    * ================================================================= */
   const CHESTS = rt => { const g = rt.vm.globals; if (!g.has('__chests')) g.set('__chests', {}); return g.get('__chests'); };
   K.def('Chest', {
-    label: 'Chest (storage)', cat: 'Items & interaction', icon: 'folder', color: '#8b5a2b',
+    label: 'Chest (storage)', cat: 'Items & interaction', icon: '📦', color: '#8b5a2b',
     desc: 'Press E to open it and move items between the chest and your bag. It remembers what is inside, even when you change scenes.',
     defaults: { title: 'Chest', slots: 12, start: [] },
     fields: [{ k: 'title', label: 'Title', type: 'text' }, { k: 'slots', label: 'Slots', type: 'number', step: 1, min: 1 }, { k: 'start', label: 'Starts with', type: 'list', item: 'itemStack', add: () => ({ item: 'Gold', amount: 3 }) }],
@@ -797,7 +797,7 @@ function FizzKit17Module(Fizz) {
   const MAT_FIELDS = [{ k: 'name', label: 'Material', type: 'text' }, { k: 'color', label: 'Colour', type: 'color' }, { k: 'pattern', label: 'Look', type: 'select', options: () => [['planks', 'Planks'], ['bricks', 'Bricks'], ['grid', 'Metal grid'], ['stone', 'Stone'], ['none', 'Plain']] }, { k: 'hp', label: 'Health', type: 'number', step: 50, min: 1 }, { k: 'cost', label: 'Costs item (blank = free)', type: 'text' }, { k: 'amount', label: 'How many', type: 'number', step: 1, min: 1, when: r => !!r.cost }];
   const MATS0 = [{ name: 'Wood', color: '#b07a43', pattern: 'planks', hp: 150, cost: '', amount: 1 }, { name: 'Brick', color: '#b5523b', pattern: 'bricks', hp: 300, cost: '', amount: 1 }, { name: 'Metal', color: '#9aa5b1', pattern: 'grid', hp: 500, cost: '', amount: 1 }, { name: 'Birch', color: '#e8dcc0', pattern: 'planks', hp: 150, cost: '', amount: 1 }, { name: 'Dark Oak', color: '#4a2e18', pattern: 'planks', hp: 180, cost: '', amount: 1 }, { name: 'Cherry', color: '#c97a7e', pattern: 'planks', hp: 150, cost: '', amount: 1 }];
   K.def('BuildMode', {
-    label: 'Building mode', cat: 'Items & interaction', icon: 'plus', color: '#ff8c42',
+    label: 'Building mode', cat: 'Items & interaction', icon: '🧱', color: '#ff8c42',
     desc: 'Press X to start building, like in Fortnite: Z wall, C floor, V stairs, F roof. A ghost shows the piece on the grid in front of you; click to place it. T changes the material (wood, brick, metal, birch, dark oak, cherry…). Pieces can cost items and can be broken.',
     defaults: { key: 'x', grid: 4, height: 3.5, wallKey: 'z', floorKey: 'c', stairsKey: 'v', roofKey: 'f', matKey: 't', materials: MATS0 },
     fields: [{ k: 'key', label: 'Build mode key', type: 'text' }, { k: 'grid', label: 'Grid size (m)', type: 'number', step: 0.5, min: 1 }, { k: 'height', label: 'Wall height (m)', type: 'number', step: 0.5, min: 1 },
@@ -862,7 +862,7 @@ function FizzKit17Module(Fizz) {
    * 🔧 PARTS THAT USED TO LIVE ONLY INSIDE TEMPLATES
    * ================================================================= */
   K.def('Lever', {
-    label: 'Lever / switch', cat: 'Doors & puzzles', icon: 'move', color: '#ffd60a',
+    label: 'Lever / switch', cat: 'Doors & puzzles', icon: '🕹️', color: '#ffd60a',
     desc: 'Press E to flip it. It turns, plays a sound and sends a message. Can flip back (on / off) or only once. Messages can open Doors, move Movers, start cutscenes…',
     defaults: { mode: 'toggle', onMessage: 'lever on', offMessage: 'lever off', angle: 60, axis: 'z', sound: 'switch', prompt: 'Pull the lever', needs: '' },
     fields: [{ k: 'mode', label: 'Works', type: 'select', options: () => [['toggle', 'On and off'], ['once', 'Only once'], ['button', 'Like a button (springs back)']] }, { k: 'onMessage', label: 'Message when on', type: 'text' }, { k: 'offMessage', label: 'Message when off', type: 'text', when: c => c.mode === 'toggle' }, { k: 'angle', label: 'Turns by (°)', type: 'number', step: 5 }, { k: 'axis', label: 'Turns around', type: 'select', options: () => [['x', 'X'], ['y', 'Y'], ['z', 'Z']] }, { k: 'sound', label: 'Sound', type: 'sound' }, { k: 'prompt', label: 'Prompt', type: 'text' }, { k: 'needs', label: 'Needs item (blank = none)', type: 'text' }],
@@ -878,7 +878,7 @@ function FizzKit17Module(Fizz) {
     canInteract: ent => !(ent.c.mode === 'once' && ent.st.on), prompt: (rt, o, c) => c.prompt || 'Pull the lever', range: 2.4
   });
   K.def('SceneDoor', {
-    label: 'Scene door', cat: 'Doors & puzzles', icon: 'move', color: '#4361ee',
+    label: 'Scene door', cat: 'Doors & puzzles', icon: '🚪', color: '#4361ee',
     desc: 'Press E (or walk in) to go to another scene. Can need an item (a key), use it up, and say which spot you arrive at (an object name in the new scene).',
     defaults: { scene: '', arrive: '', needs: '', consume: false, trigger: 'interact', prompt: 'Go in', lockedText: 'Locked.', fade: true },
     fields: [{ k: 'scene', label: 'Goes to scene', type: 'scene' }, { k: 'arrive', label: 'Arrive at (object in that scene)', type: 'text' }, { k: 'trigger', label: 'Opens when', type: 'select', options: () => [['interact', 'Pressing E'], ['touch', 'Walking in']] }, { k: 'needs', label: 'Needs item', type: 'text' }, { k: 'consume', label: 'Uses the item up', type: 'bool', when: c => !!c.needs }, { k: 'lockedText', label: 'Locked text', type: 'text', when: c => !!c.needs }, { k: 'prompt', label: 'Prompt', type: 'text' }],
@@ -897,7 +897,7 @@ function FizzKit17Module(Fizz) {
   }
   K.hook('start', rt => { try { const a = rt.vm.globals.get('__arrive'); if (a && rt.player) { const t = rt.findByName(a); if (t) { rt.setWorldPos(rt.player, rt.posOf(t).add(new L.Vec(0, 1, 0))); if (rt.player.body) rt.player.body.velocity.set(0, 0, 0); } rt.vm.globals.set('__arrive', ''); } } catch (e) { /* */ } });
   K.def('SecretPassage', {
-    label: 'Secret passage', cat: 'Doors & puzzles', icon: 'move', color: '#7b2cbf',
+    label: 'Secret passage', cat: 'Doors & puzzles', icon: '🖼️', color: '#7b2cbf',
     desc: 'A painting, bookshelf or washing machine that slides out of the way, when you press E on it or when a message is sent. Can need an item.',
     defaults: { by: 'interact', message: 'open passage', move: [0, 0, 2], seconds: 1.2, needs: '', prompt: 'Look closer', sound: 'creak', sends: 'passage opened' },
     fields: [{ k: 'by', label: 'Opens when', type: 'select', options: () => [['interact', 'Pressing E'], ['message', 'A message is sent']] }, { k: 'message', label: 'Message', type: 'text', when: c => c.by === 'message' }, { k: 'move', label: 'Slides by (x, y, z)', type: 'vec3' }, { k: 'seconds', label: 'Seconds', type: 'number', step: 0.1 }, { k: 'needs', label: 'Needs item', type: 'text' }, { k: 'prompt', label: 'Prompt', type: 'text' }, { k: 'sound', label: 'Sound', type: 'sound' }, { k: 'sends', label: 'Sends message', type: 'text' }],
@@ -913,7 +913,7 @@ function FizzKit17Module(Fizz) {
   K.hook('message', (rt, msg) => { for (const e of rt.kit.entries) if (e.c.type === 'SecretPassage' && e.c.by === 'message' && L.sameText(e.c.message, msg)) openPassage(rt, e.o, e.c, e.st); });
   const OBJ_FIELDS = [{ k: 'text', label: 'Task', type: 'text' }, { k: 'done', label: 'Ticked by message', type: 'text' }];
   K.def('Objectives', {
-    label: 'Objective list', cat: 'UI', icon: 'list', color: '#2a9d8f',
+    label: 'Objective list', cat: 'UI', icon: '📋', color: '#2a9d8f',
     desc: 'A to-do list in the corner. Each task gets ticked off when its message is sent. When all are done it sends "all objectives done" (and can win the game).',
     defaults: { title: 'Objectives', corner: 'top-right', tasks: [{ text: 'Find the key', done: 'got key' }, { text: 'Open the door', done: 'door opened' }], hideDone: false, winWhenDone: false },
     fields: [{ k: 'title', label: 'Title', type: 'text' }, { k: 'corner', label: 'Where', type: 'select', options: () => [['top-right', 'Top right'], ['top-left', 'Top left']] }, { k: 'hideDone', label: 'Hide finished tasks', type: 'bool' }, { k: 'winWhenDone', label: 'Win when all are done', type: 'bool' }, { k: 'tasks', label: 'Tasks', type: 'list', itemFields: OBJ_FIELDS, addLabel: 'task', add: () => ({ text: 'New task', done: 'task done' }) }],
