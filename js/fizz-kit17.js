@@ -706,7 +706,7 @@ function FizzKit17Module(Fizz) {
   }
   K.hook('key', (rt, key) => {
     const P = rt.kit.placer; if (!P || rt.kit.modal) return false; const { c, st } = P;
-    if (!st.holding) { if (key === L.normalizeKey(c.key || 'b') && !rt.inputBlocked()) { openPlaceMenu(rt); return true; } return false; }
+    if (!st.holding) { if (key === L.normalizeKey(c.key || 'b') && !rt.inputBlocked()) { const B = rt.kit.builder; if (B && B.st.on) { B.st.on = false; if (B.st.ghost) B.st.ghost.visible = false; if (B.st.ui) { B.st.ui.remove(); B.st.ui = null; B.st.uiKey = null; } } openPlaceMenu(rt); return true; } return false; }
     if (key === 'r') { st.yaw += Math.PI / 4; return true; }
     if (key === 'escape' || key === L.normalizeKey(c.key || 'b')) { stopHolding(rt, st); return true; }
     if (key === 'mouse' || key === 'e') {
@@ -799,7 +799,7 @@ function FizzKit17Module(Fizz) {
   }
   K.hook('key', (rt, key) => {
     const B = rt.kit.builder; if (!B || rt.kit.modal) return false; const { c, st } = B; const N = k => L.normalizeKey(k);
-    if (key === N(c.key || 'x') && !rt.inputBlocked()) { st.on = !st.on; if (!st.on) { if (st.ghost) st.ghost.visible = false; if (st.ui) { st.ui.remove(); st.ui = null; st.uiKey = null; } } AU() && AU().play('click'); return true; }
+    if (key === N(c.key || 'x') && !rt.inputBlocked()) { st.on = !st.on; if (st.on && rt.kit.placer && rt.kit.placer.st.holding) stopHolding(rt, rt.kit.placer.st); if (!st.on) { if (st.ghost) st.ghost.visible = false; if (st.ui) { st.ui.remove(); st.ui = null; st.uiKey = null; } } AU() && AU().play('click'); return true; }
     if (!st.on) return false;
     const pick = { [N(c.wallKey || 'z')]: 'wall', [N(c.floorKey || 'c')]: 'floor', [N(c.stairsKey || 'v')]: 'stairs', [N(c.roofKey || 'f')]: 'roof' };
     if (pick[key]) { st.piece = pick[key]; st.uiKey = null; return true; }
