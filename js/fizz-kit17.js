@@ -194,6 +194,8 @@ function FizzKit17Module(Fizz) {
       { k: 'gen', label: 'Make the world', type: 'select', options: () => [['start', 'When the game starts'], ['message', 'When a message is sent']] },
       { k: 'message', label: 'Message', type: 'text', when: c => c.gen === 'message' },
       { k: 'centre', label: 'Player starts on land', type: 'bool', text: 'Moves the player onto dry ground near the middle' },
+      { k: 'gatherKey', label: 'Gather with', type: 'select', options: () => [['e', 'E key'], ['click', 'Clicking'], ['both', 'E or clicking']] },
+      { k: 'toolPower', label: 'Tools matter', type: 'bool', text: 'Axes chop faster, rocks need a pickaxe, ores need a better pickaxe (Wood < Stone < Iron < Mithril)' },
       { k: 'rules', label: 'Spawn rules (what, where, how)', type: 'list', itemFields: RULE_FIELDS, addLabel: 'rule', add: () => newRule('tree:oak', 50) }
     ],
     init(rt, o, c, st) { st.c = c; if (c.gen !== 'message') K17.generate(rt, o, c, st); },
@@ -359,14 +361,22 @@ function FizzKit17Module(Fizz) {
   }
   function setInst(R, i, p, s) { const THREE = T(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.r); if (p.slope) q.premultiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.slope)); m4.compose(new THREE.Vector3(p.x, p.y - 0.05, p.z), q, new THREE.Vector3(p.s * s, p.s * s, p.s * s)); for (const m of R.meshes) { m.setMatrixAt(i, m4); m.instanceMatrix.needsUpdate = true; } }
   K.hook('key', (rt, key) => {
-    if (key !== 'e' || rt.kit.modal || rt.inputBlocked()) return false;
+    if ((key !== 'e' && key !== 'mouse') || rt.kit.modal || rt.inputBlocked()) return false;
+    if (key === 'mouse' && ((rt.kit.placer && rt.kit.placer.st.holding) || (rt.kit.builder && rt.kit.builder.st.on))) return false;
     for (const e of rt.kit.entries) {
       if (e.c.type !== 'WorldGen' || !e.st.near) continue;
+      const gk = e.c.gatherKey || 'e'; if ((key === 'e' && gk === 'click') || (key === 'mouse' && gk === 'e')) continue;
+      if (key === 'mouse') { const THREE = T(), cam = rt.pcam || rt.camera, f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion())), cp = cam.getWorldPosition(new THREE.Vector3()), np = e.st.near.p; const d = new THREE.Vector3(np.x - cp.x, 0, np.z - cp.z).normalize(); f.y = 0; f.normalize(); if (f.dot(d) < 0.55) continue; }
       const { R, p } = e.st.near, i = R.spots.indexOf(p);
       p.hits = (p.hits || 0) + 1; AU() && AU().play('hit', 0.6);
       try { rt.burst(new L.Vec(p.x, p.y + 1, p.z), R.what.startsWith('tree') ? 'leaves' : 'dust'); } catch (er) { /* */ }
       setInst(R, i, p, p.hits % 2 ? 0.92 : 1);
-      const need = R.what.startsWith('tree') ? 3 : R.what === 'boulder' ? 4 : R.what === 'rock' || R.what === 'crystal' ? 2 : 1;
+      let need = R.what.startsWith('tree') ? 3 : R.what === 'boulder' ? 4 : R.what === 'rock' || R.what === 'crystal' ? 2 : 1;
+      if (e.c.toolPower) {
+        const tree = R.what.startsWith('tree'), rock = R.what === 'rock' || R.what === 'boulder' || R.what === 'crystal';
+        if (tree) { const t = K17.toolTier(rt, 'axe'); need = t ? Math.max(1, 5 - t) : 6; }
+        if (rock) { const t = K17.toolTier(rt, 'pickaxe'), want = R.what === 'rock' ? 1 : R.what === 'boulder' ? 2 : 3; if (t < want) { p.hits = Math.max(0, p.hits - 1); K.toast(rt, '⛏ You need a ' + ['', 'Wood', 'Stone', 'Iron'][want] + ' Pickaxe (or better) for this'); AU() && AU().play('buzz', 0.5); return true; } need = Math.max(1, 5 - t); }
+      }
       if (p.hits >= need) {
         p.alive = false; p.back = rt.time + 60; setInst(R, i, p, 0.0001); if (p.body) p.body.collisionResponse = false;
         const n = R.what.startsWith('tree') ? 3 + Math.floor(Math.random() * 2) : R.what === 'boulder' ? 4 : 1 + Math.floor(Math.random() * 2);
@@ -378,6 +388,12 @@ function FizzKit17Module(Fizz) {
     }
     return false;
   });
+  /** best tool of a kind in the bag: 0 none, 1 wood, 2 stone, 3 iron, 4 mithril/gold/diamond */
+  K17.toolTier = function (rt, kind) {
+    let best = 0; const inv = K.inv(rt);
+    for (const it of inv.items) { if (!it) continue; const n = it.name.toLowerCase(); const isPick = /pick ?axe/.test(n), isAxe = /\baxe\b/.test(n) && !isPick; if ((kind === 'axe' && !isAxe) || (kind === 'pickaxe' && !isPick)) continue; const t = /mithril|diamond|gold/.test(n) ? 4 : /iron|steel/.test(n) ? 3 : /stone/.test(n) ? 2 : 1; if (t > best) best = t; }
+    return best;
+  };
   K17.worldOf = rt => { const e = rt.kit && rt.kit.entries.find(e => e.c.type === 'WorldGen' && e.st.ready); return e ? e.st : null; };
 
   /* =================================================================
@@ -509,8 +525,14 @@ function FizzKit17Module(Fizz) {
   })();
   const ARM = rt => { const g = rt.vm.globals; if (!g.has('__armor')) g.set('__armor', {}); return g.get('__armor'); };
   K17.armorPoints = rt => Object.values(ARM(rt)).reduce((a, x) => a + (+x.pts || 0), 0);
+  /** armour you crafted (no Item part): work out the slot and points from its name */
+  K17.armorGuess = function (name) {
+    const n = String(name).toLowerCase(); const slot = /helmet|helm|hat|cap|hood/.test(n) ? 'head' : /chest|shirt|tunic|plate/.test(n) ? 'chest' : /legging|pants|trousers/.test(n) ? 'legs' : /boots|shoes/.test(n) ? 'feet' : /shield/.test(n) ? 'shield' : /\bring\b/.test(n) ? 'ring' : null;
+    if (!slot) return null; const mat = /mithril|diamond/.test(n) ? 3 : /iron|steel/.test(n) ? 2 : /gold/.test(n) ? 1.6 : /leather|hide|wolf/.test(n) ? 1.2 : 1;
+    return { slot, pts: Math.round(({ head: 6, chest: 10, legs: 8, feet: 4, shield: 8, ring: 3 })[slot] * mat) };
+  };
   K17.equip = function (rt, name) {
-    const def = K.itemDef(rt, name); const slot = def.armorSlot || 'chest', pts = +def.armorPoints || 5;
+    const def = K.itemDef(rt, name), guess = !def.armorSlot ? K17.armorGuess(name) : null; const slot = def.armorSlot || (guess && guess.slot) || 'chest', pts = +def.armorPoints || (guess && guess.pts) || 5;
     if (!K.take(rt, name, 1)) return false;
     const a = ARM(rt); if (a[slot]) K.give(rt, a[slot].name, 1);
     a[slot] = { name, pts }; AU() && AU().play('reload', 0.6); K.toast(rt, SLOT_ICON[slot] + ' ' + name + ' (+' + pts + ' armour)');
@@ -518,7 +540,7 @@ function FizzKit17Module(Fizz) {
   };
   K17.unequip = function (rt, slot) { const a = ARM(rt); if (!a[slot]) return false; K.give(rt, a[slot].name, 1); delete a[slot]; rt.kit.armorDirty = true; return true; };
   const use0 = K.useItem;
-  K.useItem = function (rt, name) { const def = K.itemDef(rt, name); if (def.use === 'armor' || (def.armorSlot && (!def.use || def.use === 'none'))) { K17.equip(rt, name); return; } return use0.apply(this, arguments); };
+  K.useItem = function (rt, name) { const def = K.itemDef(rt, name); if (def.use === 'armor' || (def.armorSlot && (!def.use || def.use === 'none')) || (rt.kit.armorComp && (!def.use || def.use === 'none') && K17.armorGuess(name))) { K17.equip(rt, name); return; } return use0.apply(this, arguments); };
   K.def('Armor', {
     label: 'Armour', cat: 'Combat', icon: '🛡️', color: '#90a4ae',
     desc: 'Lets this character wear armour items (helmet, chestplate, leggings, boots, shield, ring). Armour soaks up damage. Make an Item with an "Armour slot", pick it up, then use it (right-click) to wear it. Press K to see what you\'re wearing.',
@@ -622,7 +644,8 @@ function FizzKit17Module(Fizz) {
         if (st.barEl) st.barEl.style.display = 'none';
         css(); if (!st.boss) { st.boss = el('div', 'k17-boss'); st.boss.append(el('div', '', c.bossName || e.o.name), el('div', 'bar')); st.boss.lastChild.appendChild(el('i')); k.ui.appendChild(st.boss); }
         const max = +c.max || 100; st.boss.lastChild.firstChild.style.width = (100 * Math.max(0, st.hp) / max) + '%'; if (c.barColor) st.boss.lastChild.firstChild.style.background = c.barColor;
-        st.boss.style.display = e.o.destroyed || st.hp <= 0 ? 'none' : '';
+        let near = true; if (rt.player && !rt.player.destroyed && !e.o.destroyed) { const a = rt.posOf(e.o), b = rt.posOf(rt.player); near = Math.hypot(a.x - b.x, a.z - b.z) < 80; }
+        st.boss.style.display = e.o.destroyed || st.hp <= 0 || e.o.visible === false || !near ? 'none' : '';
       }
     }
   });
@@ -947,6 +970,9 @@ function FizzKit17Module(Fizz) {
     def('equip,wearArmor', (ctx, t, a) => K17.equip(rt, String(a[0] || '')), { global: true });
     def('unequip,takeOffArmor', (ctx, t, a) => K17.unequip(rt, String(a[0] || '').toLowerCase()), { global: true });
     def('armor,armour', () => K17.armorPoints(rt), { global: true });
+    def('setStatMax,statMax', (ctx, t, a) => { const c = rt.kit.statsComp; if (!c) return false; const st = (c.stats || []).find(x => L.sameText(x.name, String(a[0] || ''))); if (!st) return false; st.max = Math.max(1, +a[1] || 100); rt.kit.statsDirty = true; return true; }, { global: true });
+    def('defineItem,itemInfo', (ctx, t, a) => { const inv = K.inv(rt), k = String(a[0] || '').toLowerCase(); if (!k) return; const d = inv.defs[k] = Object.assign(inv.defs[k] || {}, {}); if (a[1] !== undefined && a[1] !== '') d.icon = String(a[1]); if (a[2] !== undefined && a[2] !== '') d.use = String(a[2]); if (a[3] !== undefined) d.value = +a[3]; rt.kit.invDirty = true; }, { global: true });
+    def('toolTier', (ctx, t, a) => K17.toolTier(rt, /pick/i.test(String(a[0] || '')) ? 'pickaxe' : 'axe'), { global: true });
     def('placeThing,placeFurniture', (ctx, t, a) => { const kind = String(a[0] || 'table').toLowerCase(); const v = a[1]; const p = v && v.x !== undefined ? v : (rt.player ? rt.posOf(rt.player).add(new L.Vec(0, -0.9, 0)) : new L.Vec(0, 0, 0)); return K17.placeBuiltin(rt, kind, { x: p.x, y: p.y, z: p.z }, (num(a, 2, 0)) * Math.PI / 180); }, { global: true });
   });
 }
