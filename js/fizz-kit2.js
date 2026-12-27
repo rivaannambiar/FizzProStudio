@@ -1865,6 +1865,10 @@ function FizzKit2Module(Fizz) {
   K.hook('start', rt => {
     const mp = rt.project.multiplayer;
     if (!mp || !mp.enabled) return;
+    if (Array.isArray(mp.scenes) && mp.scenes.length) {
+      const sc = (rt.project.scenes || []).find(x => x.id === rt.sceneId), nm = sc ? sc.name : '';
+      if (!mp.scenes.some(x => L.sameText(x, nm))) { if (rt.net) { const old = rt.net; old.close(); for (const av of old.avatars.values()) { try { rt.destroyObj(av.o); } catch (e) { /* */ } if (av.tag) av.tag.remove(); } rt.net = null; } return; }
+    }
     if (!rt.net) {
       const cfg = K.netConfig(rt.project);
       if (!cfg) { rt.log('Multiplayer is on, but there is no Firebase database URL. Add it in Project settings › Multiplayer.', 'warn'); return; }
@@ -1919,6 +1923,8 @@ function FizzKit2Module(Fizz) {
     rt.net = makeNet(rt, cfg, old); rt.net.scene = rt.sceneId; rt.net.closed = false;
     return rt.net;
   };
+  function throwCopy(rt, d) { try { const o = rt.spawn(String(d[0]), new L.Vec(d[1], d[2], d[3])); if (o && o.body) { o.body.velocity.set(d[4], d[5], d[6]); o.body.wakeUp && o.body.wakeUp(); } return o; } catch (e) { return null; } }
+  K.hook('message', (rt, m, d) => { if (m === '__throwOnline' && Array.isArray(d) && !(rt.net && d[7] === rt.net.id)) throwCopy(rt, d); });
   K.netSend = function (rt, name, data) { const n = rt.net; if (!n) { rt.vm.broadcast(name, data); return; } n.post('events', { from: n.id, name: String(name), data: data === undefined ? null : data, t: Date.now() }); };
   K.netSet = function (rt, key, v) { const n = rt.net; const k2 = String(key).replace(/[.#$\[\]\/]/g, '_'); if (!n) { (rt.netLocal = rt.netLocal || {})[k2] = v; return; } n.tree.vars = n.tree.vars || {}; if (v === null) delete n.tree.vars[k2]; else n.tree.vars[k2] = v; n.put('vars/' + k2, v === undefined ? null : v); };
   K.netGet = function (rt, key) { const k2 = String(key).replace(/[.#$\[\]\/]/g, '_'); const n = rt.net; if (!n) return (rt.netLocal || {})[k2] === undefined ? null : rt.netLocal[k2]; const v = (n.tree.vars || {})[k2]; return v === undefined ? null : v; };
@@ -1964,18 +1970,21 @@ function FizzKit2Module(Fizz) {
       if (mp.showPlayers === false) continue;
       let av = n.avatars.get(pid);
       if (!K.sameNetScene(rt, ps.s, ps.sk)) { if (av) { rt.setVisible(av.o, false); } continue; }
+      const wantLook = (ps.m && ps.m.avatar) || mp.avatar || 'kid';
+      if (av && av.look !== wantLook) { try { rt.destroyObj(av.o); } catch (e) { /* */ } if (av.tag) av.tag.remove(); n.avatars.delete(pid); av = null; }
       if (!av) {
-        const look = (mp.avatar || 'kid');
-        const datas = Fizz.Library && Fizz.Library.characterObjects ? Fizz.Library.characterObjects(look, { color: ps.c, name: 'Net ' + (ps.name || pid) }) : [Fizz.newObject('Net ' + pid, [{ type: 'MeshRenderer', shape: 'capsule', color: ps.c || '#5cc8ff', style: 'toon' }])];
+        const look = wantLook;
+        const datas = Fizz.Library && Fizz.Library.characterObjects ? Fizz.Library.characterObjects(look, { color: (ps.m && ps.m.color) || ps.c, name: 'Net ' + (ps.name || pid) }) : [Fizz.newObject('Net ' + pid, [{ type: 'MeshRenderer', shape: 'capsule', color: ps.c || '#5cc8ff', style: 'toon' }])];
         for (const d of datas) d.components = d.components.filter(cc => cc.type !== 'Collider' && cc.type !== 'Rigidbody' && cc.type !== 'Script' && cc.type !== 'PlayerController');
         const feet0 = ps.f !== undefined ? ps.f : ps.y - 1;
         const made = rt.instantiate(datas, new L.Vec(ps.x, feet0, ps.z), false);
+        if (ps.m && +ps.m.scale > 0 && +ps.m.scale !== 1) made[0].node.scale.multiplyScalar(Math.min(4, +ps.m.scale));
         // the character's main object sits at its hips: measure how far above its feet that is
         made[0].node.updateMatrixWorld(true);
         const bb = new THREE.Box3().setFromObject(made[0].node);
         const foot = bb.isEmpty() ? 0 : Math.max(0, made[0].node.getWorldPosition(new THREE.Vector3()).y - bb.min.y);
         av = { o: made[0], foot, tag: el('div', 'fzk-tag', ps.name || 'Player'), cur: new THREE.Vector3(ps.x, feet0 + foot, ps.z), yaw: ps.r || 0 };
-        av.o.netId = pid; av.o.tag = 'NetPlayer';
+        av.o.netId = pid; av.o.tag = 'NetPlayer'; av.look = look;
         rt.kit.ui.appendChild(av.tag);
         n.avatars.set(pid, av);
       }
@@ -2153,6 +2162,12 @@ function FizzKit2Module(Fizz) {
     def('myName,playerName', () => rt.net ? rt.net.name : 'Player', { global: true });
     def('setMyName', (ctx, t, a, n) => { const v = txt(a, 0, 'setMyName', 'a name', n).slice(0, 24); if (rt.net) rt.net.name = v; try { localStorage.setItem('fizz-net-name', v); } catch (e) { /* */ } }, { global: true });
     def('isOnline,connected', () => !!(rt.net && rt.net.ok), { global: true });
+    // 🎭 how others see me online: a character look ("kid", "janitor"…), a color and a size
+    def('setMyLook', (ctx, t, a) => { if (!rt.net) return; rt.net.meta = rt.net.meta || {}; rt.net.meta.avatar = a[0] === undefined ? '' : L.toText(a[0]); if (a[1] !== undefined) rt.net.meta.color = L.toText(a[1]); if (a[2] !== undefined) rt.net.meta.scale = +a[2] || 1; rt.net.lastKey = ''; }, { global: true });
+    // 👋 the name of the closest other player (in this scene), if they're within the distance; "" if nobody
+    def('nearestOnlinePlayer,closestOnlinePlayer', (ctx, t, a) => { const n = rt.net; if (!n || !rt.player) return ''; const max = a[0] === undefined ? 3 : +a[0]; const me = rt.posOf(rt.player); let best = '', bd = max; for (const [pid, av] of n.avatars) { if (!av.o || av.o.destroyed || !av.o.node.visible) continue; const q = av.o.node.position; const d = Math.hypot(q.x - me.x, q.z - me.z) + Math.max(0, Math.abs(q.y - me.y) - 1.5); const ps = (n.tree.players || {})[pid]; if (ps && d < bd) { bd = d; best = ps.name || ''; } } return best; }, { global: true });
+    // 🍅 throw a copy of an object where you look; everyone online sees it fly
+    def('throwOnline', (ctx, t, a, n) => { const name = txt(a, 0, 'throwOnline', 'the name of something to throw', n); const sp = a[1] === undefined ? 14 : +a[1]; const THREE = T(), cam = rt.camera; if (!cam) return null; const d = new THREE.Vector3(); cam.getWorldDirection(d); const p = cam.getWorldPosition(new THREE.Vector3()).addScaledVector(d, 0.9); const data = [name, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +(d.x * sp).toFixed(2), +(d.y * sp + 2).toFixed(2), +(d.z * sp).toFixed(2), rt.net ? rt.net.id : '']; const o = throwCopy(rt, data); if (rt.net) K.netSend(rt, '__throwOnline', data); return o; }, { global: true });
     def('chat', (ctx, t, a, n) => { K.chat(rt, txt(a, 0, 'chat', 'a message', n)); }, { global: true });
     def('getJSON,fetchJSON,getWeb', (ctx, t, a, n) => { const url = withKeys(rt, txt(a, 0, 'getJSON', 'a web address', n)); return waitFor(rt, fetch(url).then(r => { if (!r.ok) throw new Error(r.status + ' ' + r.statusText); return r.text(); }).then(s => { try { return toFizz(JSON.parse(s)); } catch (e) { return s; } }), n, 'getJSON'); }, { global: true });
     def('postJSON,sendJSON', (ctx, t, a, n) => { const url = withKeys(rt, txt(a, 0, 'postJSON', 'a web address', n)); const body = a[1] instanceof L.Vec ? [a[1].x, a[1].y, a[1].z] : a[1]; return waitFor(rt, fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body === undefined ? {} : body) }).then(r => r.text()).then(s => { try { return toFizz(JSON.parse(s)); } catch (e) { return s; } }), n, 'postJSON'); }, { global: true });

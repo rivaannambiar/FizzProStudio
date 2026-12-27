@@ -199,7 +199,7 @@ function dreamFlags(on)
 end
 
 when key pressed "j"
-    pick = choose("🎬 Jump to which act?", ["Act 1: Maple Street", "Act 1: The Basement", "Act 2: Locked In", "Act 3: Years Later", "Act 3: The Dream House", "Act 3: Dream Basement", "Finale: The Giant", "Keep playing"])
+    pick = choose("🎬 Jump to which act?", ["Act 1: Maple Street", "Act 1: The Basement", "Act 2: Locked In", "Act 3: Years Later", "Act 3: The Dream House", "Act 3: Dream Basement", "Finale: The Giant", "🌐 Online: Grimsby vs Kids", "Keep playing"])
     if pick == "Keep playing"
         return
     end
@@ -237,11 +237,14 @@ when key pressed "j"
         abilities(yes)
         dreamFlags(yes)
         go = "Dream Basement"
-    else
+    elif pick == "Finale: The Giant"
         abilities(yes)
         dreamFlags(yes)
         finalDone = no
         go = "The Giant"
+    else
+        abilities(no)
+        go = "Online: Maple Street"
     end
     stopCutscene
     fadeOut 0.5
@@ -588,8 +591,243 @@ end
  *   attic, porch with a roof you can climb onto, backyard with a tool shed
  *   under it all: the utility room, the washing machine, the hidden room, the FAKE window
  * ===================================================================== */
-function buildAct1(p, S, common) {
-  const s = scene(p, 'Maple Street', { sky: 'day', fog: true, fogDensity: 0.0045, ambient: 0.9, gravity: -18, music: '' });
+/* ---------------- 🌐 ONLINE: one player is Mr. Grimsby, the others are kids ---------------- */
+const ON_RULES = `# 🌐 ONLINE MODE: one player is MR. GRIMSBY, everyone else is a KID.
+# Kids: find the RED KEY in his house and open the RED DOOR. Grimsby: catch them!
+# Grimsby's keys: E catch · Q place a camera · V look through cameras · click throw a tomato
+#                 Z exercise (run faster) · X sleep · T watch TV (see your cameras)
+global meGrimsby = no
+global gameOn = no
+global catches = 0
+global cams = []
+global camView = 0
+global timeLeft = 480
+global sleeping = no
+
+function objective(text)
+    Objective.text = "🎯 " + text
+end
+
+when start
+    spot = []
+    playMusic "mystery", 0.3
+    objective("Make a room (or join one with a code). One of you is MR. GRIMSBY!")
+end
+
+when message "game start"
+    gameOn = yes
+    c1 = sharedRandom(1, 9)
+    c2 = sharedRandom(0, 9)
+    c3 = sharedRandom(0, 9)
+    setComponent GlowWriting, "Popup", "text", "Numbers painted in glow-in-the-dark paint: {c1} … {c2} … {c3}."
+    if myRole() == "Mr. Grimsby"
+        meGrimsby = yes
+        setMyLook "janitor", "#5b6b8c", 1.25
+        Player.goTo NeighbourHome.position
+        playCutscene "You Are Grimsby"
+        objective("You are MR. GRIMSBY! E = catch a kid · Q = camera · V = view cameras · click = tomato · Z exercise · X sleep · T TV")
+    else
+        setMyLook "kid"
+        Player.goTo KidStart.position
+        playCutscene "You Are A Kid"
+        objective("You're a KID! Get the RED KEY from his house and open the RED DOOR. Don't get caught!")
+    end
+end
+
+# ---------- the clock: Grimsby's computer counts, everyone sees it ----------
+every 1 seconds
+    if gameOn and meGrimsby
+        timeLeft = timeLeft - 1
+        setOnline "timeLeft", timeLeft
+        if timeLeft <= 0
+            gameOn = no
+            sendOnline "grimsby wins", 0
+            win "Time's up! The kids never got through the red door."
+        end
+    end
+    if gameOn
+        t = getOnline("timeLeft")
+        if t != nothing
+            mins = floor(t / 60)
+            secs = t - mins * 60
+            pad = ""
+            if secs < 10
+                pad = "0"
+            end
+            Timer.text = "⏱ " + mins + ":" + pad + secs
+        end
+    end
+end
+
+# ---------- Grimsby: catch ----------
+when key pressed "e"
+    if meGrimsby and gameOn and not sleeping
+        who = nearestOnlinePlayer(2.6)
+        if who != ""
+            catches = catches + 1
+            sendOnline "caught", who
+            playSound "gotcha"
+            playCutscene "Got One"
+            showMessage "😠 GOTCHA, " + who + "! (" + catches + " catches)", 3
+            if catches >= 8
+                gameOn = no
+                sendOnline "grimsby wins", 0
+                win "You caught them 8 times! Nobody gets into YOUR basement."
+            end
+        end
+    end
+end
+
+when message "caught" with who
+    if who == myName()
+        playSound "grab"
+        playCutscene "Caught!"
+    elif not meGrimsby
+        showMessage "😱 " + who + " got caught!", 2.5
+    end
+end
+
+# ---------- Grimsby: cameras ----------
+when key pressed "q"
+    if meGrimsby and gameOn
+        if cams.length >= 4
+            showMessage "📷 You already placed 4 cameras.", 2
+            return
+        end
+        p = Player.position
+        c = spawn("Spy Camera", (p.x, p.y + 1.1, p.z))
+        cams.add(c)
+        sendOnline "camera placed", [p.x, p.y + 1.1, p.z]
+        playSound "click"
+        showMessage "📷 Camera " + cams.length + " placed. Press V (or T at the TV) to look through it.", 3
+    end
+end
+
+when message "camera placed" with spot
+    at = spot
+    if not meGrimsby
+        spawn("Spy Camera", (at[1], at[2], at[3]))
+        showMessage "📷 Grimsby put up a camera somewhere…", 2.5
+    end
+end
+
+function nextCamera()
+    if cams.length == 0
+        showMessage "📷 No cameras yet. Press Q to place one.", 2
+        return
+    end
+    camView = camView + 1
+    if camView > cams.length
+        camView = 0
+        playerCamera
+        showMessage "Back to your own eyes.", 1.5
+    else
+        useCamera cams[camView], 0, yes
+        showMessage "📷 Camera " + camView + " of " + cams.length + " (V = next)", 2
+    end
+end
+
+when key pressed "v"
+    if meGrimsby and gameOn
+        nextCamera()
+    end
+end
+
+# ---------- Grimsby: tomatoes ----------
+when mouse pressed
+    if meGrimsby and gameOn and not sleeping
+        throwOnline "Tomato", 17
+        playSound "whoosh"
+    end
+end
+
+# ---------- Grimsby: exercise, sleep, watch TV ----------
+when key pressed "z"
+    if meGrimsby and gameOn and not sleeping
+        sendOnline "emote", "💪 Mr. Grimsby is doing his exercises… he'll be FAST for a bit!"
+        showMessage "💪 One, two! One, two! You feel FAST (15 s).", 3
+        setComponent Player, "PlayerController", "walkSpeed", 6.4
+        setComponent Player, "PlayerController", "runSpeed", 9.5
+        wait 15
+        setComponent Player, "PlayerController", "walkSpeed", 4.2
+        setComponent Player, "PlayerController", "runSpeed", 7
+        showMessage "Phew. Back to normal speed.", 2
+    end
+end
+
+when key pressed "x"
+    if meGrimsby and gameOn and not sleeping
+        sleeping = yes
+        sendOnline "emote", "💤 Mr. Grimsby fell asleep! Sneak in NOW (10 s)!"
+        fadeOut 1
+        showMessage "💤 Zzz… a little nap… (10 s)", 3
+        wait 10
+        fadeIn 1
+        sleeping = no
+        sendOnline "emote", "⏰ Mr. Grimsby woke up!"
+        showMessage "⏰ You wake up. Did anyone sneak in?", 2
+    end
+end
+
+when key pressed "t"
+    if meGrimsby and gameOn and not sleeping
+        if distance(Player, GrimsbyTV) < 6
+            sendOnline "emote", "📺 Mr. Grimsby is watching TV…"
+            nextCamera()
+        else
+            showMessage "📺 Go to the TV in your living room first.", 2
+        end
+    end
+end
+
+when message "emote" with text
+    if not meGrimsby
+        showMessage text, 3
+    end
+end
+
+# ---------- the end ----------
+when message "red door open"
+    if gameOn and not meGrimsby
+        gameOn = no
+        sendOnline "kids win", myName()
+        win "YOU opened the red door! The kids win! 🎉"
+    end
+end
+
+when message "kids win" with who
+    gameOn = no
+    if meGrimsby
+        lose who + " got through your red door! The kids win."
+    else
+        win who + " opened the red door! The kids win! 🎉"
+    end
+end
+
+when message "grimsby wins"
+    gameOn = no
+    if not meGrimsby
+        lose "Mr. Grimsby kept you out. He wins this time!"
+    end
+end
+`;
+const ON_TOMATO = `# 🍅 A tomato: splats on whoever it hits.
+when start
+    wait 6
+    destroy me
+end
+when touch "Player"
+    if not meGrimsby
+        playSound "splash"
+        shake 0.3, 0.3
+        showMessage "🍅 SPLAT! A tomato right in the face!", 2
+    end
+    destroy me
+end
+`;
+
+function buildAct1(p, S, common, online) {
+  const s = scene(p, online ? 'Online: Maple Street' : 'Maple Street', { sky: 'day', fog: true, fogDensity: 0.0045, ambient: 0.9, gravity: -18, music: '' });
   const B = builder(s);
   const story = S('Act 1 story', A1_STORY), hints = S('Act 1 hints', A1_HINTS), brain = S('Grimsby (Act 1)', A1_BRAIN), peek = S('Peek window', A1_WINDOW);
   const dialS = S('Key box dial', A1_DIAL), keybox = S('Key box', A1_KEYBOX), lightS = S('Kids room light', A1_LIGHT), boardsS = S('Stair boards', A1_BOARDS), drawerS = S('His drawers', A1_DRAWER), hatchS = S('Attic hatch', A1_HATCH);
@@ -598,7 +836,16 @@ function buildAct1(p, S, common) {
   const deco = (n, pos, size, col, x) => B.box(n, pos, size, col, null, Object.assign({ noCol: true }, x || {}));
   const GW = '#4a78b5', TEAL = '#2d8f8f', DIA = { mr: { pattern: 'diamonds', tiling: 0.5 } }, PL = { mr: { pattern: 'planks', tiling: 0.6 } }, WHITE = '#ffffff';
   B.light('Sun', [0, 60, 0], 'sun', '#fff1d6', 1.15, 12, { rot: [40, 35, 0] });
-  B.obj('Game Rules', [scr(story), scr(hints), scr(common.keeper)]);
+  if (online) {
+    const ROLE = (name, icon, color, desc) => ({ name, icon, color, vision: 'normal', readText: true, hearing: 'all', speak: true, touch: true, desc });
+    B.obj('Game Rules', [scr(S('Online rules', ON_RULES)), scr(common.keeper),
+      { type: 'Lobby', title: 'Angry Neighbour 2: ONLINE', minPlayers: 2, maxPlayers: 5, roleMode: 'pick', uniqueRoles: true, startMessage: 'game start', autoStart: false },
+      { type: 'Roles', roles: [ROLE('Mr. Grimsby', '😠', '#5b6b8c', 'Catch the kids! Cameras, tomatoes, naps and TV.'), ROLE('Kid (Red)', '🔴', '#ff4f5a', 'Sneak in and open the red door.'), ROLE('Kid (Blue)', '🔵', '#5cc8ff', 'Sneak in and open the red door.'), ROLE('Kid (Green)', '🟢', '#9be564', 'Sneak in and open the red door.'), ROLE('Kid (Yellow)', '🟡', '#ffd23f', 'Sneak in and open the red door.')], testRole: '' }]);
+    B.ui('Timer', '⏱ 8:00', 'top-right', { fontSize: 20 });
+    B.obj('Spy Camera', [MR('cube', '#212529', { style: 'metal' }), { type: 'Light', kind: 'point', color: '#ff2020', brightness: 0.3, range: 2 }], { position: [0, -30, 0], scale: [0.35, 0.25, 0.45] }).active = false;
+    B.obj('Tomato', [MR('sphere', '#e63946', { style: 'shiny' }), COL({ shape: 'sphere' }), RB(0.4), scr(S('Tomato', ON_TOMATO))], { position: [0, -32, 0], scale: [0.3, 0.3, 0.3] }).active = false;
+    B.spot('KidStart', [-24, 1.5, 9]);
+  } else B.obj('Game Rules', [scr(story), scr(hints), scr(common.keeper)]);
   B.obj('Performance', [{ type: 'PerformanceBoost', maxLights: 6, drawDistance: 0, instancing: false, shadowDistance: 0, maxPixelRatio: 0 }]);
   B.ui('Objective', '🎯 …', 'top-left', { fontSize: 21 });
   B.ui('Help', 'H = hint', 'bottom-left', { fontSize: 15, color: '#ffe8c2' });
@@ -913,34 +1160,57 @@ function buildAct1(p, S, common) {
   B.obj('NeighbourRoute', [{ type: 'Path', points: [[-1, 0.4, -20], [-1, 0.4, -31], [5, 0.4, -31], [9.5, 0.4, -29.5], [9.5, 0.4, -24], [5, 0.4, -21], [-1, 0.4, -20], [-1, 0.4, -27], [-6, 0.4, -27], [-5, 0.4, -28.6], [-5, 0.4, -31.5], [-7, 0.4, -33.5], [-1, 0.4, -33]], smooth: false, closed: true, show: false }]);
   // his side of the street: he never leaves it (the middle of the road is z = 0), and can't see or hear you on your side
   B.obj('Grimsby Side', [], { position: [0, 10, -80], scale: [320, 100, 160] });
-  const nb = grimsby(B, [-1.2, 1.3, -22], -90, { route: 'NeighbourRoute', start: 'Calm', floors: true, stayIn: 'Grimsby Side' });
-  nb.components.push(scr(brain));
+  if (!online) { const nb = grimsby(B, [-1.2, 1.3, -22], -90, { route: 'NeighbourRoute', start: 'Calm', floors: true, stayIn: 'Grimsby Side' }); nb.components.push(scr(brain)); }
   // ===== prologue cutscene =====
   B.shot('Shot Window', [8.2, 1.95, -16.4]); B.shot('Shot Close', [7.2, 1.8, -17.2]); B.shot('Shot Keybox', [-4.5, H1 + 2, -23]); B.spot('KeyboxSpot', [-6.6, H1 + 1.3, -25.4]);
-  cutscene(p, 'The Red Padlock', [
-    { type: 'camera', move: 'cut', camera: 'Shot Window', target: 'Red Door', seconds: 0 },
-    { type: 'sound', name: 'scream' }, { type: 'shake', strength: 0.12, seconds: 0.5 },
-    { type: 'say', speaker: '', text: '???: LET ME OUT! Dad, PLEASE, let me out!', seconds: 2.2 },
-    { type: 'say', speaker: 'Neighbour', text: 'Quiet in there. Nobody can know you exist. Nobody.', seconds: 2.4 },
-    { type: 'sound', name: 'locked' }, { type: 'camera', move: 'glide', camera: 'Shot Window', target: 'Neighbour', seconds: 1.2, ease: 'smooth' },
-    { type: 'rotate', object: 'Neighbour', faceTo: 'Shot Window', seconds: 0.5 },
-    { type: 'sound', name: 'growl' }, { type: 'say', speaker: 'Neighbour', text: 'YOU! What did you SEE?!', seconds: 1.4 },
-    { type: 'music', name: 'chase' },
-    { type: 'move', object: 'Neighbour', to: 'WindowInside', mode: 'glide', seconds: 0.9, ease: 'ease in' },
-    { type: 'hide', object: 'Peek Glass' }, { type: 'sound', name: 'glassbreak' }, { type: 'shake', strength: 0.6, seconds: 0.6, together: true },
-    { type: 'camera', move: 'glide', camera: 'Shot Close', target: 'Neighbour', seconds: 0.35, ease: 'ease out' },
-    { type: 'sound', name: 'grab' }, { type: 'fade', to: 'black', seconds: 0.35 },
-    { type: 'music', name: 'spooky' }, { type: 'wait', seconds: 0.8 },
-    { type: 'move', object: 'Neighbour', to: 'KeyboxSpot', mode: 'teleport' }, { type: 'camera', move: 'cut', camera: 'Shot Keybox', target: 'Key Box', seconds: 0 },
-    { type: 'title', small: 'LATER THAT DAY', text: 'Upstairs…', seconds: 2.4, together: true },
-    { type: 'fade', to: 'clear', seconds: 1 },
-    { type: 'say', speaker: 'Neighbour', text: 'The red key stays locked in here. Only I know the numbers.', seconds: 2.8 },
-    { type: 'fade', to: 'black', seconds: 0.8 },
-    { type: 'move', object: 'Front Board', to: 'Board Spot', mode: 'teleport' }, { type: 'move', object: 'Neighbour', to: 'NeighbourHome', mode: 'teleport' }, { type: 'move', object: 'Player', to: 'WakeSpot', mode: 'teleport' },
-    { type: 'camera', move: 'player', seconds: 0 }, { type: 'wait', seconds: 0.4 }, { type: 'fade', to: 'clear', seconds: 1 },
-    { type: 'say', speaker: '', text: 'He threw you out on the street. But who was screaming behind that red door?', seconds: 3 }
-  ]);
+  if (online) {
+    B.shot('Shot Grimsby House', [14, 6, -6]); B.shot('Shot Street', [-10, 3, 6]);
+    cutscene(p, 'You Are Grimsby', [
+      { type: 'camera', move: 'cut', camera: 'Shot Grimsby House', target: 'Red Door', seconds: 0 }, { type: 'sound', name: 'growl' },
+      { type: 'title', small: 'YOU ARE', text: 'MR. GRIMSBY', seconds: 2.4 },
+      { type: 'say', speaker: 'Neighbour', text: 'Kids. Sneaking around MY house again. Not today.', seconds: 2.6 },
+      { type: 'say', speaker: '', text: 'E catch · Q camera · V view cameras · click tomato · Z exercise · X sleep · T watch TV', seconds: 3.4 },
+      { type: 'camera', move: 'player', seconds: 0.8 }
+    ], { skippable: true });
+    cutscene(p, 'You Are A Kid', [
+      { type: 'camera', move: 'cut', camera: 'Shot Street', target: 'Red Door', seconds: 0 }, { type: 'sound', name: 'scream' },
+      { type: 'title', small: 'YOU ARE', text: 'A KID ON MAPLE STREET', seconds: 2.4 },
+      { type: 'say', speaker: '', text: 'Someone is locked behind that RED DOOR. Find the red key… and don\'t let Mr. Grimsby catch you!', seconds: 3.2 },
+      { type: 'camera', move: 'player', seconds: 0.8 }
+    ], { skippable: true });
+    cutscene(p, 'Got One', [{ type: 'shake', strength: 0.4, seconds: 0.4 }, { type: 'say', speaker: 'Neighbour', text: 'GOTCHA! And STAY OUT!', seconds: 1.6 }]);
+    cutscene(p, 'Caught!', [
+      { type: 'sound', name: 'gotcha' }, { type: 'shake', strength: 0.6, seconds: 0.5 }, { type: 'fade', to: 'black', seconds: 0.4 },
+      { type: 'move', object: 'Player', to: 'CaughtSpot', mode: 'teleport' }, { type: 'camera', move: 'player', seconds: 0 }, { type: 'fade', to: 'clear', seconds: 0.8 },
+      { type: 'say', speaker: 'Neighbour', text: 'STAY AWAY FROM MY HOUSE!', seconds: 2 }
+    ]);
+  } else {
+    cutscene(p, 'The Red Padlock', [
+      { type: 'camera', move: 'cut', camera: 'Shot Window', target: 'Red Door', seconds: 0 },
+      { type: 'sound', name: 'scream' }, { type: 'shake', strength: 0.12, seconds: 0.5 },
+      { type: 'say', speaker: '', text: '???: LET ME OUT! Dad, PLEASE, let me out!', seconds: 2.2 },
+      { type: 'say', speaker: 'Neighbour', text: 'Quiet in there. Nobody can know you exist. Nobody.', seconds: 2.4 },
+      { type: 'sound', name: 'locked' }, { type: 'camera', move: 'glide', camera: 'Shot Window', target: 'Neighbour', seconds: 1.2, ease: 'smooth' },
+      { type: 'rotate', object: 'Neighbour', faceTo: 'Shot Window', seconds: 0.5 },
+      { type: 'sound', name: 'growl' }, { type: 'say', speaker: 'Neighbour', text: 'YOU! What did you SEE?!', seconds: 1.4 },
+      { type: 'music', name: 'chase' },
+      { type: 'move', object: 'Neighbour', to: 'WindowInside', mode: 'glide', seconds: 0.9, ease: 'ease in' },
+      { type: 'hide', object: 'Peek Glass' }, { type: 'sound', name: 'glassbreak' }, { type: 'shake', strength: 0.6, seconds: 0.6, together: true },
+      { type: 'camera', move: 'glide', camera: 'Shot Close', target: 'Neighbour', seconds: 0.35, ease: 'ease out' },
+      { type: 'sound', name: 'grab' }, { type: 'fade', to: 'black', seconds: 0.35 },
+      { type: 'music', name: 'spooky' }, { type: 'wait', seconds: 0.8 },
+      { type: 'move', object: 'Neighbour', to: 'KeyboxSpot', mode: 'teleport' }, { type: 'camera', move: 'cut', camera: 'Shot Keybox', target: 'Key Box', seconds: 0 },
+      { type: 'title', small: 'LATER THAT DAY', text: 'Upstairs…', seconds: 2.4, together: true },
+      { type: 'fade', to: 'clear', seconds: 1 },
+      { type: 'say', speaker: 'Neighbour', text: 'The red key stays locked in here. Only I know the numbers.', seconds: 2.8 },
+      { type: 'fade', to: 'black', seconds: 0.8 },
+      { type: 'move', object: 'Front Board', to: 'Board Spot', mode: 'teleport' }, { type: 'move', object: 'Neighbour', to: 'NeighbourHome', mode: 'teleport' }, { type: 'move', object: 'Player', to: 'WakeSpot', mode: 'teleport' },
+      { type: 'camera', move: 'player', seconds: 0 }, { type: 'wait', seconds: 0.4 }, { type: 'fade', to: 'clear', seconds: 1 },
+      { type: 'say', speaker: '', text: 'He threw you out on the street. But who was screaming behind that red door?', seconds: 3 }
+    ]);  }
+
   B.obj('Player', [PLAYER(), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [-24, 1.5, 9], rotation: [0, 90, 0] }).tag = 'Player';
+  if (online) B.obj('GrimsbyTV', [], { position: [11.5, 1.3, -22.5] });
   return s;
 }
 
@@ -3427,7 +3697,7 @@ function buildGiant(p, S, common) {
  * ===================================================================== */
 function angryNeighbour2() {
   const p = project('Angry Neighbour 2: The Red Door');
-  const S = (n, c) => script(p, n, c);
+  const cache = {}, S = (n, c) => cache[n + '\u0000' + c] || (cache[n + '\u0000' + c] = script(p, n, c));
   const common = { keeper: S('Abilities keeper', KEEPER), zone: S('Trigger zone', ZONE), aside: S('Slide aside', MOVE_ASIDE), press: S('Press E', PRESS) };
   buildAct1(p, S, common);
   buildBasement(p, S, common);
@@ -3439,8 +3709,10 @@ function angryNeighbour2() {
   buildClassroom(p, S, common);
   buildDreamBasement(p, S, common);
   buildGiant(p, S, common);
+  buildAct1(p, S, common, true);
+  p.multiplayer = { enabled: true, databaseURL: 'https://customrpg-b5289-default-rtdb.firebaseio.com', room: 'maple', gameKey: 'angry-neighbour-2', avatar: 'kid', playerName: 'Kid', chat: true, showPlayers: true, rate: 10, scenes: ['Online: Maple Street'] };
   p.game = THEME('#e63946', '#2a1a40');
-  p.notes = 'Angry Neighbour 2: The Red Door. 10 scenes: Maple Street → The Basement → Locked In → Years Later → The Dream House (+ Nightmare Mart, Nightmare Pantry, Nightmare Classroom) → Dream Basement → The Giant. Jump straight to a scene with the scene list to test it. New in Fizz: AI Brain chase music, caught sounds and caught styles; abilities glide, crouchHide and shove; items that stay behind when the scene changes.';
+  p.notes = 'Angry Neighbour 2: The Red Door. Press J in the game to jump to any act, or to the ONLINE mode (one player is Mr. Grimsby, the others are kids). 10 story scenes: Maple Street → The Basement → Locked In → Years Later → The Dream House (+ Nightmare Mart, Nightmare Pantry, Nightmare Classroom) → Dream Basement → The Giant. Jump straight to a scene with the scene list to test it. New in Fizz: AI Brain chase music, caught sounds and caught styles; abilities glide, crouchHide and shove; items that stay behind when the scene changes.';
   p.shot = { pos: [12, 4, 4], look: [0, 3, -20] };
   return p;
 }
