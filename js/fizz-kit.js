@@ -779,7 +779,7 @@ function FizzKitModule(Fizz) {
         st.sees = pl ? canSee(rt, o, c, pl) : false;
         if (st.sees) { st.lastSeen = rt.time; st.lastPos = rt.posOf(pl); }
         st.hears = false;
-        if (pl && !(rt.kit.hiding || rt.kit.invisible) && pl.ctrl && !pl.ctrl.crawling) {
+        if (pl && !(rt.kit.hiding || rt.kit.invisible) && pl.ctrl && !pl.ctrl.crawling && !(c.stayIn && K.outOfArea && K.outOfArea(rt, c.stayIn, pl))) {
           const d = rt.posOf(pl).sub(rt.posOf(o)).length;
           const v = pl.body ? Math.hypot(pl.body.velocity.x, pl.body.velocity.z) : 0;
           if (d < (+c.hearing || 0) && (v > pl.ctrl.walkSpeed * 1.15 || !pl.ctrl.grounded)) { st.hears = true; st.lastPos = rt.posOf(pl); }
@@ -850,6 +850,7 @@ function FizzKitModule(Fizz) {
   }
   function canSee(rt, o, c, pl) {
     if (rt.kit.hiding || rt.kit.invisible) return false;
+    if (c.stayIn && K.outOfArea && K.outOfArea(rt, c.stayIn, pl)) return false;
     const p = rt.posOf(o), q = rt.posOf(pl);
     const d = q.sub(p).length;
     if (d > (+c.sight || 0)) return false;
@@ -1228,7 +1229,7 @@ function FizzKitModule(Fizz) {
     if (st.taken) return;
     st.taken = true;
     const name = c.name || o.name;
-    const def = { armorSlot: c.armorSlot || undefined, armorPoints: c.armorPoints === undefined ? undefined : +c.armorPoints, icon: c.icon || undefined, picture: c.picture || (o.mr && (o.mr.shape === 'sprite' || o.mr.shape === 'image') ? o.mr.texture : '') || undefined, desc: c.desc, use: c.use, value: c.value, consume: c.consume, color: o.mr ? o.mr.color : undefined };
+    const def = { armorSlot: c.armorSlot || undefined, armorPoints: c.armorPoints === undefined ? undefined : +c.armorPoints, icon: c.icon || undefined, picture: c.picture || (o.mr && (o.mr.shape === 'sprite' || o.mr.shape === 'image') ? o.mr.texture : '') || undefined, desc: c.desc, use: c.use, value: c.value, consume: c.consume, color: o.mr ? o.mr.color : undefined, look: K.lookOf ? K.lookOf(rt, o) : undefined };
     Object.keys(def).forEach(key => def[key] === undefined && delete def[key]);
     if (c.sound) Fizz.Audio.play(c.sound);
     if (c.goes === 'instant') {

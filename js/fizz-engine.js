@@ -72,7 +72,7 @@ function FizzEngineModule(Fizz) {
 
   /* ---------------- patterns (procedural textures) ---------------- */
   const patternCache = new Map();
-  const PATTERNS = ['none', 'checker', 'grid', 'bricks', 'planks', 'tiles', 'grass', 'stone', 'dots', 'stripes', 'wood', 'metal', 'rust', 'concrete', 'carpet', 'sand', 'water', 'marble', 'plaid', 'hex'];
+  const PATTERNS = ['none', 'checker', 'grid', 'bricks', 'planks', 'tiles', 'grass', 'stone', 'dots', 'stripes', 'wood', 'metal', 'rust', 'concrete', 'carpet', 'sand', 'water', 'marble', 'plaid', 'hex', 'diamonds', 'rug'];
   function drawPattern(name, hex) {
     const THREE = T();
     const S = 256;
@@ -226,6 +226,21 @@ function FizzEngineModule(Fizz) {
           while (y < S) { x += (rnd() - 0.5) * 22; y += 6 + rnd() * 10; g.lineTo(x, y); }
           g.stroke();
         }
+        break;
+      }
+      case 'diamonds': {
+        // old-fashioned wallpaper: rows of diamonds with a little dot inside
+        const D = 64;
+        for (let y = 0; y < S + D; y += D) for (let x = 0; x < S + D; x += D) for (const [ox, oy] of [[0, 0], [D / 2, D / 2]]) {
+          const cx = x + ox, cy = y + oy;
+          g.fillStyle = shade(-0.18); g.beginPath(); g.moveTo(cx, cy - 22); g.lineTo(cx + 14, cy); g.lineTo(cx, cy + 22); g.lineTo(cx - 14, cy); g.closePath(); g.fill();
+          g.fillStyle = shade(0.25); g.beginPath(); g.moveTo(cx, cy - 11); g.lineTo(cx + 7, cy); g.lineTo(cx, cy + 11); g.lineTo(cx - 7, cy); g.closePath(); g.fill();
+        }
+        break;
+      }
+      case 'rug': {
+        // a rug with two bright stripes near each edge
+        g.fillStyle = '#ffd23f'; for (const p of [18, 40]) { g.fillRect(p, 0, 8, S); g.fillRect(S - p - 8, 0, 8, S); g.fillRect(0, p, S, 8); g.fillRect(0, S - p - 8, S, 8); }
         break;
       }
       case 'plaid': {

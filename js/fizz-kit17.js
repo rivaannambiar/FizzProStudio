@@ -975,6 +975,70 @@ function FizzKit17Module(Fizz) {
     def('toolTier', (ctx, t, a) => K17.toolTier(rt, /pick/i.test(String(a[0] || '')) ? 'pickaxe' : 'axe'), { global: true });
     def('placeThing,placeFurniture', (ctx, t, a) => { const kind = String(a[0] || 'table').toLowerCase(); const v = a[1]; const p = v && v.x !== undefined ? v : (rt.player ? rt.posOf(rt.player).add(new L.Vec(0, -0.9, 0)) : new L.Vec(0, 0, 0)); return K17.placeBuiltin(rt, kind, { x: p.x, y: p.y, z: p.z }, (num(a, 2, 0)) * Math.PI / 180); }, { global: true });
   });
+
+/* ===== kit 17b: AI that stays in its area, and the item you hold shown in your view ===== */
+{
+  const F = Fizz, root = typeof window !== 'undefined' ? window : globalThis; if (!K.k17b) { K.k17b = true;
+  const T = () => F.THREE || (F.libs && F.libs.THREE) || root.THREE;
+  /* ---------- 🚧 Stays inside: an AI never leaves a box, and can't see or hear you outside it ---------- */
+  const areaBox = (rt, name) => {
+    const cache = rt.kit.k17areas || (rt.kit.k17areas = new Map()); let o = cache.get(name);
+    if (!o || o.destroyed) { o = rt.findByName(name); cache.set(name, o); } if (!o) return null;
+    const THREE = T(), p = o.node.getWorldPosition(new THREE.Vector3()), s = o.node.getWorldScale(new THREE.Vector3());
+    return { x0: p.x - Math.abs(s.x) / 2, x1: p.x + Math.abs(s.x) / 2, y0: p.y - Math.abs(s.y) / 2, y1: p.y + Math.abs(s.y) / 2, z0: p.z - Math.abs(s.z) / 2, z1: p.z + Math.abs(s.z) / 2 };
+  };
+  K.outOfArea = function (rt, name, who) { const b = areaBox(rt, String(name)); if (!b || !who || who.destroyed) return false; const q = rt.posOf(who); return q.x < b.x0 || q.x > b.x1 || q.z < b.z0 || q.z > b.z1 || q.y < b.y0 || q.y > b.y1; };
+  (function addField() { const sp = K.specs.AIBrain; if (!sp || sp.k17b) return; sp.k17b = true; sp.fields.push({ k: 'stayIn', label: 'Stays inside (object name)', type: 'text', hint: 'Name of a box (it can be invisible). The AI never leaves it, and can\'t see or hear you when you\'re outside it. Great for "he never crosses the road".' }); })();
+  K.hook('post', rt => {
+    if (!rt.kit || !rt.kit.entries || rt.kit.cine) return;
+    for (const e of rt.kit.entries) {
+      if (e.c.type !== 'AIBrain' || !e.c.stayIn || e.o.destroyed || !e.o.body) continue;
+      const b = areaBox(rt, String(e.c.stayIn)); if (!b) continue;
+      const P = e.o.body.position, v = e.o.body.velocity, m = 0.4;
+      if (P.x < b.x0 + m) { P.x = b.x0 + m; if (v.x < 0) v.x = 0; } if (P.x > b.x1 - m) { P.x = b.x1 - m; if (v.x > 0) v.x = 0; }
+      if (P.z < b.z0 + m) { P.z = b.z0 + m; if (v.z < 0) v.z = 0; } if (P.z > b.z1 - m) { P.z = b.z1 - m; if (v.z > 0) v.z = 0; }
+    }
+  });
+  /* ---------- ✋ the item you're holding, shown in your view ---------- */
+  K.lookOf = function (rt, o) {
+    try { const mr = o.mr; if (!mr) return undefined; const THREE = T(), s = o.node.getWorldScale(new THREE.Vector3()); return { mr: JSON.parse(JSON.stringify(mr)), scale: [Math.abs(s.x), Math.abs(s.y), Math.abs(s.z)] }; } catch (e) { return undefined; }
+  };
+  (function addInvField() { const sp = K.specs.Inventory; if (!sp || sp.k17b) return; sp.k17b = true; sp.fields.push({ k: 'heldView', label: 'Show the held item', type: 'bool', text: 'The item you picked in the hotbar shows in your hand (first person), like holding a wrench or a key' }); })();
+  function buildHeld(rt, name) {
+    const THREE = T(), def = K.itemDef(rt, name), g = new THREE.Group();
+    let node = null;
+    if (def.look && def.look.mr) {
+      try { const d = F.newObject(name, [Object.assign({}, def.look.mr)], { scale: def.look.scale || [1, 1, 1] }); node = F.Build.createNode(d, {}); } catch (e) { node = null; }
+    }
+    if (!node) { node = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshToonMaterial ? new THREE.MeshToonMaterial({ color: def.color || '#ffd23f' }) : new THREE.MeshLambertMaterial({ color: def.color || '#ffd23f' })); node.scale.setScalar(0.5); }
+    g.add(node); g.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(g); const sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3()); const k = 0.26 / Math.max(0.001, sz.x, sz.y, sz.z);
+    node.position.sub(c); const wrap = new THREE.Group(); g.scale.setScalar(k); wrap.add(g);
+    wrap.traverse(n => { if (n.isMesh) { n.material = Array.isArray(n.material) ? n.material.map(m => m.clone()) : n.material.clone(); (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => { m.depthTest = false; m.depthWrite = false; m.transparent = m.transparent || false; }); n.renderOrder = 999; n.raycast = () => {}; n.castShadow = false; n.frustumCulled = false; } });
+    return wrap;
+  }
+  K.hook('post', (rt, dt) => {
+    const k = rt.kit, c = k && k.invComp; if (!c || !c.heldView) return;
+    const cam = rt.pcam || rt.camera; if (!cam) return;
+    if (!cam.parent && rt.scene) rt.scene.add(cam);
+    const st = k.k17held || (k.k17held = { name: null, node: null, t: 0, raise: 0, lastYaw: 0, sway: 0 });
+    const inv = K.inv(rt), it = inv.items[inv.sel], name = it ? it.name : null;
+    const pl = rt.player, show = name && pl && !pl.destroyed && pl.ctrl && pl.ctrl.view === 'first' && !k.cine && !k.modal && !(k.k16catch) && !rt.photoMode;
+    if (name !== st.name) { if (st.node && st.node.parent) st.node.parent.remove(st.node); st.node = name ? buildHeld(rt, name) : null; st.name = name; st.raise = 0; if (st.node) cam.add(st.node); }
+    if (!st.node) return;
+    st.node.visible = !!show; if (!show) return;
+    st.raise = Math.min(1, st.raise + dt * 5); st.t += dt;
+    const v = pl.body ? Math.hypot(pl.body.velocity.x, pl.body.velocity.z) : 0, walk = Math.min(1, v / 5) * (pl.ctrl.grounded ? 1 : 0.2);
+    const yaw = pl.ctrl.yaw || 0; let dy = yaw - st.lastYaw; st.lastYaw = yaw; if (dy > Math.PI) dy -= 2 * Math.PI; if (dy < -Math.PI) dy += 2 * Math.PI;
+    st.sway += (Math.max(-0.12, Math.min(0.12, dy * 2)) - st.sway) * Math.min(1, dt * 8);
+    const bob = Math.sin(st.t * 9) * 0.012 * walk, bobX = Math.cos(st.t * 4.5) * 0.01 * walk, breathe = Math.sin(st.t * 1.6) * 0.004;
+    const ease = 1 - Math.pow(1 - st.raise, 3);
+    st.node.position.set(0.3 + bobX + st.sway * 0.4, -0.27 + bob + breathe - (1 - ease) * 0.35, -0.55);
+    st.node.rotation.set(0.15 + (1 - ease) * 0.6, -0.55 + st.sway, 0.12 + st.sway * 0.5);
+  });
+  K.hook('dispose', rt => { const st = rt.kit && rt.kit.k17held; if (st && st.node && st.node.parent) st.node.parent.remove(st.node); });
+} }
+
 }
 
 /* docs (separate so it runs after the docs module is ready) */

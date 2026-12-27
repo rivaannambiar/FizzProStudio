@@ -65,8 +65,9 @@ const GRIMSBY_COLOR = '#5b7bd5', TOBY_COLOR = '#f4a261', GLOOM_COLOR = '#14101c'
 function grimsby(B, pos, rotY, opts) {
   opts = opts || {};
   const nb = B.char('janitor', { as: 'monster', name: opts.name || 'Neighbour', color: GRIMSBY_COLOR }, pos, rotY);
-  nb.tag = 'Enemy';
+  nb.tag = 'Enemy'; nb.transform.scale = [1.25, 1.25, 1.25];
   const ai = nb.components.find(c => c.type === 'AIBrain');
+  if (opts.stayIn) ai.stayIn = opts.stayIn;
   Object.assign(ai, { start: opts.start || 'Patrol', smart: true, unstick: true, doors: true, floors: !!opts.floors, climb: 'slopes', turnSpeed: 9, sight: opts.sight || 13, fov: 110, hearing: 12, eyeHeight: 0.6,
     nearMusic: opts.music === undefined ? 'chase' : opts.music, nearRange: 9, nearWhen: 'sees', caughtSound: 'gotcha', caughtStyle: opts.style || 'grab',
     states: [
@@ -405,7 +406,7 @@ function buildAct1(p, S, common) {
   const story = S('Act 1 story', A1_STORY), hints = S('Act 1 hints', A1_HINTS), brain = S('Grimsby (Act 1)', A1_BRAIN), fan = S('Fan puzzle', A1_FAN), sw = S('Fan switch', A1_SWITCH), lift = S('Balcony platform', A1_LIFT), peek = S('Peek window', A1_WINDOW);
   const zone = (msg, pos, size, once) => B.obj('Zone: ' + msg, [COL({ isTrigger: true }), scr(common.zone, { message: msg, once: once !== false })], { position: pos, scale: size });
   const box = (pos, sz, name) => B.obj(name || 'Box', [MR('cube', '#c79a5a', { pattern: 'planks' }), COL(), RB(4), { type: 'Carryable', throwForce: 13, hold: 1.6, noisy: true }], { position: pos, scale: [sz || 0.9, sz || 0.9, sz || 0.9] });
-  const WALL = '#f2e3c6', GW = '#4a78b5', TQ = '#3fb8af';
+  const WALL = '#f2e3c6', GW = '#4a78b5', TQ = '#3fb8af', TEAL = '#2d8f8f', DIA = { mr: { pattern: 'diamonds', tiling: 0.5 } };
   B.light('Sun', [0, 60, 0], 'sun', '#fff1d6', 1.15, 12, { rot: [40, 35, 0] });
   B.obj('Game Rules', [scr(story), scr(hints), scr(common.keeper)]);
   B.obj('Performance', [{ type: 'PerformanceBoost', maxLights: 5, drawDistance: 0, instancing: false, shadowDistance: 0, maxPixelRatio: 0 }]);
@@ -507,10 +508,10 @@ function buildAct1(p, S, common) {
   B.box('Wardrobe', [4.1, Y1 + 1.1, 13.3], [0.8, 2.2, 1.6], '#6b4a2f'); B.box('Bedside Table', [0.2, Y1 + 0.3, 15.9], [0.5, 0.6, 0.5], '#8a5a3c');
   B.light('Upstairs Lamp', [1, Y1 + 2.5, 17], 'point', '#ffe8c2', 0.7, 9);
   // the roofs: a red pyramid on top, little gabled roofs on the bits that stick out, an antenna
-  B.box('Your Roof', [0, Y1 + 2.9 + 1.4, 17.05], [10.2, 2.8, 10.9], RED, null, { shape: 'pyramid', mr: { pattern: 'tiles', tiling: 0.4 } });
+  B.box('Your Roof', [0, Y1 + 2.9 + 2.2, 17.05], [10.2, 4.4, 10.9], RED, null, { shape: 'pyramid', mr: { pattern: 'tiles', tiling: 0.4 } });
   B.box('Front Bump', [-2.8, Y1 + 1.2, 11.55], [2, 2.4, 0.9], CY, null, plank); B.box('Front Bump Roof', [-2.8, Y1 + 2.8, 11.5], [2.4, 0.9, 1.1], RED, null, { shape: 'gable', noCol: true, rot: [0, 90, 0] });
   B.box('Side Bump', [5.15, Y1 + 1.1, 19.5], [0.9, 2.2, 2.4], CY, null, plank); B.box('Side Bump Roof', [5.2, Y1 + 2.6, 19.5], [1, 0.9, 2.8], RED, null, { shape: 'gable', noCol: true });
-  B.box('Antenna', [0.6, Y1 + 5.8, 17], [0.06, 1.6, 0.06], '#adb5bd', null, { noCol: true }); B.box('Antenna Bar', [0.6, Y1 + 6.4, 17], [1.2, 0.05, 0.05], '#adb5bd', null, { noCol: true }); B.box('Antenna Bar', [0.6, Y1 + 6.1, 17], [0.8, 0.05, 0.05], '#adb5bd', null, { noCol: true });
+  B.box('Antenna', [0.6, Y1 + 7.4, 17], [0.06, 1.6, 0.06], '#adb5bd', null, { noCol: true }); B.box('Antenna Bar', [0.6, Y1 + 8, 17], [1.2, 0.05, 0.05], '#adb5bd', null, { noCol: true }); B.box('Antenna Bar', [0.6, Y1 + 7.7, 17], [0.8, 0.05, 0.05], '#adb5bd', null, { noCol: true });
   // white trim on the corners and along the floors
   for (const [x, z] of [[-6, 11], [6, 11], [-6, 23], [6, 23]]) B.box('Trim', [x, 1.65, z], [0.3, 3.3, 0.3], TRIM, null, { noCol: true });
   B.box('Trim', [0, 3.2, 10.86], [12.3, 0.2, 0.08], TRIM, null, { noCol: true }); B.box('Trim', [0, Y1 + 2.8, 12], [9.5, 0.18, 0.1], TRIM, null, { noCol: true });
@@ -545,14 +546,14 @@ function buildAct1(p, S, common) {
   B.obj('Front Board', [MR('cube', '#a0774f', { pattern: 'planks' }), COL()], { position: [4, -30, -14], scale: [2.3, 1.6, 0.12] });
   B.obj('Front Door', [MR('cube', '#6b3d1f'), COL(), { type: 'Door', kind: 'swing', hinge: 'left', away: true, sound: 'creak' }], { position: [-2, 1.3, -14], scale: [1.6, 2.4, 0.1] });
   // the room he locks: the red padlock door (living room, left)
-  B.wall('Inner Wall', 'z', -28, -14, -2.5, H0, 3.2, 0.2, WALL, [{ c: -19, w: 1.4, h: 2.3, b: 0 }, { c: -25.5, w: 1.4, h: 2.3, b: 0 }]);
+  B.wall('Inner Wall', 'z', -28, -14, -2.5, H0, 3.2, 0.2, TEAL, [{ c: -19, w: 1.4, h: 2.3, b: 0 }, { c: -25.5, w: 1.4, h: 2.3, b: 0 }], DIA);
   B.obj('Padlock Door', [MR('cube', '#4a3020'), COL()], { position: [-2.5, 1.25, -19], scale: [0.12, 2.3, 1.4] });
   B.box('Red Padlock', [-2.35, 1.2, -19.3], [0.12, 0.3, 0.25], '#d62828', null, { noCol: true, mr: { style: 'shiny' } });
   B.spot('PadlockSpot', [-1.4, 1.3, -19]);
   B.spot('WindowInside', [3.6, 1.3, -14.9]);
   // the red door room (basement stairs), just inside the front door on the left
-  B.wall('Stair Room Wall', 'z', -21, -14, -5, H0, 3.2, 0.2, WALL, [{ c: -16, w: 1.4, h: 2.3, b: 0 }]);
-  B.wall('Stair Room Wall', 'x', -8, -5, -21, H0, 3.2, 0.2, WALL);
+  B.wall('Stair Room Wall', 'z', -21, -14, -5, H0, 3.2, 0.2, TEAL, [{ c: -16, w: 1.4, h: 2.3, b: 0 }], DIA);
+  B.wall('Stair Room Wall', 'x', -8, -5, -21, H0, 3.2, 0.2, TEAL, [], DIA);
   B.obj('Red Door', [MR('cube', '#c1121f'), COL(), { type: 'Door', kind: 'swing', hinge: 'left', away: true, locked: true, key: 'Red Key', lockedText: 'A big RED lock. You need the red key.', sound: 'creak' }], { position: [-5, 1.25, -16], scale: [1.4, 2.3, 0.1], rotation: [0, 90, 0] });
   B.stairs('Basement Stairs', -6.5, -3.1, -20.6, 0.05, -15, 2.6, '#6b4a2f');
   zone('red door open', [-6.5, 1, -15.6], [2.6, 2, 1]);
@@ -573,10 +574,10 @@ function buildAct1(p, S, common) {
   B.wall('Grimsby Wall Up', 'z', -28, -14, 8, H1, 3.2, 0.3, GW, [{ c: -17, w: 1.6, h: 2.4, b: 0 }], { mr: { pattern: 'planks', tiling: 0.6 } });
   B.obj('Upstairs Window', [MR('cube', '#9fd8ff', { opacity: 0.35 }), COL(), { type: 'Breakable', strength: 4, pieces: 12, sound: 'glassbreak', loud: 3, message: 'upstairs window broke' }], { position: [-2, H1 + 1.3, -14], scale: [1.8, 2.3, 0.06] });
   // fan room (front left): walls
-  B.wall('Fan Room Wall', 'x', -8, 2, -20.5, H1, 3.2, 0.2, WALL, [{ c: 0.5, w: 1.4, h: 2.3, b: 0 }]);
-  B.wall('Fan Room Wall', 'z', -20.5, -14, 2, H1, 3.2, 0.2, WALL, [{ c: -16, w: 1.4, h: 2.3, b: 0 }]);
+  B.wall('Fan Room Wall', 'x', -8, 2, -20.5, H1, 3.2, 0.2, TEAL, [{ c: 0.5, w: 1.4, h: 2.3, b: 0 }], DIA);
+  B.wall('Fan Room Wall', 'z', -20.5, -14, 2, H1, 3.2, 0.2, TEAL, [{ c: -16, w: 1.4, h: 2.3, b: 0 }], DIA);
   // the switch closet behind the painting (west end)
-  B.wall('Closet Wall', 'z', -20.5, -14, -5.2, H1, 3.2, 0.2, WALL, [{ c: -18.6, w: 1.2, h: 1.05, b: 0 }]);
+  B.wall('Closet Wall', 'z', -20.5, -14, -5.2, H1, 3.2, 0.2, TEAL, [{ c: -18.6, w: 1.2, h: 1.05, b: 0 }], DIA);
   B.obj('Big Painting', [MR('cube', '#7b2cbf', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Move the painting', range: 2.4 }, scr(common.aside, { message: 'painting moved', to: 'Painting Aside' })], { position: [-5.05, H1 + 0.9, -18.6], scale: [0.08, 1.6, 2] });
   B.box('Painting Frame', [-5.02, H1 + 0.9, -18.6], [0.04, 1.75, 2.15], '#c9a227', null, { noCol: true });
   B.spot('Painting Aside', [-4.95, H1 + 0.9, -16.6]);
@@ -648,9 +649,13 @@ function buildAct1(p, S, common) {
   B.box('Paint Cans', [4, 0.25, -33.5], [0.8, 0.5, 0.4], '#e76f51');
   B.light('Back Rooms Bulb', [0, 2.8, -31], 'point', '#ffd8a8', 0.8, 10);
   B.obj('Back Ladder', [MR('cube', '#8a5a3c', { pattern: 'planks' }), COL(), { type: 'Ladder' }], { position: [-5, H1 / 2, -34.3], scale: [0.8, H1 + 0.2, 0.15] });
-  B.obj('Roof Ladder', [MR('cube', '#8a5a3c', { pattern: 'planks' }), COL(), { type: 'Ladder' }], { position: [-5, (H1 + H2) / 2 + 0.1, -28.3], scale: [0.8, H2 - H1 + 0.4, 0.15] });
   // a pile of junk by the bedroom: handy for climbing
   box([-9.4, 0.5, -31.5]); box([-9.4, 0.5, -32.5]); box([-9.4, 1.4, -32], 0.8); B.box('Old Tyres', [-9.6, 0.3, -29.8], [1, 0.6, 1], '#222', null, { shape: 'cylinder' });
+  // his rugs: green with yellow stripes
+  B.box('Hall Rug', [0.4, H0 + 0.04, -17.5], [2.2, 0.02, 5], '#2f7d4f', null, { noCol: true, mr: { pattern: 'rug', tiling: 1 } }); B.box('Living Rug', [-5.4, H0 + 0.04, -24.5], [3.6, 0.02, 3], '#2f7d4f', null, { noCol: true, mr: { pattern: 'rug', tiling: 1 } });
+  // a big steep roof over the main house (just for looks: you walk on the flat roof under it)
+  B.box('Main Roof', [-2.75, H2 + 2.55, -21], [14.8, 4.8, 10.9], '#6d4c41', null, { shape: 'gable', noCol: true, rot: [0, 90, 0], mr: { pattern: 'tiles', tiling: 0.4 } });
+  B.box('Roof Window', [-5, H2 + 1.6, -14.9], [1.2, 1.2, 0.3], '#ffffff', null, { noCol: true }); B.box('Roof Window Glass', [-5, H2 + 1.6, -14.72], [0.9, 0.9, 0.05], '#1d3557', null, { noCol: true });
   // his yard fence
   for (const [x, z, w, d] of [[-13, -11, 10, 0.1], [12, -11, 8, 0.1], [-18, -30, 0.1, 38], [16, -30, 0.1, 38]]) B.box('Fence', [x, 0.6, z], [w, 1.2, d || 0.1], '#e9e2d6', null, { mr: { pattern: 'planks' } });
 
@@ -677,7 +682,9 @@ function buildAct1(p, S, common) {
   // ===== MR. GRIMSBY =====
   B.spot('NeighbourHome', [1, 1.3, -21]);
   B.obj('NeighbourRoute', [{ type: 'Path', points: [[1, 0.4, -16], [6, 0.4, -16], [6, 0.4, -26], [1, 0.4, -26], [1, 0.4, -21], [-4, 0.4, -22], [-4, 0.4, -26.5], [-4, 0.4, -22], [1, 0.4, -16], [-2, 0.4, -12], [6, 0.4, -9], [-2, 0.4, -12]], smooth: false, closed: true, show: false }]);
-  const nb = grimsby(B, [-1.4, 1.3, -19], -90, { route: 'NeighbourRoute', start: 'Calm', floors: true });
+  // his side of the street: he never leaves it (the middle of the road is z = 0), and can't see or hear you on your side
+  B.obj('Grimsby Side', [], { position: [0, 10, -60], scale: [240, 100, 120] });
+  const nb = grimsby(B, [-1.4, 1.3, -19], -90, { route: 'NeighbourRoute', start: 'Calm', floors: true, stayIn: 'Grimsby Side' });
   nb.components.push(scr(brain));
   // ===== prologue cutscene =====
   B.shot('Shot Window', [4.3, 1.75, -11.6]); B.shot('Shot Close', [4.1, 1.6, -12.8]); B.shot('Shot Attic', [6.8, H2 + 1.9, -16.4]); B.spot('AtticKeySpot', [4.5, H2 + 1.2, -18.3]);
@@ -704,7 +711,7 @@ function buildAct1(p, S, common) {
     { type: 'camera', move: 'player', seconds: 0 }, { type: 'wait', seconds: 0.4 }, { type: 'fade', to: 'clear', seconds: 1 },
     { type: 'say', speaker: '', text: 'He threw you out on the street. But who was screaming behind that red padlock?', seconds: 3 }
   ]);
-  B.obj('Player', [PLAYER(), { type: 'Inventory', slots: 8, show: true, dropKey: 'g' }], { position: [-17, 1.5, 6.5], rotation: [0, 90, 0] }).tag = 'Player';
+  B.obj('Player', [PLAYER(), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [-17, 1.5, 6.5], scale: [0.7, 0.7, 0.7], rotation: [0, 90, 0] }).tag = 'Player';
   return s;
 }
 
@@ -1261,7 +1268,7 @@ function buildBasement(p, S, common) {
     { type: 'title', small: 'END OF', text: 'ACT 1', seconds: 3 },
     { type: 'scene', name: 'Locked In', transition: 'fade' }
   ]);
-  B.obj('Player', [PLAYER({ flashlight: 'toggle' }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g' }], { position: [0, 1.3, 4], rotation: [0, 180, 0] }).tag = 'Player';
+  B.obj('Player', [PLAYER({ flashlight: 'toggle' }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [0, 1.3, 4], scale: [0.7, 0.7, 0.7], rotation: [0, 180, 0] }).tag = 'Player';
   return s;
 }
 
@@ -1449,7 +1456,7 @@ function buildAct2(p, S, common) {
   // the cell door unlocks when Toby leaves
   B.obj('Cell Unlock', [{ type: 'Script', script: S('Cell door', `when message "cell unlocked"\n    open CellDoor\nend\n`).id, vars: {} }]);
   s.objects.find(o => o.name === 'Cell Door').name = 'CellDoor';
-  B.obj('Player', [PLAYER(), { type: 'Inventory', slots: 8, show: true, dropKey: 'g' }], { position: [0.5, Y + 1.2, 0], rotation: [0, 0, 0] }).tag = 'Player';
+  B.obj('Player', [PLAYER(), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [0.5, Y + 1.2, 0], scale: [0.7, 0.7, 0.7], rotation: [0, 0, 0] }).tag = 'Player';
   return s;
 }
 
@@ -1541,7 +1548,7 @@ function buildAct3Intro(p, S, common) {
     { type: 'title', small: 'YOU FALL ASLEEP…', text: 'and the house comes back.', seconds: 3.2 },
     { type: 'scene', name: 'The Dream House', transition: 'fade' }
   ]);
-  B.obj('Player', [PLAYER({ walkSpeed: 4.4 }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g' }], { position: [-1.5, AY + 1.3, 0], rotation: [0, 180, 0] }).tag = 'Player';
+  B.obj('Player', [PLAYER({ walkSpeed: 4.4 }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [-1.5, AY + 1.3, 0], rotation: [0, 180, 0] }).tag = 'Player';
   return s;
 }
 
@@ -2079,7 +2086,7 @@ function buildDream(p, S, common) {
     { type: 'fade', to: 'black', seconds: 0.3 }, { type: 'move', object: 'TrainCar', to: 'TrainHall', mode: 'teleport' }, { type: 'move', object: 'Player', to: 'HallStation', mode: 'teleport' },
     { type: 'camera', move: 'player', seconds: 0 }, { type: 'fade', to: 'clear', seconds: 0.5 }
   ]);
-  B.obj('Player', [PLAYER({ walkSpeed: 4.6, runSpeed: 7.5 }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g' }], { position: [0, 1.5, 16], rotation: [0, 180, 0] }).tag = 'Player';
+  B.obj('Player', [PLAYER({ walkSpeed: 4.6, runSpeed: 7.5 }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [0, 1.5, 16], rotation: [0, 180, 0] }).tag = 'Player';
   return s;
 }
 
@@ -2578,7 +2585,7 @@ function buildMart(p, S, common) {
   B.box('Watcher Ledge', [0, 11, 0], [3, 0.4, 3], '#14141f');
   for (const [x, z] of [[-9, -20], [9, -20], [-9, 20], [9, 20], [0, 0]]) B.light('Flicker Lamp', [x, 12, z], 'point', '#f1faee', 0.7, 16);
   B.spot('MartStart', [0, 1.5, 27]);
-  B.obj('Player', [PLAYER(), { type: 'Inventory', slots: 8, show: true, dropKey: 'g' }], { position: [0, 1.5, 27], rotation: [0, 180, 0] }).tag = 'Player';
+  B.obj('Player', [PLAYER(), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [0, 1.5, 27], rotation: [0, 180, 0] }).tag = 'Player';
   return s;
 }
 function buildPantry(p, S, common) {
@@ -2606,7 +2613,7 @@ function buildPantry(p, S, common) {
   B.light('Candle', [0, 1.5, 0], 'point', '#ff9e00', 0.7, 7);
   B.light('TopLight', [0, -50, 0], 'point', '#fff3b0', 1.4, 40); B.light('MidLight', [0, -50, 0], 'point', '#fff3b0', 1.2, 30); B.light('LowLight', [0, -50, 0], 'point', '#fff3b0', 1.2, 30);
   B.spot('TopLightOn', [0, 34, 0]); B.spot('MidLightOn', [0, 20, 0]); B.spot('LowLightOn', [0, 6, 0]);
-  B.obj('Player', [PLAYER({ flashlight: 'toggle' }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g' }], { position: [5, 1.5, -3], rotation: [0, 0, 0] }).tag = 'Player';
+  B.obj('Player', [PLAYER({ flashlight: 'toggle' }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [5, 1.5, -3], rotation: [0, 0, 0] }).tag = 'Player';
   return s;
 }
 function buildClassroom(p, S, common) {
@@ -2650,7 +2657,7 @@ function buildClassroom(p, S, common) {
     { type: 'camera', move: 'player', seconds: 0.5 }
   ]);
   B.spot('ClassStart', [0, 1.3, 3]);
-  B.obj('Player', [PLAYER(), { type: 'Inventory', slots: 8, show: true, dropKey: 'g' }], { position: [0, 1.3, 3], rotation: [0, 180, 0] }).tag = 'Player';
+  B.obj('Player', [PLAYER(), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [0, 1.3, 3], rotation: [0, 180, 0] }).tag = 'Player';
   return s;
 }
 
@@ -2705,7 +2712,7 @@ function buildDreamBasement(p, S, common) {
   zone('into the white', [0, 1, -109], [3, 2, 1.2]);
   B.spot('DbStart', [0, 1.3, 9]);
   B.light('Stair Bulb', [0, 3, 8], 'point', '#9d8df1', 0.5, 7);
-  B.obj('Player', [PLAYER({ flashlight: 'toggle' }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g' }], { position: [0, 1.3, 9], rotation: [0, 180, 0] }).tag = 'Player';
+  B.obj('Player', [PLAYER({ flashlight: 'toggle' }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [0, 1.3, 9], rotation: [0, 180, 0] }).tag = 'Player';
   return s;
 }
 
@@ -2814,7 +2821,7 @@ function buildGiant(p, S, common) {
     { type: 'title', small: 'ANGRY NEIGHBOUR 2', text: 'The Red Door', seconds: 3.5 },
     { type: 'title', small: 'THANKS FOR PLAYING', text: 'Now make it yours: every rule is a script!', seconds: 4 }
   ], { then: 'win', thenValue: 'You faced the Gloom. THE END. 🎉', skippable: true });
-  B.obj('Player', [PLAYER({ walkSpeed: 4.8, runSpeed: 8 }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g' }], { position: [0, 1.3, 0.5], rotation: [0, 180, 0] }).tag = 'Player';
+  B.obj('Player', [PLAYER({ walkSpeed: 4.8, runSpeed: 8 }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [0, 1.3, 0.5], rotation: [0, 180, 0] }).tag = 'Player';
   void gl; void young;
   return s;
 }
