@@ -149,6 +149,12 @@ when touch "Player"
     end
 end
 `;
+const PRESS = `# Press E on this: sends its message.
+message = "pressed"
+when interact
+    broadcast message
+end
+`;
 const MOVE_ASIDE = `# Press E: slides out of the way and sends a message. Used for the painting and the washing machine.
 message = "moved"
 to = "Aside"
@@ -449,7 +455,7 @@ function buildAct1(p, S, common) {
   const H0 = 0.1, H1 = 3.3, H2 = 6.5;
   // ground floor walls: front door at x=-2, peek window at x=4
   B.wall('Grimsby Wall', 'x', -8, 8, -14, H0, 3.2, 0.3, GW, [{ c: -2, w: 1.6, h: 2.4, b: 0 }, { c: 4, w: 2, h: 1.4, b: 1 }], { mr: { pattern: 'bricks', tiling: 0.5 } });
-  B.wall('Grimsby Wall', 'x', -8, 8, -28, H0, 3.2, 0.3, GW, [{ c: 4, w: 1.6, h: 2.4, b: 0 }], { mr: { pattern: 'bricks', tiling: 0.5 } });
+  B.wall('Grimsby Wall', 'x', -8, 8, -28, H0, 3.2, 0.3, GW, [], { mr: { pattern: 'bricks', tiling: 0.5 } });
   B.wall('Grimsby Wall', 'z', -28, -14, -8, H0, 3.2, 0.3, GW, [], { mr: { pattern: 'bricks', tiling: 0.5 } });
   B.wall('Grimsby Wall', 'z', -28, -14, 8, H0, 3.2, 0.3, GW, [{ c: -24, w: 1.4, h: 1.3, b: 1 }], { mr: { pattern: 'bricks', tiling: 0.5 } });
   B.box('Grimsby Floor', [1.5, 0.05, -21], [13, 0.1, 14], '#7a5230', null, { mr: { pattern: 'planks', tiling: 0.5 } });
@@ -481,11 +487,11 @@ function buildAct1(p, S, common) {
   const slab = (n, x0, x1, z0, z1, y) => B.box(n, [(x0 + x1) / 2, y - 0.1, (z0 + z1) / 2], [x1 - x0, 0.2, z1 - z0], '#7a5230', null, { mr: { pattern: 'planks', tiling: 0.5 } });
   slab('Upstairs Floor', -8, 8, -25.6, -14, H1); slab('Upstairs Floor', -8, -1.8, -28, -25.6, H1); slab('Upstairs Floor', 5.2, 8, -28, -25.6, H1);
   // upstairs walls: front window above the porch (x=-2), east door onto the balcony platform
-  B.wall('Grimsby Wall Up', 'x', -8, 8, -14, H1, 3.2, 0.3, GW, [{ c: -2, w: 1.8, h: 1.6, b: 0.15 }], { mr: { pattern: 'bricks', tiling: 0.5 } });
+  B.wall('Grimsby Wall Up', 'x', -8, 8, -14, H1, 3.2, 0.3, GW, [{ c: -2, w: 1.8, h: 2.3, b: 0.15 }], { mr: { pattern: 'bricks', tiling: 0.5 } });
   B.wall('Grimsby Wall Up', 'x', -8, 8, -28, H1, 3.2, 0.3, GW, [], { mr: { pattern: 'bricks', tiling: 0.5 } });
   B.wall('Grimsby Wall Up', 'z', -28, -14, -8, H1, 3.2, 0.3, GW, [], { mr: { pattern: 'bricks', tiling: 0.5 } });
   B.wall('Grimsby Wall Up', 'z', -28, -14, 8, H1, 3.2, 0.3, GW, [{ c: -17, w: 1.6, h: 2.4, b: 0 }], { mr: { pattern: 'bricks', tiling: 0.5 } });
-  B.obj('Upstairs Window', [MR('cube', '#9fd8ff', { opacity: 0.35 }), COL(), { type: 'Breakable', strength: 4, pieces: 12, sound: 'glassbreak', loud: 3, message: 'upstairs window broke' }], { position: [-2, H1 + 0.95, -14], scale: [1.8, 1.6, 0.06] });
+  B.obj('Upstairs Window', [MR('cube', '#9fd8ff', { opacity: 0.35 }), COL(), { type: 'Breakable', strength: 4, pieces: 12, sound: 'glassbreak', loud: 3, message: 'upstairs window broke' }], { position: [-2, H1 + 1.3, -14], scale: [1.8, 2.3, 0.06] });
   // fan room (front left): walls
   B.wall('Fan Room Wall', 'x', -8, 2, -20.5, H1, 3.2, 0.2, WALL, [{ c: 0.5, w: 1.4, h: 2.3, b: 0 }]);
   B.wall('Fan Room Wall', 'z', -20.5, -14, 2, H1, 3.2, 0.2, WALL, [{ c: -16, w: 1.4, h: 2.3, b: 0 }]);
@@ -511,7 +517,7 @@ function buildAct1(p, S, common) {
   B.obj('Upstairs Wardrobe', [MR('cube', '#5c3a21'), COL(), { type: 'HidingSpot', style: 'locker', prompt: 'Hide' }], { position: [7.3, H1 + 1.2, -22], scale: [0.9, 2.4, 1.4] });
   B.light('Upstairs Lamp', [3, H1 + 2.9, -20], 'point', '#ffd8a8', 0.9, 10);
   // roof of the upstairs, the attic on top (only reachable with the platform)
-  slab('Roof', -8, 8, -28, -14, H2 + 0.05); B.box('Roof Ledge', [0, H2 + 0.25, -14], [16.4, 0.3, 0.3], '#5a2e0e');
+  slab('Roof', -8, 2.5, -28, -14, H2 + 0.05); slab('Roof', 4, 8, -28, -14, H2 + 0.05); slab('Roof', 2.5, 4, -28, -16.4, H2 + 0.05); slab('Roof', 2.5, 4, -15, -14, H2 + 0.05); B.box('Roof Ledge', [0, H2 + 0.25, -14], [16.4, 0.3, 0.3], '#5a2e0e');
   B.room('Attic', 2.5, 8, -21, -15, H2 + 0.05, 2.6, '#8d6e63', { e: [{ c: -17, w: 1.6, h: 2.2, b: 0 }] }, { noFloor: true, wallX: { mr: { pattern: 'planks' } } });
   B.box('Attic Table', [4.5, H2 + 0.9, -19.5], [1.6, 0.1, 1], '#8a5a3c'); B.box('Table Leg', [4.5, H2 + 0.45, -19.5], [0.2, 0.9, 0.2], '#6b3d1f');
   B.obj('RedKey', [MR('cylinder', '#e63946', { style: 'shiny' }), { type: 'Item', name: 'Red Key', icon: '🔑', pickup: 'interact', goes: 'inventory', desc: 'Opens the red door', message: 'got red key', sound: 'coin' }], { position: [4.5, H2 + 1.05, -19.5], scale: [0.13, 0.3, 0.13], rotation: [0, 0, 90] });
@@ -1170,7 +1176,7 @@ function buildAct2(p, S, common) {
   B.box('Cot', [-1.2, Y + 0.3, -0.5], [1, 0.4, 2], '#6c757d'); B.box('Bucket', [1.4, Y + 0.25, -1.4], [0.4, 0.5, 0.4], '#adb5bd', null, { shape: 'cylinder' });
   B.box('Boarded Window', [0, Y + 2, -1.95], [1, 0.5, 0.05], '#a0774f', null, { noCol: true, mr: { pattern: 'planks' } });
   B.obj('Cell Door', [MR('cube', '#495057', { style: 'metal' }), COL(), { type: 'Door', kind: 'swing', hinge: 'left', away: true, locked: true, openBy: 'interact', lockedText: 'Locked from the outside.', sound: 'creak' }], { position: [0, Y + 1.1, 2], scale: [1.2, 2.2, 0.1] });
-  B.obj('Keyhole', [MR('cube', '#212529'), COL({ isTrigger: true }), { type: 'Interactable', prompt: 'Look through the keyhole', range: 1.8 }, scr(common.zone, { message: 'keyhole', once: true })], { position: [0.4, Y + 1.1, 1.9], scale: [0.08, 0.12, 0.05] });
+  B.obj('Keyhole', [MR('cube', '#212529'), COL(), { type: 'Interactable', prompt: 'Look through the keyhole', range: 2.2 }, scr(common.press, { message: 'keyhole' })], { position: [0.4, Y + 1.1, 1.9], scale: [0.08, 0.12, 0.05] });
   B.light('Cell Bulb', [0, Y + 2.5, 0], 'point', '#ffd08a', 0.7, 6);
   // ===== the corridor and the vent =====
   B.room('Corridor', -7, 6, 2, 5, Y, 2.8, '#8d99ae', { s: [{ c: 0, w: 1.2, h: 2.2, b: 0 }], w: [{ c: 3.5, w: 1, h: 1, b: 0 }] }, { floor: '#5c5f66', floorPattern: 'tiles' });
@@ -1208,9 +1214,9 @@ function buildAct2(p, S, common) {
   B.box('Shed Roof', [-16.25, 3.1, 3.5], [7, 0.2, 7], '#6d4c41');
   // the trampoline deck, right by the west wall: stack boxes to climb it, bounce, steer OVER the wall
   B.box('Trampoline Deck', [-27.6, 1.5, 15], [3.6, 3, 3.6], '#8d6e63', null, { mr: { pattern: 'planks' } });
-  B.obj('Trampoline', [MR('cylinder', '#2b2d42'), COL(), { type: 'Bouncy', power: 19 }], { position: [-27.6, 3.1, 15], scale: [2.8, 0.2, 2.8] });
+  B.obj('Trampoline', [MR('cylinder', '#2b2d42'), COL(), { type: 'Bouncy', power: 22 }], { position: [-27.6, 3.1, 15], scale: [2.8, 0.2, 2.8] });
   B.box('Trampoline Mat', [-27.6, 3.22, 15], [2.5, 0.04, 2.5], '#4361ee', null, { shape: 'cylinder', noCol: true });
-  box([-24, 0.5, 18]); box([-22, 0.5, 12]); box([4, 0.5, -20]); box([18, 0.5, 18]);
+  box([-24, 0.5, 18]); box([-22, 0.5, 12]); box([-25, 0.5, 21]); box([4, 0.5, -20]); box([18, 0.5, 18]);
   // the house: tall, stacked, odd
   const HX0 = -10, HX1 = 10, HZ0 = 8, HZ1 = 20;
   B.room('House Ground', HX0, HX1, HZ0, HZ1, 0.1, 3.2, '#f4a261', { s: [{ c: 0, w: 1.8, h: 2.4, b: 0 }, { c: -6, w: 1.6, h: 1.3, b: 1 }, { c: 6, w: 1.6, h: 1.3, b: 1 }] }, { noCeil: true, wallX: { mr: { pattern: 'bricks', tiling: 0.5 } } });
@@ -1914,12 +1920,11 @@ function buildDream(p, S, common) {
   B.obj('Roof Train Control', [MR('cube', '#ffd166', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Ride the train down', range: 2.6 }, scr(train, { to: 'hall' })], { position: [-13.4, HH + 1.8, 15.5], scale: [0.6, 1.4, 0.6] });
   B.box('Roof Sign', [0, HH + 1.6, 19.8], [6, 1.2, 0.2], '#ffd60a', null, { noCol: true, mr: { style: 'glow' } });
   // the little red tower (glide there from the roof!)
-  B.box('Red Tower', [0, 8.5, 38], [8, 17, 8], '#9d0208', null, { mr: { pattern: 'bricks', tiling: 0.4 } });
-  B.box('Tower Top', [0, 17.1, 38], [8.6, 0.2, 8.6], '#6d4c41');
-  ndoor('Red Door', [0, 18.9, 41.6], 180, '#e63946', { which: 'pantry', need: 'Red Key', scene: 'Nightmare Pantry', spawn: 'PantryReturn' });
-  B.spot('PantryReturn', [0, 18.5, 36]);
-  B.obj('Tower Ladder', [MR('cube', '#8a5a3c', { pattern: 'planks' }), COL(), { type: 'Ladder' }], { position: [0, 8.6, 33.9], scale: [1.2, 17.2, 0.15] });
-  B.light('Tower Lamp', [0, 20, 38], 'point', '#ff8fa3', 1, 12);
+  B.box('Red Tower', [0, 7, 33], [9, 14, 9], '#9d0208', null, { mr: { pattern: 'bricks', tiling: 0.4 } });
+  B.box('Tower Top', [0, 14.1, 33], [9.6, 0.2, 9.6], '#6d4c41');
+  ndoor('Red Door', [0, 15.9, 37.1], 180, '#e63946', { which: 'pantry', need: 'Red Key', scene: 'Nightmare Pantry', spawn: 'PantryReturn' });
+  B.spot('PantryReturn', [0, 15.5, 31]);
+  B.light('Tower Lamp', [0, 17, 33], 'point', '#ff8fa3', 1, 12);
   cutscene(p, 'Train Up', [
     { type: 'fade', to: 'black', seconds: 0.3 }, { type: 'camera', move: 'cut', camera: 'Shot Train', target: 'TrainCar', seconds: 0 }, { type: 'fade', to: 'clear', seconds: 0.3 },
     { type: 'sound', name: 'bell' }, { type: 'move', object: 'TrainCar', to: 'TrainMid', mode: 'arc', height: 6, seconds: 2.4, ease: 'smooth' },
@@ -2252,7 +2257,7 @@ when start
     playCutscene "The Giant Wakes"
 end
 when message "The Giant Wakes finished"
-    objective("He's HUGE. Climb into the TOASTER (E) to launch up to the green platforms")
+    objective("He's HUGE. Jump onto the giant TOASTER: it pops you up to the green platforms!")
 end
 when message "ladder down"
     playSound "thud"
@@ -2412,10 +2417,10 @@ function buildMart(p, S, common) {
   B.box('Crate', [5.5, 0.6, 16], [1.2, 1.2, 1.2], '#c79a5a', null, { mr: { pattern: 'planks' } }); B.box('High Shelf', [4.5, 2.6, 16], [1.2, 0.2, 1.4], '#6c757d');
   B.box('Crate', [21, 0.6, 17], [1.2, 1.2, 1.2], '#c79a5a', null, { mr: { pattern: 'planks' } }); B.box('Crate', [21, 1.8, 18.4], [1.2, 1.2, 1.2], '#c79a5a', null, { mr: { pattern: 'planks' } }); B.box('Top Shelf', [21, 3.6, 20], [1.6, 0.2, 1.6], '#6c757d');
   // the cart and the checkout
-  B.obj('Shopping Cart', [MR('cube', '#ced4da', { style: 'metal', pattern: 'grid' }), COL(), { type: 'Interactable', prompt: 'Put things in the cart', range: 2.6 }, scr(common.zone, { message: 'cart', once: false })], { position: [0, 0.6, 24], scale: [1.2, 1, 1.8] });
+  B.obj('Shopping Cart', [MR('cube', '#ced4da', { style: 'metal', pattern: 'grid' }), COL(), { type: 'Interactable', prompt: 'Put things in the cart', range: 2.6 }, scr(common.press, { message: 'cart' })], { position: [0, 0.6, 24], scale: [1.2, 1, 1.8] });
   B.box('Checkout', [-16, 0.6, 24], [4, 1.2, 1.6], '#343a40'); B.box('Checkout Light', [-16, 3, 24], [0.4, 0.4, 0.4], '#ff4d6d', null, { noCol: true, shape: 'sphere', mr: { style: 'glow' } });
   const mgr = mannequin(s, B, [-16, 0.1, 25.8], 180, 1.2, 'Manager', '#d8c3a5');
-  mgr.components.push(COL({ shape: 'capsule' }), { type: 'Interactable', prompt: 'Pay at the checkout', range: 3 }, scr(common.zone, { message: 'checkout', once: false }));
+  mgr.components.push(COL({ shape: 'capsule' }), { type: 'Interactable', prompt: 'Pay at the checkout', range: 3 }, scr(common.press, { message: 'checkout' }));
   B.obj('MartExit', [MR('cube', '#2dc653', { style: 'glow' }), COL(), { type: 'Door', kind: 'slide', openBy: 'none', locked: true, slide: 3, sound: 'creak' }], { position: [-22, 1.8, 29.7], scale: [3, 3.6, 0.2] });
   zone('mart exit', [-22, 1.5, 31.5], [3, 3, 2]); B.box('Exit Floor', [-22, 0.05, 31.5], [3.4, 0.1, 3], '#2dc653');
   B.box('EXIT Sign', [-22, 4.2, 29.5], [2, 0.6, 0.1], '#2dc653', null, { noCol: true, mr: { style: 'glow' } });
@@ -2588,9 +2593,10 @@ function buildGiant(p, S, common) {
   B.box('Back House Door', [0, -0.15, 0.51], [0.3, 0.55, 0.02], '#6b3d1f', null, { parent: bh, noCol: true });
   B.obj('House Door Zone', [COL({ isTrigger: true }), scr(common.zone, { message: 'in back house', once: true })], { position: [0, 0, 0.75], scale: [0.8, 1, 0.5] }, bh);
   // the toaster launcher → the green platforms → the switch → the ladder → the top platform with three machines
-  B.box('Giant Toaster', [0, 1.6, -12], [4, 3.2, 3], '#adb5bd', [{ type: 'Launcher', power: 26, angle: 62, prompt: 'Climb into the toaster' }], { mr: { style: 'metal' }, rot: [0, 180, 0] });
-  B.box('Toast', [0, 3.4, -12], [2.4, 0.6, 0.4], '#e9c46a', null, { noCol: true });
-  B.box('Green Platform', [0, 8, -34], [12, 0.6, 8], '#2dc653'); B.box('Green Platform', [9, 8, -40], [6, 0.6, 6], '#2dc653');
+  B.box('Giant Toaster', [0, 1.6, -27], [4, 3.2, 3], '#adb5bd', null, { mr: { style: 'metal' } });
+  B.obj('Toaster Slot', [MR('cube', '#e9c46a'), COL(), { type: 'Bouncy', power: 20 }], { position: [0, 3.25, -27], scale: [2.6, 0.15, 1.2] });
+  B.box('Toaster Lever', [2.2, 2, -27], [0.4, 0.3, 0.6], '#212529', null, { noCol: true });
+  B.box('Green Platform', [0, 8, -36.5], [12, 0.6, 13], '#2dc653'); B.box('Green Platform', [9, 8, -40], [6, 0.6, 6], '#2dc653');
   B.obj('Ladder Switch', [MR('cube', '#ffd60a', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Pull the switch', range: 2.4 }, scr(sw)], { position: [10.5, 9.2, -41.5], scale: [0.15, 0.8, 0.15] });
   B.obj('GiantLadder', [MR('cube', '#8a5a3c', { pattern: 'planks' }), COL(), { type: 'Ladder' }], { position: [9, -40, -43], scale: [1.4, 9, 0.2] });
   B.spot('GiantLadderSpot', [9, 12.8, -43.1]);
@@ -2676,7 +2682,7 @@ function buildGiant(p, S, common) {
 function angryNeighbour2() {
   const p = project('Angry Neighbour 2: The Red Door');
   const S = (n, c) => script(p, n, c);
-  const common = { keeper: S('Abilities keeper', KEEPER), zone: S('Trigger zone', ZONE), aside: S('Slide aside', MOVE_ASIDE) };
+  const common = { keeper: S('Abilities keeper', KEEPER), zone: S('Trigger zone', ZONE), aside: S('Slide aside', MOVE_ASIDE), press: S('Press E', PRESS) };
   buildAct1(p, S, common);
   buildBasement(p, S, common);
   buildAct2(p, S, common);
