@@ -3419,7 +3419,7 @@ function buildMart(p, S, common) {
   B.obj('Game Rules', [scr(story), scr(common.keeper)]);
   B.obj('Performance', [{ type: 'PerformanceBoost', maxLights: 6, drawDistance: 0, instancing: false, shadowDistance: 0, maxPixelRatio: 0 }]);
   B.ui('Objective', '🎯 …', 'top-left', { fontSize: 19 });
-  B.room('Mart', -24, 24, -30, 30, 0.1, 14, '#2b2d42', { s: [{ c: 0, w: 4, h: 4, b: 0 }] }, { floor: '#e9ecef', floorPattern: 'tiles', ceil: '#14141f', wallX: { mr: { pattern: 'grid', tiling: 0.2 } } });
+  B.room('Mart', -24, 24, -30, 30, 0.1, 14, '#2b2d42', { s: [{ c: 0, w: 4, h: 4, b: 0 }], n: [{ c: -22, w: 3, h: 3.6, b: 0 }] }, { floor: '#e9ecef', floorPattern: 'tiles', ceil: '#14141f', wallX: { mr: { pattern: 'grid', tiling: 0.2 } } });
   // giant shelves (aisles)
   const SHELF = ['#e63946', '#f4a261', '#2a9d8f', '#457b9d', '#e9c46a'];
   for (let i = 0; i < 5; i++) { const x = -18 + i * 9; B.box('Giant Shelf', [x, 5, 2], [2.4, 10, 34], '#6c757d', null, { mr: { style: 'metal' } }); for (let k = 0; k < 4; k++) B.box('Boxes', [x, 1.6 + k * 2.4, 2], [2.6, 1.6, 33], SHELF[(i + k) % 5], null, { noCol: true, mr: { pattern: 'stripes', tiling: 0.4 } }); }
