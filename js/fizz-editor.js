@@ -1973,7 +1973,7 @@ const Code = {
 function projectGlobals() { const out = []; for (const s of S.project.scripts) { try { const info = L.extractProps(s.code); (info.globals || []).forEach(g => out.push(g)); } catch (e) { /* skip */ } } return out; }
 function allObjectNames() { const out = new Set(); for (const sc of S.project.scenes) for (const o of sc.objects) out.add(o.name); return [...out]; }
 function checkScript(s) {
-  const engineCmds = Fizz.libs && S.rt ? Object.keys(S.rt.commands) : [];
+  const engineCmds = (Fizz.libs && S.rt ? Object.keys(S.rt.commands) : []).concat(kitCommandNames());
   // functions and classes borrowed with  use "Other script"
   const borrowed = []; const seen = new Set(); const take = code => { let pg; try { pg = L.parse(code); } catch (e) { return; } for (const u of pg.uses || []) { const us = S.project.scripts.find(x => x.name.toLowerCase() === String(u).toLowerCase()); if (!us || seen.has(us.id)) continue; seen.add(us.id); try { const up = L.parse(us.code); borrowed.push(...Object.keys(up.functions), ...Object.keys(up.classes || {})); } catch (e) { /* its own mistake */ } take(us.code); } };
   if (/^\s*use\s+"/m.test(s.code || '')) take(s.code);
@@ -1983,7 +1983,7 @@ function defineFizzMode(CM) {
   const KW = new Set(['class', 'use', 'saved', 'component', 'after', 'cancel', 'expect', 'until', 'with', 'when', 'end', 'if', 'else', 'elif', 'elseif', 'while', 'repeat', 'forever', 'for', 'each', 'in', 'function', 'return', 'break', 'continue', 'and', 'or', 'not', 'is', 'global', 'every', 'then', 'until', 'times', 'from', 'to', 'step', 'seconds', 'second']);
   const ATOM = new Set(['true', 'false', 'yes', 'no', 'nothing']);
   const EVENTS = new Set(['start', 'update', 'clicked', 'touch', 'leave', 'key', 'pressed', 'released', 'mouse', 'message']);
-  const BUILT = new Set(D.commandNames().map(n => n.toLowerCase()).concat(Object.keys(L.FUNCS)));
+  const BUILT = new Set(D.commandNames().map(n => n.toLowerCase()).concat(Object.keys(L.FUNCS), kitCommandNames().map(n => n.toLowerCase())));
   const VALS = new Set(['me', 'other', 'delta', 'time', 'player', 'camera', 'pi', 'mousex', 'mousey', 'key', 'data']);
   const openers = /^\s*(when|if|while|repeat|forever|for|function|every|class|after)\b/i;
   CM.defineMode('fizz', () => ({
@@ -2487,6 +2487,16 @@ const EXT = { glb: 'model', gltf: 'model', fbx: 'model', obj: 'model', png: 'tex
 const MIME = { glb: 'model/gltf-binary', gltf: 'model/gltf+json', fbx: 'application/octet-stream', obj: 'text/plain', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', tga: 'image/x-tga', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', ogv: 'video/ogg' };
 function bytesToDataURL(bytes, mime) {
   return new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(new Blob([bytes], { type: mime })); });
+}
+/** Every command the parts add (setInvisible, aiState, hands…), even when the game isn't running, so the checker knows them. */
+let kitCmdCache = null;
+function kitCommandNames() {
+  const K = Fizz.Kit; if (!K || !K.cmdDefs) return [];
+  if (kitCmdCache && kitCmdCache.n === K.cmdDefs.length) return kitCmdCache.names;
+  const names = [], P = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : P, apply: () => P, construct: () => P });
+  const def = n => String(n || '').split(',').forEach(x => { x = x.trim(); if (x) names.push(x); });
+  for (const fn of K.cmdDefs) { try { fn(P, def, P); } catch (e) { /* keep the names found so far */ } }
+  kitCmdCache = { n: K.cmdDefs.length, names }; return names;
 }
 async function importFiles(files) {
   if (S.playing) stopPlay();

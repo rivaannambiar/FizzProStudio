@@ -50,7 +50,7 @@ function FizzKit17Module(Fizz) {
 .k17-cell:hover{background:#ffd8a8}.k17-cell.no{opacity:.45}
 .k17-build{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);background:#000b;color:#fff;border-radius:12px;padding:6px 12px;font:800 13px Nunito,sans-serif;pointer-events:none;display:flex;gap:10px}
 .k17-build span{opacity:.6}.k17-build span.on{opacity:1;color:#ffd166}
-.k17-obj{position:absolute;right:16px;top:70px;background:#0009;color:#fff;border-radius:12px;padding:8px 12px;font:800 14px Nunito,sans-serif;pointer-events:none;max-width:320px}
+.k17-obj{position:absolute;right:16px;top:124px;background:#0009;color:#fff;border-radius:12px;padding:8px 12px;font:800 14px Nunito,sans-serif;pointer-events:none;max-width:320px}
 .k17-obj div{margin:2px 0}.k17-obj .done{opacity:.6;text-decoration:line-through}
 /* inventory styles */
 .fzk-hotbar.k17-controller{display:grid;grid-template-columns:repeat(3,auto);grid-template-rows:repeat(3,auto);gap:4px;left:auto;right:24px;bottom:24px;transform:none}
@@ -174,7 +174,7 @@ function FizzKit17Module(Fizz) {
     desc: 'Makes a whole world from a SEED with Perlin noise: hills, mountains, islands, canyons… plus water, biomes, grass, and spawn rules for trees (10 wood types), rocks, plants, chests or your own objects. Same seed = same world.',
     defaults: { seed: '', size: 240, res: 128, height: 34, scale: 70, octaves: 5, roughness: 0.5, shape: 'hills', water: true, waterLevel: 0.22, waterColor: '#2f8fd8', biomes: true, biomeSize: 3,
       sand: '#e3cf8f', grass: '#5aa845', rock: '#7d7f84', snow: '#f4f7fb', desert: '#e8c27a', snowLine: 0.78, rockSlope: 38, lowPoly: false, collide: true,
-      grassOn: true, grassCount: 30000, grassHeight: 0.55, grassBase: '#2f6b23', grassTip: '#a8d85a', wind: 1,
+      grassOn: true, grassCount: 40000, grassHeight: 0.55, grassBase: '#2f6b23', grassTip: '#a8d85a', wind: 1,
       gen: 'start', message: 'generate world', centre: true,
       rules: [newRule('tree:oak', 140, { biome: 'forest' }), newRule('tree:birch', 60, { biome: 'forest', cluster: 0.7 }), newRule('tree:pine', 90, { minH: 0.45, maxH: 0.8 }), newRule('tree:palm', 30, { minH: 0.22, maxH: 0.32, cluster: 0.2 }), newRule('rock', 120, { maxSlope: 60, harvest: true, scaleMin: 0.6, scaleMax: 1.6 }), newRule('bush', 120, { harvest: false, maxH: 0.6 }), newRule('flowers', 200, { harvest: false, cluster: 0.8, spacing: 1, maxH: 0.5 }), newRule('cactus', 40, { biome: 'desert' }), newRule('berrybush', 25, { maxH: 0.55 })] },
     fields: [
@@ -189,7 +189,7 @@ function FizzKit17Module(Fizz) {
       { k: 'snowLine', label: 'Snow above (0-1)', type: 'number', step: 0.05 }, { k: 'rockSlope', label: 'Rock on slopes steeper than (°)', type: 'number', step: 5 },
       { k: 'lowPoly', label: 'Low-poly look', type: 'bool' }, { k: 'collide', label: 'Solid ground', type: 'bool' },
       { k: 'grassOn', label: 'Swaying grass', type: 'bool', text: 'Muck-style grass that waves in the wind and bends away from you' },
-      { k: 'grassCount', label: 'Grass blades', type: 'number', step: 5000, min: 0, when: c => c.grassOn }, { k: 'grassHeight', label: 'Grass height', type: 'number', step: 0.05, when: c => c.grassOn },
+      { k: 'grassCount', label: 'Grass blades (around you)', type: 'number', step: 5000, min: 0, when: c => c.grassOn }, { k: 'grassHeight', label: 'Grass height', type: 'number', step: 0.05, when: c => c.grassOn },
       { k: 'grassBase', label: 'Grass bottom colour', type: 'color', when: c => c.grassOn }, { k: 'grassTip', label: 'Grass tip colour', type: 'color', when: c => c.grassOn }, { k: 'wind', label: 'Wind', type: 'number', step: 0.1, when: c => c.grassOn },
       { k: 'gen', label: 'Make the world', type: 'select', options: () => [['start', 'When the game starts'], ['message', 'When a message is sent']] },
       { k: 'message', label: 'Message', type: 'text', when: c => c.gen === 'message' },
@@ -198,8 +198,9 @@ function FizzKit17Module(Fizz) {
     ],
     init(rt, o, c, st) { st.c = c; if (c.gen !== 'message') K17.generate(rt, o, c, st); },
     update(rt, o, c, st, dt) {
-      if (st.grass) st.grass.material.userData.t && (st.grass.material.userData.t.value += dt);
+      if (st.grass) { st.grass.material.userData.t && (st.grass.material.userData.t.value += dt); const at = st.grass.userData.at; if (at && rt.player && !rt.player.destroyed) { const p = rt.posOf(rt.player); if (Math.hypot(p.x - at.x, p.z - at.z) > st.grass.userData.step) st.grass.userData.refill(Math.round(p.x), Math.round(p.z)); } }
       harvestTick(rt, st, dt);
+      pushOut(rt, st);
       // rules that only show at night / in the day (needs a Clock)
       const ck = rt.kit.clock; if (ck && st.ready) { const night = ck.h < 6 || ck.h >= 19; for (const R of st.rules) { if (R.rule.when !== 'night' && R.rule.when !== 'day') continue; const on = R.rule.when === 'night' ? night : !night; if (R.visible !== on) showRule(rt, R, on); } }
     },
@@ -275,7 +276,7 @@ function FizzKit17Module(Fizz) {
       wm.rotation.x = -Math.PI / 2; wm.position.set(op.x, op.y + water * H, op.z); rt.scene.add(wm); st.meshes.push(wm); st.waterMesh = wm;
     }
     // spawn rules
-    st.rules = [];
+    st.rules = []; st.solid = {};
     let colliders = 0;
     for (const rule of c.rules || []) {
       const what = rule.what || 'rock', count = clamp(+rule.count || 0, 0, 5000);
@@ -304,14 +305,15 @@ function FizzKit17Module(Fizz) {
           spots.forEach((p, i) => { q.setFromAxisAngle(up, p.r); if (p.slope) q.premultiply(new THREE.Quaternion().setFromUnitVectors(up, p.slope)); m4.compose(new THREE.Vector3(p.x, p.y - 0.05, p.z), q, new THREE.Vector3(p.s, p.s, p.s)); im.setMatrixAt(i, m4); });
           im.count = spots.length; im.castShadow = !!part.trunk || what.startsWith('tree'); im.receiveShadow = true; im.visible = R.visible; rt.scene.add(im); st.meshes.push(im); R.meshes.push(im);
           // solid trunks and rocks (not flowers or bushes)
-          if (part.trunk && c.collide !== false) for (const p of spots) { if (colliders > 2500) break; colliders++; const b = new C.Body({ mass: 0 }); b.addShape(new C.Cylinder(part.radius * p.s, part.radius * p.s, part.height * p.s, 6)); b.position.set(p.x, p.y + part.height * p.s / 2, p.z); rt.world.addBody(b); st.bodies.push(b); p.body = b; if (!R.visible) b.collisionResponse = false; }
+          // trunks and rocks are solid, using a cheap grid check (no physics bodies, so big worlds stay fast)
+          if (part.trunk && c.collide !== false) for (const p of spots) { p.rad = part.radius * p.s; p.top = p.y + part.height * p.s; colliders++; const key = Math.floor(p.x / 8) + ',' + Math.floor(p.z / 8); (st.solid[key] || (st.solid[key] = [])).push({ p, R }); }
         }
         R.gives = rule.gives || GIVES(what); R.verb = VERB(what); R.harvest = !!rule.harvest;
       }
       st.rules.push(R);
     }
     // grass
-    if (c.grassOn !== false && (+c.grassCount || 0) > 0) st.grass = K17.makeGrass(rt, st, { count: +c.grassCount, height: +c.grassHeight || 0.55, base: c.grassBase, tip: c.grassTip, wind: +c.wind, size, heightAt: st.heightAt, filter: (x, z) => { const h = heightAt(x, z); return !(water >= 0 && h < water + 0.03) && h < (+c.snowLine || 0.78) && biomeAt(x - op.x, z - op.z) === 'forest' && slopeAt(x, z) < (+c.rockSlope || 38); }, centre: op });
+    if (c.grassOn !== false && (+c.grassCount || 0) > 0) st.grass = K17.makeGrass(rt, st, { follow: true, seed: seed, count: +c.grassCount, height: +c.grassHeight || 0.55, base: c.grassBase, tip: c.grassTip, wind: +c.wind, size, heightAt: st.heightAt, filter: (x, z) => { const h = heightAt(x, z); return !(water >= 0 && h < water + 0.03) && h < (+c.snowLine || 0.78) && biomeAt(x - op.x, z - op.z) === 'forest' && slopeAt(x, z) < (+c.rockSlope || 38); }, centre: op });
     st.ready = true;
     // put the player on dry land near the middle
     if (c.centre !== false && rt.player && !rt.player.destroyed) {
@@ -326,12 +328,29 @@ function FizzKit17Module(Fizz) {
     for (const p of R.spots) if (p.body) p.body.collisionResponse = on && p.alive;
     for (const o of R.objects || []) try { rt.setVisible(o, on); } catch (e) { /* */ }
   }
+  /** keeps the player (and anything with a body that walks) out of tree trunks and rocks */
+  function pushOut(rt, st) {
+    if (!st.ready || !st.solid) return;
+    const movers = [rt.player].concat((rt.kit.entries || []).filter(e => e.c.type === 'AIBrain').map(e => e.o));
+    for (const o of movers) {
+      if (!o || o.destroyed || !o.body) continue; const b = o.body.position, gx = Math.floor(b.x / 8), gz = Math.floor(b.z / 8), me = 0.4;
+      for (let a = -1; a <= 1; a++) for (let c2 = -1; c2 <= 1; c2++) {
+        const list = st.solid[(gx + a) + ',' + (gz + c2)]; if (!list) continue;
+        for (const { p, R } of list) {
+          if (!p.alive || !R.visible || b.y > p.top + 0.5 || b.y < p.y - 2) continue;
+          const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz), min = p.rad + me;
+          if (d < min && d > 1e-4) { const k = (min - d) / d; b.x += dx * k; b.z += dz * k; const v = o.body.velocity, vn = (v.x * dx + v.z * dz) / d; if (vn < 0) { v.x -= vn * dx / d; v.z -= vn * dz / d; } }
+        }
+      }
+    }
+  }
   // ⛏ gathering: E near a tree / rock / bush
   function harvestTick(rt, st, dt) {
     if (!st.ready || !rt.player || rt.player.destroyed) return;
     st.ht = (st.ht || 0) - dt; if (st.ht > 0) return; st.ht = 0.12;
     const q = rt.posOf(rt.player); let best = null, bd = 9;
-    for (const R of st.rules) { if (!R.harvest || !R.visible) continue; for (const p of R.spots) { if (!p.alive) continue; const d = (p.x - q.x) ** 2 + (p.z - q.z) ** 2; if (d < bd && Math.abs(p.y - q.y) < 4) { bd = d; best = { R, p }; } } }
+    if (st.near && st.near.p.alive && st.near.p.hits && (st.near.p.x - q.x) ** 2 + (st.near.p.z - q.z) ** 2 < 12) { best = st.near; bd = -1; }
+    if (bd >= 0) for (const R of st.rules) { if (!R.harvest || !R.visible) continue; for (const p of R.spots) { if (!p.alive) continue; const d = (p.x - q.x) ** 2 + (p.z - q.z) ** 2; if (d < bd && Math.abs(p.y - q.y) < 4) { bd = d; best = { R, p }; } } }
     st.near = best;
     css(); if (!st.prompt) { st.prompt = el('div', 'k17-prompt'); rt.kit.ui.appendChild(st.prompt); }
     if (best) { st.prompt.style.display = 'block'; st.prompt.innerHTML = ''; st.prompt.append(el('b', '', 'E'), document.createTextNode(best.R.verb + ' (' + best.R.gives + ')' + (best.p.hits ? ' ' + '●'.repeat(best.p.hits) : ''))); } else st.prompt.style.display = 'none';
@@ -366,7 +385,7 @@ function FizzKit17Module(Fizz) {
    * ================================================================= */
   K17.makeGrass = function (rt, st, o) {
     const THREE = T(), count = clamp(Math.round(o.count || 20000), 0, 200000), H = o.height || 0.5;
-    const blade = new THREE.PlaneGeometry(0.07, 1, 1, 4); blade.translate(0, 0.5, 0);
+    const blade = new THREE.PlaneGeometry(0.11, 1, 1, 4); blade.translate(0, 0.5, 0);
     const bp = blade.attributes.position; for (let i = 0; i < bp.count; i++) { const y = bp.getY(i); bp.setX(i, bp.getX(i) * (1 - y * 0.92)); }
     const nrm = blade.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
@@ -384,20 +403,41 @@ function FizzKit17Module(Fizz) {
         vec2 away = root.xz - uP.xz; float d = length(away);
         vec2 push = d < 1.4 && abs(root.y - uP.y) < 2.5 ? normalize(away + 0.0001) * (1.4 - d) * 0.9 : vec2(0.0);
         vec3 off = vec3(w.x + push.x, -length(push) * 0.35, w.y + push.y) * k;
-        mat3 im = mat3(instanceMatrix); float s2 = dot(im[0], im[0]);
-        transformed += (transpose(im) * off) / max(s2, 0.0001);`);
+        mat3 gIm = mat3(instanceMatrix); float s2 = dot(gIm[0], gIm[0]);
+        transformed += (transpose(gIm) * off) / max(s2, 0.0001);`);
       sh.fragmentShader = 'uniform vec3 uBase; uniform vec3 uTip; varying float vY;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(uBase * 0.7, uTip, smoothstep(0.0, 1.0, vY));');
     };
     const im = new THREE.InstancedMesh(blade, mat, Math.max(1, count));
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), size = o.size || 100, c0 = o.centre || { x: 0, z: 0 };
     let n = 0; const r = Math.random;
+    if (o.follow) {
+      // a thick patch around the player that moves with them (blades sit on a fixed grid, so nothing jumps around)
+      const per = o.per || 8, radius = Math.sqrt(count / per / Math.PI), seedB = o.seed || 7;
+      const fill = (cx, cz) => {
+        n = 0; const R2 = radius * radius, x0 = Math.floor(cx - radius), x1 = Math.ceil(cx + radius), z0 = Math.floor(cz - radius), z1 = Math.ceil(cz + radius);
+        for (let gx = x0; gx <= x1 && n < count; gx++) for (let gz = z0; gz <= z1 && n < count; gz++) {
+          if ((gx + 0.5 - cx) ** 2 + (gz + 0.5 - cz) ** 2 > R2) continue;
+          const rr = mulberry((Math.imul(gx, 73856093) ^ Math.imul(gz, 19349663) ^ seedB) >>> 0);
+          for (let k = 0; k < per && n < count; k++) {
+            const x = gx + rr(), z = gz + rr(), sz = rr(), rot = rr();
+            if (o.filter && !o.filter(x, z)) continue;
+            const y = o.heightAt ? o.heightAt(x, z) : (c0.y || 0), s2 = H * (0.6 + sz * 0.8);
+            q.setFromAxisAngle(up, rot * Math.PI * 2); m4.compose(new THREE.Vector3(x, y - 0.02, z), q, new THREE.Vector3(s2 * 0.9 + 0.2, s2, s2 * 0.9 + 0.2)); im.setMatrixAt(n++, m4);
+          }
+        }
+        im.count = n; im.instanceMatrix.needsUpdate = true; im.userData.at = { x: cx, z: cz };
+      };
+      im.userData.refill = fill; im.userData.step = Math.max(3, radius * 0.25);
+      const p0 = rt.player && !rt.player.destroyed ? rt.posOf(rt.player) : c0; fill(Math.round(p0.x), Math.round(p0.z));
+    } else
     for (let tries = 0; tries < count * 3 && n < count; tries++) {
       const x = c0.x + (r() - 0.5) * size, z = c0.z + (r() - 0.5) * size;
       if (o.filter && !o.filter(x, z)) continue;
       const y = o.heightAt ? o.heightAt(x, z) : (c0.y || 0); const s = H * (0.6 + r() * 0.8);
       q.setFromAxisAngle(up, r() * Math.PI * 2); m4.compose(new THREE.Vector3(x, y - 0.02, z), q, new THREE.Vector3(s * 0.9 + 0.2, s, s * 0.9 + 0.2)); im.setMatrixAt(n++, m4);
     }
-    im.count = n; im.frustumCulled = false; im.receiveShadow = true; rt.scene.add(im); st.meshes.push(im);
+    if (!o.follow) im.count = n;
+ im.frustumCulled = false; im.receiveShadow = true; rt.scene.add(im); st.meshes.push(im);
     im.onBeforeRender = () => { if (rt.player && !rt.player.destroyed) { const p = rt.posOf(rt.player); pU.value.set(p.x, p.y - 0.9, p.z); } };
     return im;
   };
@@ -433,7 +473,7 @@ function FizzKit17Module(Fizz) {
       { k: 'seasons', label: 'Seasons', type: 'bool' }, { k: 'seasonDays', label: 'Days per season', type: 'number', step: 1, when: c => c.seasons }, { k: 'seasonNames', label: 'Season names', type: 'text', when: c => c.seasons },
       { k: 'pauseInCutscenes', label: 'Stop the clock in cutscenes', type: 'bool' }
     ],
-    init(rt, o, c, st) { st.h = ((+c.start || 0) % 24 + 24) % 24; st.day = +c.startDay || 1; st.speed = 1; st.paused = false; st.lastH = Math.floor(st.h); rt.kit.clock = st; st.c = c; css(); if (c.show && c.show !== 'none') { st.ui = el('div', 'k17-clock'); const cr = c.corner || 'top-right'; Object.assign(st.ui.style, cr.includes('top') ? { top: '14px' } : { bottom: '90px' }, cr.includes('left') ? { left: '14px' } : cr === 'top' ? { left: '50%', transform: 'translateX(-50%)' } : { right: '70px' }); rt.kit.ui.appendChild(st.ui); } },
+    init(rt, o, c, st) { st.h = ((+c.start || 0) % 24 + 24) % 24; st.day = +c.startDay || 1; st.speed = 1; st.paused = false; st.lastH = Math.floor(st.h); rt.kit.clock = st; st.c = c; css(); if (c.show && c.show !== 'none') { st.ui = el('div', 'k17-clock'); const cr = c.corner || 'top-right'; Object.assign(st.ui.style, cr === 'top-right' ? { top: '64px' } : cr.includes('top') ? { top: cr === 'top' ? '56px' : '14px' } : { bottom: '90px' }, cr.includes('left') ? { left: '14px' } : cr === 'top' ? { left: '50%', transform: 'translateX(-50%)' } : { right: '14px' }); if (cr === 'top-left') st.ui.style.top = '150px'; rt.kit.ui.appendChild(st.ui); } },
     update(rt, o, c, st, dt) {
       if (st.paused || (c.pauseInCutscenes !== false && rt.kit.cine)) return;
       const before = st.h; st.h += dt * st.speed * 24 / (Math.max(0.1, +c.minutes || 10) * 60);
