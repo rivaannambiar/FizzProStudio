@@ -329,17 +329,17 @@ const NB_RGB = `# 🟥🟩🟦 MAGIC CUBES: find them, pick one in your bag (1�
 #   Red Cube   → a block right in front of you
 #   Green Cube → a step at your feet (keep pressing Q to build stairs!)
 #   Blue Cube  → a block far away (bridges!)
-# Up to 20 blocks; after that the oldest one moves to the new spot.
+# Up to 20 blocks; after that the oldest one disappears when you make a new one.
 global made = []
 global madeCount = 0
 
 function makeBlock(kind, pos)
-    if madeCount < 20
-        made.add(spawn(kind + " Block", pos))
-    else
-        b = made[(madeCount % 20) + 1]
-        b.goTo pos
+    # too many blocks? the oldest one disappears, so the new block is always the right colour
+    if made.length >= 20
+        destroy made[1]
+        made.removeAt(1)
     end
+    made.add(spawn(kind + " Block", pos))
     madeCount = madeCount + 1
     playSound "magic"
 end

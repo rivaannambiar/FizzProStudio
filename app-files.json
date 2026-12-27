@@ -1,7 +1,7 @@
 {
  "api": 1,
- "version": "f5c31d3a514e0888",
- "built": 1798355801523,
+ "version": "ad48ce4a12d17f6b",
+ "built": 1798356033551,
  "files": {
   "index.html": "3ebdc959805313728852e75d43e2e0b102d85c95",
   "play.html": "3682bab19b193eda667f9c6d17fb03fd0eed9494",
@@ -51,7 +51,7 @@
   "js/fizz-templates4.js": "b9ec22b6e0f0fb92cfbcf8dc8b96b74b295f6304",
   "js/fizz-templates5.js": "2df31b46d668a87084d1cb1b381c4e9f70723dec",
   "js/fizz-templates6.js": "14d446a8955618c4f870f429c9a6c21452f64f1c",
-  "js/fizz-templates7.js": "00fccae1af8ebbc2539f9f271438cb24807c4ed8",
+  "js/fizz-templates7.js": "086e75c7b56acb99fda771e277ac9a56bde989e7",
   "js/fizz-templates8.js": "47e371940ea9cb71aa2b7ea6646dca08f4e4624a",
   "js/fizz-templates9.js": "da1af238339fae1b3afc8828d491b4c66af53973",
   "js/fizz-tools.js": "ed8412d78d9368204e493a699ae36a2d6285dc61",
