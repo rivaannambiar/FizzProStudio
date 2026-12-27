@@ -1384,7 +1384,7 @@ function FizzKit2Module(Fizz) {
       case 'bars': run.bars.forEach(b => b.classList.toggle('on', s.on !== false && s.on !== 'false')); return null;
       case 'message': if (s.text) rt.vm.broadcast(s.text); return null;
       case 'scene': if (s.name) { try { rt.requestLoad(s.name, null, s.transition); } catch (e) { rt.log(e.message, 'warn'); } } return null;
-      default: return null;
+      default: return K.cutsceneStepExtra && K.cutsceneStepExtra[s.type] ? K.cutsceneStepExtra[s.type](rt, run, s, timed) : null;
     }
   }
   K.hook('pre', (rt, dt) => {

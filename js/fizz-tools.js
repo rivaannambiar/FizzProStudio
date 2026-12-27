@@ -102,6 +102,7 @@ const STEP = {
   shake: { label: 'Shake', em: '📳', make: () => ({ strength: 0.4, seconds: 0.5 }), fields: [{ k: 'strength', label: 'Strength', type: 'number', step: 0.1 }, { k: 'seconds', label: 'Seconds', type: 'number', step: 0.25 }] },
   bars: { label: 'Black bars', em: '▬', make: () => ({ on: true }), fields: [{ k: 'on', label: 'Bars', type: 'bool', text: 'Show the black bars' }] },
   message: { label: 'Message', em: '📣', make: () => ({ text: 'cutscene event' }), fields: [{ k: 'text', label: 'Message', type: 'text', hint: 'Scripts hear it with  when message' }] },
+  hands: { label: 'Hands', em: '✋', make: () => ({ action: 'grab', side: '', skin: '#e0ac80', sleeve: '#3b5b92', seconds: '' }), fields: [{ k: 'action', label: 'Action', type: 'select', options: [['raise', 'Raise (bring into view)'], ['grab', 'Grab something'], ['climb', 'Grab a ledge and pull up'], ['hang', 'Hang on (stays)'], ['push', 'Push with both hands'], ['pickup', 'Pick something up (stays)'], ['openDoor', 'Open a door'], ['shield', 'Shield face (scared)'], ['wave', 'Wave'], ['knock', 'Knock'], ['look', 'Look at your hands'], ['reach', 'Reach out (can\'t quite get it)'], ['throw', 'Throw'], ['point', 'Point'], ['lower', 'Lower out of view'], ['hide', 'Hide right away']] }, { k: 'side', label: 'Which hand', type: 'select', options: [['', 'Normal (right, or both)'], ['left', 'Left'], ['right', 'Right'], ['both', 'Both']] }, { k: 'skin', label: 'Skin', type: 'color' }, { k: 'sleeve', label: 'Sleeve', type: 'color' }, { k: 'seconds', label: 'Wait (s)', type: 'number', step: 0.25, hint: 'until it finishes' }] },
   scene: { label: 'Go to scene', em: '🚪', make: () => ({ name: '', transition: 'fade' }), fields: [{ k: 'name', label: 'Scene', type: 'list', options: () => ED().project.scenes.map(s => s.name) }, { k: 'transition', label: 'Transition', type: 'select', options: [['fade', 'Fade'], ['white', 'Flash'], ['slide', 'Slide'], ['circle', 'Circle'], ['blinds', 'Blinds'], ['none', 'None']] }] }
 };
 function stepSummary(s) {
@@ -119,6 +120,7 @@ function stepSummary(s) {
     case 'dialogue': return s.name || '?';
     case 'message': return s.text;
     case 'scene': return s.name || '?';
+    case 'hands': return (s.action || 'grab') + (s.side ? ' (' + s.side + ')' : '');
     default: return '';
   }
 }

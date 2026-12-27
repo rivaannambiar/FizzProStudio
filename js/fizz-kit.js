@@ -110,7 +110,7 @@ function FizzKitModule(Fizz) {
     ui.appendChild(rt.kit.toasts);
     const vm = rt.vm, orig = vm.broadcast.bind(vm);
     vm.broadcast = (m, d) => { orig(m, d); for (const fn of K.hooks.message) { try { fn(rt, L.toText(m), d); } catch (e) { console.error(e); } } };
-    rt.inputBlocked = () => !!(rt.kit && (rt.kit.modal > 0 || rt.kit.cine || rt.kit.hiding || rt.kit.driving || rt.kit.seated || rt.kit.chess || rt.kit.scaring));
+    rt.inputBlocked = () => !!(rt.kit && (rt.kit.modal > 0 || rt.kit.cine || rt.kit.hiding || rt.kit.driving || rt.kit.seated || rt.kit.chess || rt.kit.scaring || rt.kit.k16catch));
   };
   K.installCommands = function (rt) {
     const def = (names, fn, extra) => { const list = names.split(','); for (const n of list) rt.commands[n.trim().toLowerCase()] = Object.assign({ name: list[0].trim(), fn }, extra || {}); };
@@ -753,6 +753,12 @@ function FizzKitModule(Fizz) {
       { k: 'doors', label: 'Opens doors', type: 'bool', text: 'Opens closed doors that aren\'t locked when it walks up to them' },
       { k: 'floors', label: 'Many floors', type: 'bool', text: 'Finds its way on upper floors too (for buildings and ships with several levels)' },
       { k: 'climb', label: 'Climbs slopes', type: 'select', options: () => [['', 'No (walks around them)'], ['slopes', 'Ramps and stairs (up to about 70°)'], ['steep', 'Very steep slopes too (about 85°)']] },
+      { k: 'nearMusic', label: 'Chase music', type: 'select', options: () => [['', '(none)']].concat(Object.keys((Fizz.Audio && Fizz.Audio.songs) || {}).map(n => [n, n])), text: 'A song that plays when it\'s close to you (then your old music comes back)' },
+      { k: 'nearRange', label: 'Music when closer than (m)', type: 'number', step: 1, min: 1, when: c => !!c.nearMusic },
+      { k: 'nearWhen', label: 'Music plays when', type: 'select', options: () => [['', 'It is close to you'], ['sees', 'It is chasing / can see you']], when: c => !!c.nearMusic },
+      { k: 'caughtSound', label: 'Caught sound', type: 'select', options: () => [['', '(none)']].concat(((Fizz.Audio && Fizz.Audio.builtins) || []).map(n => [n, n])), text: 'Plays when a "touching" rule catches you' },
+      { k: 'caughtStyle', label: 'When it catches you', type: 'select', options: () => [['', 'Just do the rule (like before)'], ['turn', 'Turn around to face it'], ['grab', 'Get grabbed (turn, pulled in, hands up)'], ['lift', 'Get lifted up to its face'], ['fade', 'Turn around, then fade to black']] },
+      { k: 'caughtHands', label: 'Show hands when caught', type: 'bool', text: 'Your first-person hands fly up (only for "grabbed" and "lifted")', when: c => c.caughtStyle === 'grab' || c.caughtStyle === 'lift' },
       { k: 'states', label: 'Steps', type: 'list', item: 'aiState', add: () => ({ name: 'New step', action: 'idle', target: '', speed: 2, anim: 'auto', text: '', rules: [] }) }
     ],
     init(rt, o, c, st) { st.inbox = []; st.lastSeen = -99; st.state = null; st.t = 0; if (c.unstick) o.unstick = true; if (c.floors) o.navFloors = true; if (c.doors) o.opensDoors = true; if (c.climb) { o.climb = true; o.aiClimb = true; if (c.climb === 'steep') o.climbSteep = true; } },
@@ -760,6 +766,7 @@ function FizzKitModule(Fizz) {
       const states = c.states || [];
       if (!states.length) return;
       if (rt.kit.cine || rt.kit.dlg) { K.agentVel(rt, o, 0, 0, dt); return; }
+      if (st.catching || (st.stunUntil && rt.time < st.stunUntil)) { if (!st.stunUntil || rt.time >= st.stunUntil - 2.4 || !o.body) K.agentVel(rt, o, 0, 0, dt); return; }
       if (!st.state) enterState(rt, o, c, st, c.start);
       const S = st.state;
       if (!S) return;
@@ -876,6 +883,8 @@ function FizzKitModule(Fizz) {
     }
   }
   function doRule(rt, o, c, st, r) {
+    // optional: a caught sound / caught style / the shove ability (kit 16) run first
+    if (K.aiCatch && !st.inCatchDone && K.aiCatch(rt, o, c, st, r, () => { st.inCatchDone = true; try { doRule(rt, o, c, st, r); } finally { st.inCatchDone = false; } })) return true;
     switch (r.then) {
       case 'goto': enterState(rt, o, c, st, r.to); return true;
       case 'lose': rt.endGame(false, r.to || ''); return true;
@@ -1204,7 +1213,8 @@ function FizzKitModule(Fizz) {
       { k: 'use', label: 'When used', type: 'select', options: () => [['none', 'Nothing (just carry it)'], ['eat', 'Eat (fills Hunger)'], ['drink', 'Drink (fills Water)'], ['heal', 'Heal (Health)'], ['energy', 'Energy boost'], ['money', 'Becomes money'], ['light', 'Flashlight on/off']] },
       { k: 'value', label: 'Amount used', type: 'number', step: 5 },
       { k: 'message', label: 'Send message', type: 'text', hint: 'Sent when picked up' },
-      { k: 'sound', label: 'Sound', type: 'sound' }
+      { k: 'sound', label: 'Sound', type: 'sound' },
+      { k: 'leaveBehind', label: 'Scene changes', type: 'bool', text: 'Lose it when you go to another scene (normally items stay in your bag)' }
     ],
     update(rt, o, c, st) {
       if (c.pickup !== 'touch' || st.taken || !rt.player) return;
