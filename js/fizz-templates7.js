@@ -357,12 +357,15 @@ when key pressed "q"
 end
 
 when message "got red cube"
+    selectItem "Red Cube"
     showMessage "🟥 RED CUBE! Pick it in your bag and press Q: a block appears in front of you.", 5
 end
 when message "got green cube"
+    selectItem "Green Cube"
     showMessage "🟩 GREEN CUBE! Press Q to make a step at your feet. Jump on it and press Q again: stairs!", 5
 end
 when message "got blue cube"
+    selectItem "Blue Cube"
     showMessage "🟦 BLUE CUBE! Press Q to make a block far away. Great for bridges.", 5
 end
 `;

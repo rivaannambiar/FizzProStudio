@@ -1,7 +1,7 @@
 {
  "api": 1,
- "version": "474c2506a8295098",
- "built": 1798352927368,
+ "version": "6a954ecb9d87ac34",
+ "built": 1798355025798,
  "files": {
   "index.html": "3ecf02d7194bdc37dde38426f9769b83ddd62650",
   "play.html": "3682bab19b193eda667f9c6d17fb03fd0eed9494",
@@ -16,7 +16,7 @@
   "js/fizz-docs-data.js": "bda20c12938ccc6b8a18d8fc08baa6b42e39c688",
   "js/fizz-editor.js": "08a4ea94de5757544110bd691e8f2f84f62dd3a3",
   "js/fizz-engine.js": "30719aaa0eddfa1544917ed5321de914a5bbc744",
-  "js/fizz-kit.js": "e77ea9e1d7374370693ae24f59f5e6e54d205816",
+  "js/fizz-kit.js": "ee70d2060c81042718dc7b6dbc19eeaed874cfff",
   "js/fizz-kit10.js": "a9e78a28c9f3d64c3769fab291fad2af0fdb36ac",
   "js/fizz-kit11.js": "3e62d387713c7b0547c40dee1b0cab253683ed6e",
   "js/fizz-kit12.js": "388b7569186537a688aedf0bd152466addf853c4",
@@ -50,7 +50,7 @@
   "js/fizz-templates4.js": "b9ec22b6e0f0fb92cfbcf8dc8b96b74b295f6304",
   "js/fizz-templates5.js": "2df31b46d668a87084d1cb1b381c4e9f70723dec",
   "js/fizz-templates6.js": "14d446a8955618c4f870f429c9a6c21452f64f1c",
-  "js/fizz-templates7.js": "d69241e7925f03aa810d4ea1dd9b8d19f9b7da4f",
+  "js/fizz-templates7.js": "00fccae1af8ebbc2539f9f271438cb24807c4ed8",
   "js/fizz-templates8.js": "47e371940ea9cb71aa2b7ea6646dca08f4e4624a",
   "js/fizz-templates9.js": "da1af238339fae1b3afc8828d491b4c66af53973",
   "js/fizz-tools.js": "ed8412d78d9368204e493a699ae36a2d6285dc61",

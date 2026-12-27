@@ -1802,6 +1802,7 @@ function FizzKitModule(Fizz) {
     def('has,hasItem', (ctx, t, a, n) => K.count(rt, txt(a, 0, 'has', 'an item name', n)) >= (a[1] === undefined ? 1 : num(a, 1, 'has', 'an amount', n)), { global: true });
     def('itemCount', (ctx, t, a, n) => K.count(rt, txt(a, 0, 'itemCount', 'an item name', n)), { global: true });
     def('selectedItem', () => { const inv = K.inv(rt); const it = inv.items[inv.sel]; return it ? it.name : null; }, { global: true });
+    def('selectItem,holdItem', (ctx, t, a) => { const inv = K.inv(rt), name = L.toText(a[0] === undefined ? '' : a[0]); const i = inv.items.findIndex(it => it && L.sameText(it.name, name)); if (i < 0) return false; inv.sel = i; rt.kit.invDirty = true; rt.kit.selShow = 1.6; return true; }, { global: true });
     def('useItem', (ctx, t, a, n) => { K.useItem(rt, txt(a, 0, 'useItem', 'an item name', n)); }, { global: true });
     def('clearInventory', () => { K.inv(rt).items = []; rt.kit.invDirty = true; }, { global: true });
     def('addStat', (ctx, t, a, n) => { const nm = txt(a, 0, 'addStat', 'a bar name, like "Hunger"', n); if (!K.addStat(rt, nm, num(a, 1, 'addStat', 'an amount', n))) throw E(`There's no bar called "${nm}".`, n, 'Add a Survival stats component to the player first.'); }, { global: true });
