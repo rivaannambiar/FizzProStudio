@@ -137,6 +137,111 @@ when start
     if hasGlide
         unlockAbility "glide"
     end
+    if not actTipShown
+        actTipShown = yes
+        wait 6
+        showMessage "🎬 Press J any time to jump to a different act", 4
+    end
+end
+
+# 🎬 ACT SWITCHER: press J to jump to any act
+global actTipShown = no
+global step = 0
+global gotRedKey = no
+global upstairs = no
+global power = yes
+global gateB = no
+global chaseOn = no
+global cellOpen = no
+global levers = 0
+global drained = no
+global escaped = no
+global packed = no
+global sawGloom = no
+global answered = no
+global dreamSpawn = ""
+global martDone = no
+global pantryDone = no
+global classDone = no
+global boardsOff = no
+global cardIn = no
+global plantsGrown = no
+global plantsShrunk = no
+global magnetOff = no
+global freezerOff = no
+global iceMelted = no
+global waterFrozen = no
+global gardenLevers = 0
+global toys = 0
+global finalDone = no
+
+function abilities(on)
+    hasCrouchHide = on
+    hasDoubleJump = on
+    hasShove = on
+    hasGlide = on
+end
+
+function dreamFlags(on)
+    martDone = on
+    pantryDone = on
+    classDone = on
+    boardsOff = on
+    cardIn = on
+    magnetOff = on
+    freezerOff = on
+    iceMelted = on
+    dreamSpawn = ""
+end
+
+when key pressed "j"
+    pick = choose("🎬 Jump to which act?", ["Act 1: Maple Street", "Act 1: The Basement", "Act 2: Locked In", "Act 3: Years Later", "Act 3: The Dream House", "Act 3: Dream Basement", "Finale: The Giant", "Keep playing"])
+    if pick == "Keep playing"
+        return
+    end
+    if pick == "Act 1: Maple Street"
+        step = 0
+        gotRedKey = no
+        upstairs = no
+        abilities(no)
+        go = "Maple Street"
+    elif pick == "Act 1: The Basement"
+        power = yes
+        gateB = no
+        chaseOn = no
+        abilities(no)
+        go = "The Basement"
+    elif pick == "Act 2: Locked In"
+        cellOpen = no
+        levers = 0
+        drained = no
+        escaped = no
+        abilities(no)
+        go = "Locked In"
+    elif pick == "Act 3: Years Later"
+        packed = no
+        sawGloom = no
+        answered = no
+        abilities(no)
+        go = "Years Later"
+    elif pick == "Act 3: The Dream House"
+        abilities(no)
+        dreamFlags(no)
+        go = "The Dream House"
+    elif pick == "Act 3: Dream Basement"
+        abilities(yes)
+        dreamFlags(yes)
+        go = "Dream Basement"
+    else
+        abilities(yes)
+        dreamFlags(yes)
+        finalDone = no
+        go = "The Giant"
+    end
+    stopCutscene
+    fadeOut 0.5
+    wait 0.6
+    loadScene go
 end
 `;
 const ZONE = `# Sends this zone's "message" when you walk in (change the words in the Inspector).
