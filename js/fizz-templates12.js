@@ -2271,7 +2271,33 @@ function buildDream(p, S, common) {
     { type: 'fade', to: 'black', seconds: 0.3 }, { type: 'move', object: 'TrainCar', to: 'TrainHall', mode: 'teleport' }, { type: 'move', object: 'Player', to: 'HallStation', mode: 'teleport' },
     { type: 'camera', move: 'player', seconds: 0 }, { type: 'fade', to: 'clear', seconds: 0.5 }
   ]);
-  B.obj('Player', [PLAYER({ walkSpeed: 4.6, runSpeed: 7.5 }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [0, 1.5, 16], rotation: [0, 180, 0] }).tag = 'Player';
+  // ===== the nightmare street out front (you start here, like waking up inside the dream) =====
+  const dk = (n, pos, size, col, x) => B.box(n, pos, size, col, null, Object.assign({ noCol: true }, x || {}));
+  B.box('Dream Street', [0, 0.03, 54], [220, 0.06, 10], '#24212e', null, { mr: { pattern: 'concrete', tiling: 0.1 } });
+  for (const z of [47.6, 60.4]) B.box('Dream Sidewalk', [0, 0.1, z], [220, 0.14, 3], '#4a4458', null, { mr: { pattern: 'tiles', tiling: 0.3 } });
+  B.box('Dream Path', [7, 0.08, 34.5], [3, 0.08, 26], '#4a4458', null, { mr: { pattern: 'tiles', tiling: 0.4 } }); B.box('Dream Path', [3.5, 0.09, 23], [10, 0.08, 3], '#4a4458', null, { mr: { pattern: 'tiles', tiling: 0.4 } });
+  for (let x = -60; x <= 60; x += 20) { const lean = ((x / 20) % 2 ? 9 : -7); B.box('Crooked Lamp', [x, 3, 46.4], [0.2, 6, 0.2], '#1b1a22', null, { shape: 'cylinder', rot: [0, 0, lean] }); dk('Lamp Glow', [x - lean * 0.05, 6.1, 46.4], [0.7, 0.5, 0.7], x === 0 || x === 20 ? '#2dc653' : '#ffd166', { shape: 'sphere', mr: { style: 'glow' } }); }
+  B.light('Street Green', [10, 6, 46], 'point', '#2dc653', 1, 18);
+  for (const [x, z] of [[-30, 44], [26, 44], [-16, 64], [34, 64], [-44, 64]]) { B.box('Twisted Tree', [x, 3, z], [0.6, 6, 0.6], '#2a1f2d', null, { shape: 'cylinder', rot: [0, 0, 6] }); dk('Twisted Branch', [x + 0.8, 5.4, z], [0.18, 2.6, 0.18], '#2a1f2d', { rot: [0, 0, 50] }); dk('Twisted Branch', [x - 0.7, 4.6, z], [0.15, 2, 0.15], '#2a1f2d', { rot: [0, 0, -45] }); }
+  for (let x = -40; x <= 40; x += 2.2) if (Math.abs(x - 7) > 2.2) dk('Picket', [x, 0.7, 44.6], [0.25, 1.4 + ((x * 7) % 3) * 0.15, 0.08], '#3d3550', { rot: [0, 0, ((x * 13) % 5) - 2] });
+  B.box('Dream Mailbox', [9.2, 0.7, 44.4], [0.12, 1.4, 0.12], '#3d3550'); dk('Mailbox Top', [9.2, 1.5, 44.4], [0.4, 0.4, 0.7], '#9d0208');
+  // the other houses on the street are dark and tilted, like a bad dream
+  for (const [x, z, c, r] of [[-40, 30, '#3a3150', 4], [40, 30, '#2f3b4f', -5], [-36, 74, '#3d2e3a', -3], [30, 74, '#2e3a3a', 6]]) { B.box('Dream House Next Door', [x, 4, z], [12, 8, 10], c, null, { rot: [0, 0, r], mr: { pattern: 'planks', tiling: 0.5 } }); dk('Next Door Roof', [x, 9.8, z], [13, 3.6, 11], '#1b1a22', { shape: 'gable', rot: [0, 0, r] }); dk('Lit Window', [x + 2, 4.5, z + (z > 50 ? -5.05 : 5.05)], [1.4, 1.4, 0.05], '#ffd166', { mr: { style: 'glow' } }); }
+  // the green front door (in the video it's the one door with a green light)
+  for (const x of [-1.95, 1.95]) dk('Green Frame', [x, 2.6, 20.35], [0.3, 5.2, 0.15], '#2dc653', { mr: { style: 'glow' } });
+  dk('Green Frame', [0, 5.25, 20.35], [4.2, 0.3, 0.15], '#2dc653', { mr: { style: 'glow' } });
+  B.light('Green Door Light', [0, 4.5, 22], 'point', '#2dc653', 1.3, 12);
+  B.box('Front Steps', [0, 0.15, 21.2], [5, 0.3, 1.8], '#3d3550');
+  // the house keeps going UP: crooked floors stacked on the roof, like a tower of houses
+  const stack = (n, pos, size, col, rotY, collide) => B.box(n, pos, size, col, null, { noCol: !collide, rot: [0, rotY, 0], mr: { pattern: 'planks', tiling: 0.4 } });
+  stack('Stacked Floor', [12, HH + 4.2, 8], [10, 8, 9], '#4a78b5', 6, true);
+  stack('Stacked Floor', [10.5, HH + 11.2, 7], [8, 6, 7.5], '#c1121f', -9);
+  stack('Stacked Floor', [12, HH + 16.6, 7.5], [6, 4.8, 6], '#e9c46a', 14);
+  dk('Stacked Roof', [12, HH + 21, 7.5], [7, 4, 7], '#3c2a52', { shape: 'pyramid', rot: [0, 14, 0] });
+  B.light('Stack Light', [20, HH + 14, 18], 'point', '#c8b6ff', 1.3, 30); B.light('House Front Light', [8, 10, 30], 'point', '#9d8cff', 1, 26);
+  dk('Stacked Chimney', [13.5, HH + 23.4, 6.5], [0.8, 3, 0.8], '#6d4c41', { rot: [0, 0, 8] });
+  for (const [x, y, z, r] of [[12.5, HH + 4.5, 12.55, 6], [9.5, HH + 4.5, 12.4, 6], [10.5, HH + 11.5, 10.8, -9], [12, HH + 16.8, 10.6, 14]]) dk('Stacked Window', [x, y, z], [1.4, 1.6, 0.06], '#2dc653', { rot: [0, r, 0], mr: { style: 'glow' } });
+  B.obj('Player', [PLAYER({ walkSpeed: 4.6, runSpeed: 7.5 }), { type: 'Inventory', slots: 8, show: true, dropKey: 'g', heldView: true }], { position: [16, 1.5, 55], rotation: [0, 8, 0] }).tag = 'Player';
   return s;
 }
 
