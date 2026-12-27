@@ -1228,7 +1228,7 @@ function FizzKitModule(Fizz) {
     if (st.taken) return;
     st.taken = true;
     const name = c.name || o.name;
-    const def = { icon: c.icon || undefined, picture: c.picture || (o.mr && (o.mr.shape === 'sprite' || o.mr.shape === 'image') ? o.mr.texture : '') || undefined, desc: c.desc, use: c.use, value: c.value, consume: c.consume, color: o.mr ? o.mr.color : undefined };
+    const def = { armorSlot: c.armorSlot || undefined, armorPoints: c.armorPoints === undefined ? undefined : +c.armorPoints, icon: c.icon || undefined, picture: c.picture || (o.mr && (o.mr.shape === 'sprite' || o.mr.shape === 'image') ? o.mr.texture : '') || undefined, desc: c.desc, use: c.use, value: c.value, consume: c.consume, color: o.mr ? o.mr.color : undefined };
     Object.keys(def).forEach(key => def[key] === undefined && delete def[key]);
     if (c.sound) Fizz.Audio.play(c.sound);
     if (c.goes === 'instant') {

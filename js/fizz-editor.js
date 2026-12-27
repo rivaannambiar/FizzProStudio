@@ -2496,6 +2496,7 @@ async function importFiles(files) {
     if (/\.fizzpack\.json$/i.test(file.name)) { try { const d = JSON.parse(await file.text()); for (const it of d.items || []) { it.id = U.id('bp'); await Backpack.put(it); } S.btab = 'backpack'; renderBottom(); toast('Added to your Backpack'); } catch (e) { toast('That is not a Backpack file.', true); } continue; }
     if (ext === 'json' || ext === 'fizz') { openProjectFile(file); return; }
     if (ext === 'unitypackage') { const r = await importUnityPackage(file); added = added.concat(r.added); skipped += r.skipped; continue; }
+    if (ext === 'zip') { const r = await importUnityZip(file); added = added.concat(r.added); skipped += r.skipped; continue; }
     const type = EXT[ext];
     if (!type) { skipped++; continue; }
     if (file.size > 25 * 1024 * 1024) toast(`${file.name} is big (${U.fmtBytes(file.size)}). Big files make your project slow to save.`, true);
@@ -2560,26 +2561,81 @@ async function importUnityPackage(file) {
         const e = entries.get(guid) || {};
         if (leaf === 'pathname') e.path = new TextDecoder().decode(bytes.subarray(dataStart, dataStart + size)).split('\n')[0].trim();
         else if (leaf === 'asset') e.data = bytes.subarray(dataStart, dataStart + size);
+        else if (leaf === 'asset.meta') e.meta = bytes.subarray(dataStart, dataStart + size);
         entries.set(guid, e);
       }
     }
     off = dataStart + Math.ceil(size / 512) * 512;
   }
+  const r = await importUnityEntries(entries);
+  log({ kind: 'tip', text: `Opened the Unity package "${file.name}": ${r.added.length} usable files, ${r.skipped} skipped.`, hint: UNITY_HINT });
+  return r;
+}
+const UNITY_HINT = 'Fizz uses the models (.fbx, .obj, .glb), pictures, sounds and materials (which picture goes on which model) inside Unity files. Unity C# scripts, prefabs and scenes don\'t carry over, so you rebuild those with Fizz parts and scripts.';
+/** Shared by .unitypackage and .zip: entries is a Map guid -> { path, data, meta }. Imports the usable files and maps Unity materials onto the models. */
+async function importUnityEntries(entries) {
   const added = []; let skipped = 0;
-  const textures = [], others = [];
-  for (const e of entries.values()) {
+  const dec = d => new TextDecoder().decode(d);
+  const texByGuid = new Map(), mats = [], items = [];
+  for (const [guid, e] of entries) {
     if (!e.path || !e.data) continue;
     const base = e.path.split('/').pop(), ext = (base.split('.').pop() || '').toLowerCase();
+    if (ext === 'mat') { mats.push({ guid, base, text: dec(e.data) }); continue; }
     const type = EXT[ext];
-    if (!type) { skipped++; continue; }
-    (type === 'texture' ? textures : others).push({ base, ext, type, data: e.data });
+    if (!type) { if (!/\.(meta|cs|prefab|unity|asset|controller|anim|shader|json|txt|md|asmdef)$/i.test(base)) skipped++; else skipped++; continue; }
+    items.push({ guid, base, ext, type, data: e.data, meta: e.meta ? dec(e.meta) : '' });
   }
-  for (const it of textures.concat(others)) {
+  items.sort((a, b) => (a.type === 'texture' ? 0 : 1) - (b.type === 'texture' ? 0 : 1));
+  for (const it of items) {
     if (it.data.length > 30 * 1024 * 1024) { skipped++; continue; }
-    added.push(addAsset(it.base, it.type, it.ext, await bytesToDataURL(it.data, MIME[it.ext]), it.data.length));
+    const a = addAsset(it.base, it.type, it.ext, await bytesToDataURL(it.data, MIME[it.ext]), it.data.length);
+    added.push(a); if (it.type === 'texture') texByGuid.set(it.guid, a.id); it.asset = a;
   }
-  log({ kind: 'tip', text: `Opened the Unity package "${file.name}": ${added.length} usable files, ${skipped} skipped.`, hint: 'Fizz can use the models (.fbx, .obj, .glb), pictures and sounds inside Unity packages. Unity C# scripts, materials, prefabs and scenes don\'t carry over, so you rebuild those with Fizz components and scripts.' });
+  // Unity materials: which picture (and colour) each material uses
+  const matByGuid = new Map(), matByName = {};
+  for (const m of mats) {
+    const t = m.text, name = ((/m_Name:\s*(.*)/.exec(t) || [])[1] || m.base.replace(/\.mat$/i, '')).trim();
+    const texOf = prop => { const r = new RegExp('- ' + prop + ':\\s*\\n\\s*m_Texture:\\s*\\{[^}]*guid:\\s*([0-9a-f]{32})', 'i').exec(t); return r ? texByGuid.get(r[1]) : null; };
+    const colOf = prop => { const r = new RegExp('- ' + prop + ':\\s*\\{r:\\s*([\\d.e-]+),\\s*g:\\s*([\\d.e-]+),\\s*b:\\s*([\\d.e-]+)', 'i').exec(t); return r ? [+r[1], +r[2], +r[3]] : null; };
+    const info = { tex: texOf('_BaseMap') || texOf('_MainTex') || texOf('_BaseColorMap') || texOf('_Albedo') || null, normal: texOf('_BumpMap') || texOf('_NormalMap') || null, color: colOf('_BaseColor') || colOf('_Color') || null };
+    matByGuid.set(m.guid, info); matByName[name.toLowerCase().replace(/[._ -]?(mat|material)$/, '').trim()] = info;
+  }
+  let mapped = 0;
+  for (const it of items) {
+    if (it.type !== 'model' || !it.asset) continue;
+    const um = {};
+    // the model's .meta can say "this material name -> that .mat file" (externalObjects / remap)
+    const re = /name:\s*([^\n]+)\n(?:[^\n]*\n){0,4}?\s*second:\s*\{[^}]*guid:\s*([0-9a-f]{32})/g; let r;
+    while ((r = re.exec(it.meta))) { const info = matByGuid.get(r[2]); if (info) um[r[1].trim().toLowerCase().replace(/[._ -]?(mat|material)$/, '')] = info; }
+    for (const k in matByName) if (!(k in um)) um[k] = matByName[k];
+    // no materials? textures named like the model still help
+    if (!Object.keys(um).length) { const stem = it.base.replace(/\.[^.]+$/, '').toLowerCase(); const tex = items.find(x => x.type === 'texture' && x.base.toLowerCase().replace(/\.[^.]+$/, '').replace(/[_ -]?(albedo|diffuse|basecolor|base_color|color|d|tex)$/i, '') === stem); if (tex && tex.asset) um[stem] = { tex: tex.asset.id }; }
+    if (Object.keys(um).length) { it.asset.meta.unityMats = um; mapped++; }
+  }
+  if (mapped) log({ kind: 'tip', text: `Put Unity materials on ${mapped} model${mapped > 1 ? 's' : ''}, so they keep their pictures and colours.` });
   return { added, skipped };
+}
+/** A .zip of a Unity project folder (or just its Assets folder). Uses the .meta files to know each file's id. */
+async function importUnityZip(file) {
+  try {
+    if (!window.JSZip) await new Promise((res, rej) => { const s = document.createElement('script'); const me = [...document.scripts].find(x => /fizz-editor\.js/.test(x.src)); s.src = me ? me.src.replace(/fizz-editor\.js.*$/, 'vendor/jszip.min.js') : 'js/vendor/jszip.min.js'; s.onload = res; s.onerror = () => rej(new Error('Couldn\'t load the zip reader')); document.head.appendChild(s); });
+    const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
+    const files = Object.values(zip.files).filter(f => !f.dir && !/(^|\/)(__MACOSX|Library|Temp|Logs|obj)\//.test(f.name));
+    const byPath = new Map(files.map(f => [f.name, f]));
+    const entries = new Map(); let n = 0;
+    for (const f of files) {
+      if (/\.meta$/i.test(f.name)) continue;
+      const metaF = byPath.get(f.name + '.meta'); let meta = null, guid = null;
+      if (metaF) { meta = await metaF.async('uint8array'); const g = /guid:\s*([0-9a-f]{32})/.exec(new TextDecoder().decode(meta)); guid = g && g[1]; }
+      const ext = (f.name.split('.').pop() || '').toLowerCase();
+      if (!EXT[ext] && ext !== 'mat') continue;
+      entries.set(guid || ('z' + (n++)), { path: f.name, data: await f.async('uint8array'), meta });
+    }
+    if (!entries.size) { toast('That zip has no models, pictures or sounds Fizz can use.', true); return { added: [], skipped: files.length }; }
+    const r = await importUnityEntries(entries);
+    log({ kind: 'tip', text: `Opened the zip "${file.name}": ${r.added.length} usable files.`, hint: UNITY_HINT });
+    return r;
+  } catch (e) { toast('Couldn\'t open ' + file.name + ': ' + (e.message || e), true); return { added: [], skipped: 0 }; }
 }
 let thumbRenderer = null;
 function modelThumb(tpl) {
@@ -2737,7 +2793,7 @@ const MENUS = {
     { label: 'Download as app', icon: 'download', desc: 'Windows .exe, Mac .dmg, Linux .AppImage or Android .apk', action: () => { autosave(); Fizz.AppExport ? Fizz.AppExport.open(S.project, { html: exportGame }) : exportGame(); } },
     ...(window.Fizz.Tools4 ? [{ sep: true }, { label: 'Version history…', icon: 'undo', desc: 'Go back to how your game looked earlier (saved every few minutes)', action: () => Fizz.Tools4.versions() }, { label: 'Save a version now…', icon: 'download', desc: 'Give this moment a name, like "before the boss"', action: () => Fizz.Tools4.saveVersionNamed() }] : []),
     { sep: true },
-    { label: 'Import models, pictures, sounds…', icon: 'upload', desc: 'Also .unitypackage files from the Unity Asset Store', action: () => $('#file-import').click() },
+    { label: 'Import models, pictures, sounds…', icon: 'upload', desc: 'Also .unitypackage files and .zip Unity folders', action: () => $('#file-import').click() },
     { label: 'New scene', icon: 'scene', action: newScene }
   ],
   edit: () => [

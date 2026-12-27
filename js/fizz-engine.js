@@ -590,6 +590,19 @@ function FizzEngineModule(Fizz) {
       for (const pf of project.prefabs || []) for (const o of pf.objects || []) { const mr = U.comp(o, 'MeshRenderer'); if (mr && mr.shape === 'model' && mr.model) ids.add(mr.model); }
       return Promise.all([...ids].map(id => this.loadModel(id).catch(() => null)));
     },
+    /** Unity imports: puts the right picture and colour on a model's material, using the Unity .mat files that came with it. */
+    _unityMat(asset, mt) {
+      const um = asset.meta.unityMats, keys = Object.keys(um); if (!keys.length) return;
+      const clean = n => String(n || '').toLowerCase().replace(/\s*\(instance\)/g, '').replace(/[._ -]?(mat|material)$/, '').replace(/\.\d+$/, '').trim();
+      const k = clean(mt.name); let m = um[k];
+      if (!m) { const hit = keys.find(x => x && k && (x.includes(k) || k.includes(x))); m = hit ? um[hit] : keys.length === 1 ? um[keys[0]] : null; }
+      if (!m) return;
+      const empty = !mt.map || !mt.map.image || (mt.map.image.width || 0) <= 1;
+      if (m.tex && empty) { const t = this.getTexture(m.tex); if (t) { mt.map = t; if (mt.color) mt.color.set('#ffffff'); } }
+      else if (m.color && mt.color && empty) mt.color.setRGB(m.color[0], m.color[1], m.color[2]);
+      if (m.normal && 'normalMap' in mt && !mt.normalMap) { const t = this.getTexture(m.normal); if (t) mt.normalMap = t; }
+      mt.needsUpdate = true;
+    },
     _manager(asset) {
       const THREE = T();
       const m = new THREE.LoadingManager();
@@ -618,7 +631,7 @@ function FizzEngineModule(Fizz) {
             if (o.isMesh) {
               o.castShadow = true; o.receiveShadow = true;
               const mats = Array.isArray(o.material) ? o.material : [o.material];
-              mats.forEach(mt => { if (mt && mt.map) mt.map.colorSpace = THREE.SRGBColorSpace; if (mt && 'shininess' in mt && mt.shininess > 60) mt.shininess = 30; });
+              mats.forEach(mt => { if (mt && asset.meta && asset.meta.unityMats) this._unityMat(asset, mt); if (mt && mt.map) mt.map.colorSpace = THREE.SRGBColorSpace; if (mt && 'shininess' in mt && mt.shininess > 60) mt.shininess = 30; });
             }
           });
           const box = new THREE.Box3().setFromObject(wrapper);
