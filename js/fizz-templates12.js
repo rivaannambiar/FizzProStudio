@@ -1485,7 +1485,15 @@ function buildAct3Intro(p, S, common) {
   B.box('Old Car', [X + 6, 0.8, 4], [4, 1.1, 1.9], '#6c757d'); B.box('Car Top', [X + 5.7, 1.6, 4], [2.2, 0.6, 1.7], '#6c757d');
   // your old house (faded turquoise)
   B.room('Old House', X - 5, X + 5, 12, 22, 0.1, 3, '#7fb5b0', { s: [{ c: X, w: 1.6, h: 2.3, b: 0 }, { c: X + 3, w: 1.6, h: 1.1, b: 1 }] }, { floor: '#a89070' });
-  B.box('Old Roof', [X, 3.9, 17], [11, 1.4, 11], '#3d5a58', null, { shape: 'ramp' });
+  // the same cyan house with the red roof… just old now: faded, boarded, the fence falling down
+  B.box('Old Upstairs', [X, 4.4, 17], [9.2, 2.8, 10], '#7fb5b0', null, { mr: { pattern: 'planks', tiling: 0.6 } });
+  B.box('Old Roof', [X, 7.2, 17], [10.2, 2.8, 10.9], '#8e4a43', null, { shape: 'pyramid', mr: { pattern: 'tiles', tiling: 0.4 } });
+  B.box('Broken Antenna', [X + 0.6, 9, 17], [0.06, 1.4, 0.06], '#868e96', null, { noCol: true, rot: [0, 0, 35] });
+  B.box('Old Roof Ledge', [X, 3.15, 17], [11.2, 0.15, 11.2], '#8e4a43', null, { noCol: true });
+  for (const r of [20, -20]) B.box('Boards', [X + 3, 1.65, 11.8], [1.9, 0.2, 0.06], '#7d6b57', null, { noCol: true, rot: [0, 0, r], mr: { pattern: 'planks' } });
+  for (const [x, r] of [[X - 7, 30], [X - 4, -55], [X + 5, 70], [X + 7.5, 20]]) B.box('Fallen Fence', [x, 0.15, 10.2], [2.5, 0.12, 0.9], '#cfc8b8', null, { noCol: true, rot: [0, r, 0], mr: { pattern: 'planks', tiling: 2 } });
+  B.box('Overgrown Grass', [X, 0.2, 9.5], [14, 0.4, 2], '#4f772d', null, { noCol: true, mr: { pattern: 'grass' } });
+  B.box('Rusty Mailbox', [X - 2.4, 1.1, 9.4], [0.35, 0.35, 0.6], '#7f5539', null, { rot: [0, 0, 15] });
   zone('home again', [X, 1, 13.5], [2, 2, 2]);
   B.obj('Old Couch', [MR('cube', '#6b8f71'), COL(), { type: 'Interactable', prompt: 'Lie down', range: 2.6 }, scr(couch)], { position: [X - 3, 0.55, 20.5], scale: [3, 0.8, 1] });
   B.obj('Old Photo', [MR('cube', '#ffe8c2'), COL(), { type: 'Popup', title: 'An old photo', text: 'You, age 13, holding a red ball, in front of this house. Across the street, small in the corner, a boy in a cap is waving from a window.', style: 'paper', prompt: 'Look' }], { position: [X - 4.75, 1.6, 17], scale: [0.05, 0.4, 0.55] });
@@ -2038,9 +2046,25 @@ function buildDream(p, S, common) {
   B.box('Roof Station', [-16, HH + 0.8, 12.5], [6, 0.6, 8], '#6c757d');
   B.obj('Roof Train Control', [MR('cube', '#ffd166', { style: 'shiny' }), COL(), { type: 'Interactable', prompt: 'Ride the train down', range: 2.6 }, scr(train, { to: 'hall' })], { position: [-13.4, HH + 1.8, 15.5], scale: [0.6, 1.4, 0.6] });
   B.box('Roof Sign', [0, HH + 1.6, 19.8], [6, 1.2, 0.2], '#ffd60a', null, { noCol: true, mr: { style: 'glow' } });
+  // ===== the outside: rooms sticking out on beams, the train track all the way round, a windmill on top =====
+  const OUT = (n, pos, size, col) => B.box(n, pos, size, col, null, { noCol: true, mr: { pattern: 'planks', tiling: 0.4 } });
+  OUT('Stuck-On Room', [-24, 13, -6], [8, 6, 9], '#4a78b5'); OUT('Stuck-On Roof', [-24, 17, -6], [8.6, 2, 9.6], '#6d4c41');
+  OUT('Stuck-On Room', [24.5, 9, 6], [9, 5, 8], '#e9c46a'); OUT('Stuck-On Roof', [24.5, 12.5, 6], [9.6, 2, 8.6], '#9b2226');
+  OUT('Stuck-On Room', [23, 19, -12], [6, 4, 6], '#c1121f'); OUT('Hanging Box', [-23, 6, 12], [5, 4, 5], '#7b2d3b');
+  for (const [x, z, h] of [[-27, -9.5, 10], [-21, -2.5, 10], [28.5, 3, 6.5], [21, 9, 6.5], [-23, 12, 4]]) B.box('Wooden Pole', [x, h / 2, z], [0.5, h, 0.5], '#6b4a2f', null, { noCol: true });
+  for (const [y, z] of [[19, -14], [21, -10]]) B.box('Beam', [21.5, y - 2, z], [4, 0.4, 0.4], '#6b4a2f', null, { noCol: true, rot: [0, 0, 35] });
+  // the train track: rails on poles, all the way round the outside
+  for (const [x, z, w, d] of [[0, -23, 48, 0.3], [0, 23, 48, 0.3], [-24, 0, 0.3, 46], [24, 0, 0.3, 46]]) { B.box('Track', [x, 18, z], [w, 0.25, d], '#495057', null, { noCol: true, mr: { style: 'metal' } }); B.box('Track Sleepers', [x, 17.8, z], [Math.max(w, 1.6), 0.15, Math.max(d, 1.6)], '#5d4037', null, { noCol: true, mr: { pattern: 'stripes', tiling: 0.3 } }); }
+  for (let i = -20; i <= 20; i += 10) for (const [x, z] of [[i, -23], [-24, i], [24, i]]) B.box('Track Pole', [x, 8.9, z], [0.35, 17.8, 0.35], '#6b4a2f', null, { noCol: true });
+  // the windmill on the roof
+  B.box('Windmill Tower', [-12, HH + 4, -12], [3, 7.5, 3], '#d4a373', null, { noCol: true, mr: { pattern: 'planks', tiling: 0.4 } }); B.box('Windmill Cap', [-12, HH + 8.6, -12], [3.6, 1.8, 3.6], '#9b2226', null, { shape: 'pyramid', noCol: true });
+  const hub = B.obj('Windmill Hub', [MR('cylinder', '#6b4a2f'), { type: 'Spinner', speed: 40 }], { position: [-12, HH + 7, -10.2], rotation: [90, 0, 0] });
+  for (const [x, z, sx, sz] of [[2, 0, 3.4, 0.7], [-2, 0, 3.4, 0.7], [0, 2, 0.7, 3.4], [0, -2, 0.7, 3.4]]) B.box('Windmill Blade', [x, 0, z], [sx, 0.12, sz], '#f1faee', null, { noCol: true, parent: hub, mr: { pattern: 'grid' } });
   // the little red tower (glide there from the roof!)
   B.box('Red Tower', [0, 7, 33], [9, 14, 9], '#9d0208', null, { mr: { pattern: 'bricks', tiling: 0.4 } });
   B.box('Tower Top', [0, 14.1, 33], [9.6, 0.2, 9.6], '#6d4c41');
+  // it hangs off a crane arm, like a box on a rope
+  B.box('Crane Arm', [0, HH - 1, 27], [0.6, 0.6, 15], '#6b4a2f', null, { noCol: true }); for (const [x, z] of [[-4.3, 29], [4.3, 29], [-4.3, 37], [4.3, 37]]) B.box('Chain', [x, (14.2 + HH - 1) / 2, z], [0.1, HH - 15.2, 0.1], '#adb5bd', null, { noCol: true, mr: { style: 'metal' } });
   ndoor('Red Door', [0, 15.9, 37.1], 180, '#e63946', { which: 'pantry', need: 'Red Key', scene: 'Nightmare Pantry', spawn: 'PantryReturn' });
   B.spot('PantryReturn', [0, 15.5, 31]);
   B.light('Tower Lamp', [0, 17, 33], 'point', '#ff8fa3', 1, 12);
