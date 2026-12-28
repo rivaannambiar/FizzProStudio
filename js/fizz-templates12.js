@@ -2821,7 +2821,7 @@ function buildDream(p, S, common) {
   B.light('Coil Lamp', [-6.5, 3.6, -3], 'point', '#ffd6a5', 0.8, 12);
   for (let i = 0; i < 3; i++) B.box('Old Crate', [-11, 0.4 + i * 0.8, -1 - (i % 2) * 0.3], [1, 0.8, 1], '#8d6e63', null, { mr: { pattern: 'planks' } });
   // the basement door (boarded, with a card reader), and the dark stairwell behind it
-  B.obj('BasementDoor', [MR('cube', '#c9a227', { pattern: 'planks' }), COL(), { type: 'Door', kind: 'swing', hinge: 'left', away: true, locked: true, openBy: 'none', sound: 'creak', lockedText: 'Boarded up, with a card reader.' }], { position: [0.5, 1.5, 1], scale: [2, 3, 0.2] });
+  B.obj('BasementDoor', [MR('cube', '#c9a227', { pattern: 'planks' }), COL(), { type: 'Door', kind: 'swing', hinge: 'left', away: true, locked: true, openBy: 'none', sound: 'creak', lockedText: 'Boarded up and locked. Pull the boards off with the CROWBAR (it cools down after 2 Nightmare rooms), then use the KEYCARD on the reader.' }], { position: [0.5, 1.5, 1], scale: [2, 3, 0.2] });
   dk('Silver Handle', [1.2, 1.4, 1.14], [0.25, 0.08, 0.06], '#ced4da', { mr: { style: 'metal' } }); dk('EXIT Sign', [0.5, 3.4, 1.12], [1.2, 0.35, 0.05], '#2dc653', { mr: { style: 'glow' } });
   B.obj('Basement Boards', [MR('cube', '#a0774f', { pattern: 'planks' }), COL(), { type: 'Interactable', prompt: 'Pry off the boards', range: 2.6 }, scr(boards)], { position: [0.5, 1.6, 1.25], scale: [2.4, 2.6, 0.12] });
   B.spot('BoardsGone', [-1.4, 0.2, 2.6]); B.box('Blocking Chair', [0.5, 0.45, 2], [0.6, 0.9, 0.6], '#6d4c41', null, { noCol: true, rot: [0, 0, 15] });
@@ -3440,6 +3440,23 @@ global round = 0
 global token = 0
 global protected = no
 global finalDone = no
+global fighting = no
+global hearts = 3
+
+function bossBar()
+    bar = "😠 GIANT "
+    for i in range(3 - hits)
+        bar = bar + "🟥"
+    end
+    for i in range(hits)
+        bar = bar + "⬛"
+    end
+    bar = bar + "     YOU "
+    for i in range(hearts)
+        bar = bar + "💚"
+    end
+    BossBar.text = bar
+end
 
 function objective(text)
     Objective.text = "🎯 " + text
@@ -3450,7 +3467,41 @@ when start
     playCutscene "The Giant Wakes"
 end
 when message "The Giant Wakes finished"
+    fighting = yes
+    bossBar()
     objective("He's HUGE. Jump onto the giant TOASTER: it pops you up to the green platforms!")
+    showMessage "⚠️ He throws crates! Watch for the RED CIRCLE and keep moving!", 4
+end
+
+# 📦 the Giant throws crates at you: a red circle shows where it will land
+every 3.2 seconds
+    if fighting and hits < 3
+        p = Player.position
+        DropWarning.goTo (p.x, p.y - 0.95, p.z)
+        say "HRRRAAH!", 1
+        wait 0.5
+        spawn("Falling Crate", (p.x, p.y + 11, p.z))
+        wait 1.4
+        DropWarning.goTo WarnAway.position
+    end
+end
+when message "crushed"
+    if fighting
+        hearts = hearts - 1
+        playSound "hurt"
+        shake 0.5, 0.5
+        if hearts <= 0
+            hearts = 3
+            fadeOut 0.4
+            wait 0.5
+            Player.goTo ArenaStart.position
+            fadeIn 0.6
+            showMessage "Knocked out! Back to the start. (The machines you used stay done.)", 3.5
+        else
+            showMessage "OUCH! A crate got you! Keep moving!", 2
+        end
+        bossBar()
+    end
 end
 when message "ladder down"
     playSound "thud"
@@ -3462,13 +3513,21 @@ when message "giant hit"
     playSound "boom"
     shake 0.5, 1
     broadcast "giant lower"
+    bossBar()
     if hits >= 3
+        fighting = no
+        DropWarning.goTo WarnAway.position
+        GlideRing1.goTo GlideSpot1.position
+        GlideRing2.goTo GlideSpot2.position
+        GlideRing3.goTo GlideSpot3.position
+        showMessage "💥 He's down! Follow the glowing rings: GLIDE (hold Space) to the little house on his back!", 5
         objective("He's down on one knee! Jump off the top and GLIDE to the little house on his back!")
     else
         objective("Hit him with the machines up top (" + hits + "/3)")
     end
 end
 when message "in back house"
+    BossBar.text = ""
     fadeOut 0.8
     wait 0.9
     Player.goTo HouseStart.position
@@ -3487,7 +3546,16 @@ function startRound()
     ProtectZone.goTo find("Protect" + round).position
     objective("Protect your younger self! (" + round + "/5)")
     YoungYou.glideTo find("Young" + round).position, 1.2
-    Gloom.glideTo find("Young" + round).position, 8
+    wait 1.2
+    Gloom.glideTo find("Young" + round).position, 9
+    for i in range(9)
+        if token != mine or protected
+            return
+        end
+        BossBar.text = "👻 The Gloom reaches him in " + (10 - i) + "…  stand on the GLOWING SPOT!"
+        wait 1
+    end
+    BossBar.text = ""
     if token == mine and not protected
         playSound "ghost"
         shake 0.3, 0.5
@@ -3503,6 +3571,7 @@ when message "protected"
         playSound "magic"
         burst "magic"
         Gloom.glideTo GloomAway.position, 0.05
+        BossBar.text = ""
         if round >= 5
             finalDone = yes
             showMessage "The Gloom shrinks… and fades away.", 3
@@ -3522,6 +3591,16 @@ when message "protected"
 end
 when message "green door"
     playCutscene "Waking Up"
+end
+`;
+const GI_CRATE = `# 📦 A crate the Giant threw.
+when start
+    wait 4
+    destroy me
+end
+when touch "Player"
+    broadcast "crushed"
+    destroy me
 end
 `;
 const GI_FIRE = `# 🎆 The firework launcher.
@@ -3771,14 +3850,20 @@ function buildGiant(p, S, common) {
   B.obj('Game Rules', [scr(story), scr(common.keeper)]);
   B.obj('Performance', [{ type: 'PerformanceBoost', maxLights: 5, drawDistance: 0, instancing: false, shadowDistance: 0, maxPixelRatio: 0 }]);
   B.ui('Objective', '🎯 …', 'top-left', { fontSize: 19 });
+  B.ui('BossBar', '', 'top-right', { fontSize: 22 });
   B.box('White Floor', [0, -0.5, -20], [400, 1, 400], '#f8f9fa');
+  B.obj('Falling Crate', [MR('cube', '#8d6e63', { pattern: 'planks' }), COL(), RB(5), scr(S('Thrown crate', GI_CRATE))], { position: [0, -40, 0], scale: [1.6, 1.6, 1.6] }).active = false;
+  B.obj('DropWarning', [MR('cylinder', '#ff1744', { style: 'glow', opacity: 0.7 })], { position: [0, -30, 0], scale: [2.4, 0.05, 2.4] });
+  B.spot('WarnAway', [0, -30, 0]); B.spot('ArenaStart', [0, 1.3, -18]);
+  for (let i = 1; i <= 3; i++) { B.obj('GlideRing' + i, [MR('cylinder', '#ffd60a', { style: 'glow', opacity: 0.55 })], { position: [0, -35 - i, 0], scale: [3, 0.15, 3], rotation: [90, 0, 0] }); B.spot('GlideSpot' + i, [0, 17.5 - i * 1.6, -50 - i * 4]); }
+  B.obj('Toaster Sign', [MR('cube', '#ffd60a', { style: 'glow' })], { position: [0, 5.4, -25.4], scale: [2.6, 0.7, 0.08] });
   // the little room you start in (its walls get torn away)
   const walls = [['Room Wall N', [0, 1.6, -3], [6, 3.2, 0.3]], ['Room Wall E', [3, 1.6, 0], [0.3, 3.2, 6]], ['Room Wall W', [-3, 1.6, 0], [0.3, 3.2, 6]], ['Room Wall S', [0, 1.6, 3], [6, 3.2, 0.3]], ['Room Roof', [0, 3.3, 0], [6.4, 0.2, 6.4]]];
   walls.forEach(([n, pos, sc], i) => { B.obj(n, [MR('cube', '#cdb4db', { pattern: 'stripes' }), COL()], { position: pos, scale: sc }); B.spot(n + ' Gone', [pos[0] * 30 + (i - 2) * 20, 60 + i * 10, pos[2] * 30 - 40]); });
   B.box('Room Window', [0, 1.8, -2.84], [1.6, 1.2, 0.05], '#9fd8ff', null, { noCol: true, mr: { opacity: 0.5 } });
   // THE GIANT, and the little house on his back
   const G = B.char('janitor', { name: 'Giant', color: GRIMSBY_COLOR, physics: false }, [0, 13.5, -70], 0);
-  G.transform.scale = [12, 12, 12]; G.components.push({ type: 'Accessory', kind: 'mustache', color: '#3d2b1f' }, scr(lower, { spot: 'GiantLow', talk: true }));
+  G.transform.scale = [12, 12, 12]; G.components.push({ type: 'Accessory', kind: 'mustache', color: '#3d2b1f' }, scr(lower, { spot: 'GiantLow', talk: true }), { type: 'Mover', motion: 'pendulum', angle: 5, axis: 'z', speed: 0.6 });
   for (let i = 1; i <= 3; i++) { B.spot('GiantLow' + i, [0, 13.5 - i * 3.2, -70 + i * 3]); B.spot('HouseLow' + i, [0, 24 - i * 4.6, -78 + i * 4.2]); }
   B.spot('GiantFace', [0, 23, -62]);
   const bh = B.box('BackHouse', [0, 24, -78], [5, 4, 5], '#e9c46a', [scr(lower, { spot: 'HouseLow', talk: false })], { mr: { pattern: 'bricks' } });
@@ -3823,6 +3908,7 @@ function buildGiant(p, S, common) {
   // ===== the white space: the shack, the green door =====
   const W = -300;
   B.spot('WhiteStart', [W, 1.3, 20]);
+  B.box('White Space Floor', [W, -0.5, 0], [90, 1, 90], '#ffffff');
   B.box('Shack', [W + 8, 1.6, 0], [4, 3.2, 4], '#a68a64', null, { mr: { pattern: 'planks' } });
   B.box('Shack Window', [W + 6, 1.8, 0], [0.1, 1, 1.4], '#9fd8ff', null, { noCol: true, mr: { opacity: 0.4 } });
   B.char('janitor', { name: 'Old Grimsby', color: GRIMSBY_COLOR, physics: false }, [W + 7.2, 1.0, -0.6], -90).transform.scale = [0.9, 0.8, 0.9];
