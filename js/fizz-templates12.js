@@ -2489,6 +2489,40 @@ when message "mart ladder"
     showMessage "A ladder slides down to the ledge with the BLUE DOOR!", 3
 end
 `;
+const DH_PARTY = `# 🎂 THE BIRTHDAY ROOM: put 4 cakes on the 4 plates and the giant present opens.
+global cakes = 0
+global partyDone = no
+when message "cake on"
+    cakes = cakes + 1
+    if cakes < 4 and not partyDone
+        showMessage "🎂 A cake on a plate… " + cakes + " of 4", 2
+    end
+    if cakes >= 4 and not partyDone
+        partyDone = yes
+        playSound "win"
+        showMessage "🎉 All 4 cakes! The giant present is coming down…", 3
+        PartyPresent.glideTo PresentDown.position, 2
+        wait 2.2
+        playSound "pop"
+        PartyPresent.hide
+        Party_Crown.goTo CrownSpot.position
+        showMessage "🎁 Inside the present: a golden PARTY CROWN!", 3
+    end
+end
+when message "cake off"
+    cakes = cakes - 1
+end
+when message "got crown"
+    showMessage "👑 You found the Birthday Room secret!", 3
+end
+`;
+const DH_EYES = `# 👀 Something under the blanket on the top bunk…
+every 3.2 seconds
+    hide
+    wait 0.15
+    show
+end
+`;
 const DH_DOOR = `# 🚪 A Nightmare door: goes into one of the Nightmare rooms. which = mart / pantry / class
 which = "mart"
 need = ""
@@ -2735,7 +2769,7 @@ function buildDream(p, S, common) {
   // outside walls, floor by floor
   const F0 = [{ c: -7, w: 1.6, h: 1.4, b: 1.2 }, { c: 0, w: 1.8, h: 2.8, b: 0 }, { c: 7, w: 2, h: 1.6, b: 1.1 }], B0 = [{ c: -6, w: 1.4, h: 1.2, b: 1.6 }, { c: 7, w: 1.4, h: 1.2, b: 1.6 }], W0 = [{ c: 5, w: 1.4, h: 1.2, b: 1.4 }], E0 = [{ c: -4, w: 1.6, h: 1.4, b: 1.2 }];
   const F1 = [{ c: -7, w: 1.5, h: 1.4, b: 1.1 }, { c: 7, w: 1.5, h: 1.4, b: 1.1 }], B1 = [{ c: -7, w: 1.4, h: 1.3, b: 1.4 }, { c: 7, w: 1.4, h: 1.3, b: 1.1 }], W1 = [{ c: -4, w: 1.4, h: 1.2, b: 1.5 }, { c: 6, w: 1.2, h: 1.2, b: 1.2 }], E1 = [{ c: -4, w: 1.5, h: 1.3, b: 1.1 }];
-  const F2 = [{ c: -7, w: 1.5, h: 1.4, b: 1.1 }, { c: 7, w: 1.5, h: 1.4, b: 1.1 }], B2 = [{ c: -7, w: 1.4, h: 1.3, b: 1.4 }, { c: 5, w: 1.4, h: 1.3, b: 1.4 }], W2 = [{ c: 5, w: 2, h: 1.8, b: 0.8 }, { c: -4, w: 1.4, h: 1.2, b: 1.4 }], E2 = [{ c: -4, w: 1.4, h: 1.2, b: 1.4 }];
+  const F2 = [{ c: -7, w: 1.5, h: 1.4, b: 1.1 }, { c: 7, w: 1.5, h: 1.4, b: 1.1 }], B2 = [{ c: -7, w: 1.4, h: 1.3, b: 1.4 }, { c: 5, w: 1.4, h: 1.3, b: 1.4 }], W2 = [{ c: 5, w: 2, h: 1.8, b: 0.8 }, { c: -4, w: 1.4, h: 1.2, b: 1.4 }], E2 = [{ c: -4, w: 1.4, h: 1.2, b: 1.4 }, { c: 5, w: 7.6, h: 4.2, b: 0 }];
   [[L0, F0, B0, W0, E0], [L1, F1, B1, W1, E1], [L2, F2, B2, W2, E2]].forEach(([y, f, b, w, e]) => { ow('x', X0, X1, ZF, y, f); ow('x', X0, X1, ZB, y, b); ow('z', ZB, ZF, X0, y, w); ow('z', ZB, ZF, X1, y, e); dk('Trim', [0, y + FH - 0.05, ZF + 0.2], [24.6, 0.18, 0.12], '#f1faee'); dk('Trim', [0, y + FH - 0.05, ZB - 0.2], [24.6, 0.18, 0.12], '#f1faee'); });
   for (const [x, z] of [[X0, ZF], [X1, ZF], [X0, ZB], [X1, ZB]]) dk('Corner Board', [x, 6.4, z], [0.4, 12.6, 0.4], '#f1faee');
   for (const h of [...F0, ...F1.map(o => Object.assign({ y: L1 }, o)), ...F2.map(o => Object.assign({ y: L2 }, o))]) if (h.b > 0) { const y = (h.y || L0) + h.b; dk('Window Frame', [h.c, y + h.h + 0.06, ZF + 0.2], [h.w + 0.3, 0.12, 0.1], '#f1faee'); dk('Window Frame', [h.c, y - 0.06, ZF + 0.2], [h.w + 0.3, 0.12, 0.1], '#f1faee'); }
@@ -2825,7 +2859,9 @@ function buildDream(p, S, common) {
   B.light('Passage Bulb', [-7, L1 + 3.4, 1.2], 'point', '#ff9e5e', 0.6, 7);
   // the tall crowbar room (two floors high): hot crowbar, the wardrobe climb, the red target, the ladder to the BLUE DOOR
   paper('x', X0, -3, ZB, 1, L1, '#4a3a6a', 'stripes', B1); paper('x', X0, -3, ZB, 1, L2, '#4a3a6a', 'stripes', B2);
-  B.box('Hot Table', [-5, L1 + 0.85, -3.5], [1.6, 0.1, 0.9], '#6d4c41'); B.box('Table Leg', [-5, L1 + 0.4, -3.5], [0.2, 0.8, 0.2], '#4e342e');
+  B.box('Hot Table', [-5, L1 + 0.85, -3.5], [1.6, 0.1, 0.9], '#6d4c41');
+  dk('Fuse Box', [-5, L1 + 1.6, -4.3], [1, 1.2, 0.3], '#495057', { mr: { style: 'metal' } }); dk('Fuse Spark', [-4.7, L1 + 1.9, -4.12], [0.15, 0.15, 0.05], '#ffd60a', { mr: { style: 'glow' } });
+  for (const [x, z, w, d] of [[-5, -2.4, 2.4, 0.08], [-6.25, -3.3, 0.08, 1.8], [-3.75, -3.3, 0.08, 1.8]]) B.box('Crowbar Fence', [x, L1 + 0.5, z], [w, 1, d], '#adb5bd', null, { mr: { pattern: 'grid', style: 'metal' } }); B.box('Table Leg', [-5, L1 + 0.4, -3.5], [0.2, 0.8, 0.2], '#4e342e');
   B.obj('Hot Crowbar', [MR('cube', '#ff4d00', { style: 'glow' }), COL(), { type: 'Interactable', prompt: 'Pick up the crowbar', range: 2.2 }, scr(crow)], { position: [-5, L1 + 0.95, -3.5], scale: [0.1, 0.08, 1] });
   B.light('Crowbar Glow', [-5, L1 + 1.6, -3.5], 'point', '#ff6b35', 0.8, 5);
   [[-4.6, 0.6], [-5.9, 1.2], [-7.2, 1.8], [-8.5, 2.4]].forEach(([x, h], i) => B.box(['Stool', 'Drawers', 'Shelf', 'Book Pile'][i], [x, L1 + h / 2, -7.6], [1.2, h, 1.2], ['#8d6e63', '#6d4c41', '#a1887f', '#e76f51'][i], null, { mr: { pattern: i === 1 ? 'planks' : 'none' } }));
@@ -2848,7 +2884,12 @@ function buildDream(p, S, common) {
   B.light('West Room Lamp', [-7.5, L2 + 3, -4.5], 'point', '#c8b6ff', 0.9, 14);
   // the kids' bedroom: put the toys where the painting shows → the cage opens → switch off the generator
   B.obj('Arrangement Painting', [MR('cube', '#ffe8c2'), COL(), { type: 'Popup', title: 'A painting of this room', text: 'In the painting: the TEDDY sits on the BED. The ROCKET stands on the DESK. The BALL is in the TOY BOX. Everything in its place.', style: 'paper', prompt: 'Look at the painting' }], { position: [2.5, L1 + 2.2, -8.75], scale: [1.6, 1.2, 0.06] });
-  B.box('Kid Bed', [9.5, L1 + 0.4, -6.6], [2, 0.6, 3.2], '#ffafcc'); dk('Kid Pillow', [9.5, L1 + 0.8, -7.8], [1.4, 0.2, 0.5], '#ffffff');
+  B.box('Kid Bed', [9.5, L1 + 0.4, -6.6], [2, 0.6, 3.2], '#ffafcc');
+  for (const [x, z] of [[8.6, -5.1], [10.4, -5.1], [8.6, -8.1], [10.4, -8.1]]) B.box('Bunk Post', [x, L1 + 1.4, z], [0.12, 2.6, 0.12], '#8a5a3c');
+  B.box('Top Bunk', [9.5, L1 + 2.0, -6.6], [2, 0.25, 3.2], '#8a5a3c'); dk('Top Blanket', [9.5, L1 + 2.25, -6.6], [1.9, 0.25, 2.6], '#3a86ff');
+  B.obj('Eyes Under Blanket', [MR('cube', '#ffffff', { style: 'glow' }), scr(S('Blinking eyes', DH_EYES))], { position: [9.5, L1 + 2.33, -5.35], scale: [0.5, 0.06, 0.05] });
+  B.obj('Skateboard', [MR('cube', '#e76f51', { pattern: 'stripes' }), COL(), RB(1), { type: 'Carryable', throwForce: 12, hold: 1.2, noisy: true }], { position: [3, L1 + 0.15, -1.5], scale: [0.3, 0.08, 1] });
+  for (const r of [18, -14]) dk('Window Boards', [11.82, L1 + 1.7, -4], [0.06, 0.22, 1.9], '#8a6338', { rot: [r, 0, 0], mr: { pattern: 'planks' } }); dk('Kid Pillow', [9.5, L1 + 0.8, -7.8], [1.4, 0.2, 0.5], '#ffffff');
   B.box('Kid Desk', [-1, L1 + 0.8, -7.5], [2, 0.1, 1.2], '#8a5a3c'); B.box('Desk Leg', [-1, L1 + 0.4, -7.5], [0.2, 0.8, 0.2], '#6d4c41');
   B.box('Toy Box', [10, L1 + 0.4, -0.8], [1.6, 0.6, 1.6], '#ffbe0b', null, { mr: { pattern: 'stripes' } });
   const plate = (pos) => B.obj('Toy Spot', [MR('cylinder', '#ffffff', { opacity: 0.5 }), COL(), { type: 'PressurePlate', minSize: 0.3, who: 'objects', message: 'toy on', offMessage: 'toy off', color: '#ffffff', onColor: '#3ddc84' }], { position: pos, scale: [0.8, 0.04, 0.8] });
@@ -2887,9 +2928,21 @@ function buildDream(p, S, common) {
   for (const [x, z, w, d] of [[0, -11.5, 29, 0.3], [0, 11.5, 29, 0.3], [-14.5, 0, 0.3, 23], [14.5, 0, 0.3, 23]]) for (const o of [-0.5, 0.5]) dk('Track', [x + (d > 1 ? o : 0), TY + 0.2, z + (w > 1 ? o : 0)], [w, 0.14, d], '#495057', { mr: { style: 'metal' } });
   for (const [x, z, w, d] of [[0, -11.5, 29, 1.6], [0, 11.5, 29, 1.6], [-14.5, 0, 1.6, 23], [14.5, 0, 1.6, 23]]) dk('Track Bed', [x, TY, z], [w, 0.15, d], '#5d4037', { mr: { pattern: 'planks', tiling: 1 } });
   for (let i = -14; i <= 14; i += 7) for (const [x, z] of [[i, -11.5], [i, 11.5], [-14.5, i * 0.8], [14.5, i * 0.8]]) dk('Track Pole', [x, TY / 2, z], [0.3, TY, 0.3], '#6b4a2f');
-  B.obj('TrainCar', [MR('cube', '#8ecae6', { style: 'shiny' })], { position: [-14.5, L2 + 0.9, 5], scale: [2, 1.6, 3.6] });
+  const car = B.obj('TrainCar', [], { position: [-14.5, L2 + 0.9, 5] });
+  const cp = (n, pos, size, col, x) => B.box(n, pos, size, col, null, Object.assign({ noCol: true, parent: car }, x || {}));
+  cp('Train Body', [0, -0.2, 0], [2, 1, 3.6], '#8ecae6', { mr: { style: 'shiny' } }); cp('Train Windows', [0, 0.55, 0.3], [2.02, 0.5, 2.6], '#caf0f8', { mr: { opacity: 0.6 } });
+  cp('Train Roof', [0, 0.9, 0], [2.1, 0.12, 3.7], '#ffffff'); cp('Train Cab', [0, 0.3, -1.45], [2, 1.2, 0.7], '#5fa8d3', { mr: { style: 'shiny' } });
+  cp('Train Light', [0, 0.1, -1.82], [0.4, 0.3, 0.05], '#fff3b0', { mr: { style: 'glow' } }); cp('Train Bench', [0, 0.05, 0.7], [1.6, 0.2, 0.5], '#ffd166');
+  cp('Train Lever', [0.5, 0.25, -1.2], [0.06, 0.4, 0.06], '#e63946', { rot: [25, 0, 0] });
+  for (const z of [-1.2, 1.2]) for (const x of [-1.02, 1.02]) cp('Train Wheel', [x, -0.75, z], [0.5, 0.12, 0.5], '#212529', { shape: 'cylinder', rot: [0, 0, 90] });
   B.spot('TrainHall', [-14.5, L2 + 0.9, 5]); B.spot('HallStation', [-9.8, L2 + 1.3, 5]);
   B.spot('TrainMid', [-14.5, L2 + 0.9, 11.5]); B.spot('TrainRoof', [-9.5, L3 + 1, 6.6]); B.spot('RoofStation', [-7, L3 + 1.2, 4.5]);
+  const sign = (txt, pos, rotY, col) => { dk('Station Sign', pos, [2.6, 0.6, 0.08], col, { rot: [0, rotY, 0] }); dk('Station Post', [pos[0], pos[1] - 0.9, pos[2]], [0.1, 1.2, 0.1], '#333', {}); };
+  sign('SLEEPY DEPOT', [-16, L2 + 2.4, 8], 90, '#3a86ff'); sign('WINDMILL STOP', [-11.8, L3 + 2.4, 8.6], 0, '#f0b84a'); sign('WATER TOWER', [16, L2 + 2.4, 3], 90, '#2dc653');
+  for (const [x, z] of [[16, 3], [-16, 8]]) dk('Platform Edge', [x + (x > 0 ? -0.9 : 0.9), L2 - 0.05, z], [0.25, 0.12, 4], '#ffd23f');
+  for (const [x, z, r] of [[14.5, -9, 0], [6, 11.5, 90], [-14.5, -6, 0]]) dk('Track Barrier', [x, L2 + 0.6, z], [1.8, 0.5, 0.12], '#e63946', { rot: [0, r, 0], mr: { pattern: 'stripes' } });
+  dk('Button Box', [-10.1, L2 + 1.1, 7.2], [0.4, 0.3, 0.4], '#495057'); dk('Red Button', [-10.1, L2 + 1.3, 7.2], [0.2, 0.1, 0.2], '#e63946', { shape: 'cylinder', mr: { style: 'glow' } }); dk('Button Cover', [-10.1, L2 + 1.45, 7.1], [0.34, 0.04, 0.34], '#caf0f8', { rot: [-50, 0, 0], mr: { opacity: 0.5 } });
+  dk('Control Lever', [-11.4, L2 + 1.3, 7.2], [0.08, 0.6, 0.08], '#e63946', { rot: [0, 0, 25] });
   B.shot('Shot Train', [-24, 12, 14]); B.shot('Shot Roof', [-20, 19, 16]);
   // ---------- THE ROOF: terraces, trees, tomato plants over the hatch, stacked floors, a windmill ----------
   B.box('Roof Station', [-9.5, L3 + 0.15, 6.2], [4.4, 0.3, 4.6], '#6c757d');
@@ -2900,7 +2953,34 @@ function buildDream(p, S, common) {
   B.tree([9, L3, 6], 4); B.tree([-10.5, L3, -7], 3.5); B.tree([10, L3, 1.5], 3);
   // ---------- THE TOP: wonky stacked floors in Angry Neighbour colours (teal, yellow, a red tower with a spire) ----------
   const stack = (n, pos, size, col, rot, pat) => B.box(n, pos, size, col, null, { rot, mr: { pattern: pat || 'planks', tiling: 0.5 } });
-  stack('Teal Floor', [0, L3 + 2.1, -2], [12, 4.2, 10], '#5ec4d8', [0, 4, 0]);
+  // ---------- 🎂 THE BIRTHDAY ROOM (inside the teal floor on the roof) ----------
+  B.room('Birthday Room', -6, 6, -7, 3, L3, 4.2, '#5ec4d8', { w: [{ c: -2, w: 1.5, h: 2.5, b: 0 }], n: [{ c: -3, w: 1.3, h: 1.3, b: 1.2 }, { c: 3, w: 1.3, h: 1.3, b: 1.2 }] }, { noFloor: true, wallX: { mr: { pattern: 'planks', tiling: 0.5 } } });
+  for (const [ax, a, b2, k, dir] of [['x', -6, 6, -7, 1], ['x', -6, 6, 3, -1], ['z', -7, 3, 6, -1]]) B.wall('Party Paper', ax, a, b2, k + dir * 0.2, L3, 4.2, 0.03, '#ffc8dd', [], { noCol: true, mr: { pattern: 'dots', tiling: 1.6 } });
+  B.box('Party Table', [0, L3 + 0.75, -2], [4.4, 0.1, 2], '#ffffff'); for (const [x, z] of [[-2, -2.8], [2, -2.8], [-2, -1.2], [2, -1.2]]) B.box('Table Leg', [x, L3 + 0.37, z], [0.12, 0.74, 0.12], '#adb5bd');
+  const cakePlate = pos => B.obj('Cake Plate', [MR('cylinder', '#ffffff', { opacity: 0.9 }), COL(), { type: 'PressurePlate', minSize: 0.25, who: 'objects', message: 'cake on', offMessage: 'cake off', color: '#ffffff', onColor: '#ffd23f' }], { position: pos, scale: [0.7, 0.04, 0.7] });
+  [[-1.5, -2.5], [1.5, -2.5], [-1.5, -1.5], [1.5, -1.5]].forEach(([x, z]) => cakePlate([x, L3 + 0.82, z]));
+  const cake = (pos) => B.obj('Cake', [MR('cylinder', '#ff8fab', { style: 'shiny' }), COL(), RB(1), { type: 'Carryable', throwForce: 6, hold: 1.2, noisy: false }], { position: pos, scale: [0.5, 0.35, 0.5] });
+  cake([-1.5, L3 + 1.05, -2.5]); cake([11, 0.4, -8.2]); cake([-6, L2 + 1.25, 8.2]); cake([16.2, L2 + 0.5, -6]);
+  for (const [x, z, r] of [[-3.2, -2, 90], [3.2, -2, -90], [0, -4, 0], [0, 0.2, 180]]) { B.box('Party Chair', [x, L3 + 0.45, z], [0.55, 0.9, 0.55], '#f0b84a', null, { rot: [0, r, 0] }); }
+  for (const [x, z] of [[-4.8, -6], [4.8, -6], [-4.8, 2], [4.8, 2]]) { dk('Mannequin', [x, L3 + 1.1, z], [0.45, 1.5, 0.35], '#efe6da', { mr: { style: 'shiny' } }); dk('Mannequin Head', [x, L3 + 2.05, z], [0.38, 0.42, 0.38], '#efe6da', { shape: 'sphere', mr: { style: 'shiny' } }); dk('Party Hat', [x, L3 + 2.45, z], [0.3, 0.4, 0.3], '#e63946', { shape: 'cone', mr: { pattern: 'stripes' } }); }
+  for (let i = 0; i < 6; i++) dk('Bunting', [-5 + i * 2, L3 + 3.9, -2], [0.5, 0.5, 0.05], ['#e63946', '#ffd23f', '#3a86ff', '#2dc653', '#ff8fab', '#9d86d6'][i], { shape: 'cone', rot: [180, 0, 0] });
+  const pres = B.obj('PartyPresent', [MR('cube', '#e63946', { style: 'shiny' })], { position: [0, L3 + 3.3, -2], scale: [1.6, 1.2, 1.6] });
+  B.box('Ribbon', [0, 0, 0], [1.05, 1.05, 0.15], '#ffd23f', null, { noCol: true, parent: pres }); B.box('Ribbon', [0, 0, 0], [0.15, 1.05, 1.05], '#ffd23f', null, { noCol: true, parent: pres });
+  dk('Present Rope', [0, L3 + 4.0, -2], [0.04, 0.3, 0.04], '#6b4a2f');
+  B.spot('PresentDown', [0, L3 + 1.5, -2]); B.spot('CrownSpot', [0, L3 + 1.1, -2]);
+  item('Party_Crown', 'Party Crown', 'cone', '#ffd23f', [0, -25, -2], [0.45, 0.35, 0.45], 'got crown', '👑');
+  B.obj('Party Rules', [scr(S('Birthday room', DH_PARTY))]);
+  B.light('Party Light', [0, L3 + 3.2, -4.5], 'point', '#ffd6e0', 1, 10);
+  for (const [x, z] of [[-4.5, 2.2], [3.5, -6.2]]) dk('Floor Party Hat', [x, L3 + 0.2, z], [0.3, 0.4, 0.3], '#3a86ff', { shape: 'cone', rot: [0, 0, 70] });
+  // a party hat by the pitching machines and in the train room: hints that a cake is near
+  dk('Floor Party Hat', [10.2, 0.2, -7.6], [0.3, 0.4, 0.3], '#e63946', { shape: 'cone', rot: [0, 0, 70] });
+  // ---------- 🖼️ THE SECRET PHOTO ROOM stuck on the east side: break the window, glide in ----------
+  B.room('Photo Room', 14.3, 18.1, -7.3, -2.7, L2, 3.4, '#76b39d', { n: [{ c: 16.2, w: 1.6, h: 1.6, b: 0.8 }] }, { floor: '#7a5230', wallX: { mr: { pattern: 'planks', tiling: 0.5 } } });
+  B.obj('Photo Room Window', [MR('cube', '#9fd8ff', { opacity: 0.4 }), COL(), { type: 'Breakable', strength: 2, pieces: 10, sound: 'glassbreak', loud: 1 }], { position: [16.2, L2 + 1.6, -2.7], scale: [1.6, 1.6, 0.05] });
+  dk('Photo Room Roof', [16.2, L2 + 3.9, -5], [4.6, 1.2, 5.2], '#7c4333', { shape: 'gable' });
+  dk('Wooden Beam', [16.2, L2 / 2, -5], [0.35, L2, 0.35], '#6b4a2f'); dk('Wooden Beam', [13.3, L2 - 1.4, -5], [3.4, 0.3, 0.3], '#6b4a2f', { rot: [0, 0, 35] });
+  B.obj('Family Photo', [MR('cube', '#ffe8c2'), COL(), { type: 'Popup', title: 'A family photo', text: 'Mr. Grimsby, much younger, with his wife, a little girl and a little boy in a cap. Everyone is smiling. On the back: "Our best summer."', style: 'paper', prompt: 'Look' }], { position: [17.9, L2 + 1.7, -5], scale: [0.05, 0.6, 0.8] });
+  B.light('Photo Room Lamp', [16.2, L2 + 2.8, -5], 'point', '#ffe1b0', 0.7, 6);
   stack('Yellow Floor', [0.5, L3 + 6.3, -2.6], [8, 4.2, 7], '#f0b84a', [0, -6, 0]);
   stack('Top Room', [2.6, L3 + 9.9, -3.2], [3.4, 3, 3.4], '#e17055', [0, 12, 2]);
   dk('Top Spire', [2.75, L3 + 12.6, -3.2], [3.6, 2.6, 3.6], '#a5281c', { shape: 'cone', rot: [0, 12, 4] }); dk('Weather Vane', [2.95, L3 + 14.4, -3.2], [0.06, 1.2, 0.06], '#333');
@@ -2914,6 +2994,8 @@ function buildDream(p, S, common) {
   B.box('Leaning Tower', [-8.5, L3 + 2.4, 5.6], [4, 4.8, 4], '#e17055', null, { rot: [0, 8, -5], mr: { pattern: 'planks', tiling: 0.5 } });
   dk('Leaning Spire', [-8.75, L3 + 6.4, 5.6], [4.4, 3.4, 4.4], '#a5281c', { shape: 'cone', rot: [0, 8, -7] }); dk('Tower Flag', [-8.6, L3 + 8.7, 5.6], [0.7, 0.4, 0.03], '#ffd23f', { rot: [0, 0, -7] });
   dk('Tower Window', [-8.4, L3 + 2.8, 7.62], [1.2, 1.3, 0.06], '#9fd8ff', { rot: [0, 8, -5], mr: { opacity: 0.6 } });
+  for (const [x, z, h] of [[12.35, 6, 12.6], [-12.35, -7.5, 12.6], [7, -9.35, 8.5]]) dk('Outside Pipe', [x, h / 2, z], [0.3, h, 0.3], '#868e96', { shape: 'cylinder', mr: { style: 'metal' } });
+  dk('Tire Swing', [-0.8, L3 + 9.4, -4.4], [0.9, 0.25, 0.9], '#212529', { shape: 'cylinder', rot: [80, 0, 20] }); dk('Swing Rope', [-0.9, L3 + 10.3, -4.4], [0.04, 1.6, 0.04], '#c9a227', { rot: [0, 0, 12] });
   B.box('Crooked Chimney', [9.5, L3 + 1.6, -6.8], [1.2, 3.2, 1.2], '#a8574a', null, { rot: [0, 0, 9], mr: { pattern: 'bricks' } });
   dk('Satellite Dish', [-10.8, L3 + 0.9, -3], [1.4, 1.4, 0.25], '#dfe6e9', { shape: 'sphere', rot: [30, 40, 0] });
   // the windmill on top
@@ -2923,8 +3005,6 @@ function buildDream(p, S, common) {
   // rooms that stick out of the sides at funny angles, held up by beams and scaffolding
   dk('Stuck-On Room', [-16, L3 + 1.9, -4], [4, 3.4, 5], '#9d86d6', { rot: [0, -8, 6], mr: { pattern: 'planks', tiling: 0.5 } }); dk('Stuck-On Roof', [-16.2, L3 + 4.1, -4], [4.6, 1.2, 5.6], '#7c4333', { shape: 'gable', rot: [0, -8, 6] });
   for (const z of [-6, -2]) dk('Wooden Beam', [-14, L3 - 0.6, z], [4.4, 0.3, 0.3], '#6b4a2f', { rot: [0, 0, -35] });
-  dk('Stuck-On Room', [16.2, L2 + 2, -5], [4, 3.6, 4.6], '#76b39d', { rot: [0, 10, -5], mr: { pattern: 'planks', tiling: 0.5 } }); dk('Stuck-On Roof', [16.4, L2 + 4.4, -5], [4.6, 1.2, 5.2], '#7c4333', { shape: 'gable', rot: [0, 10, -5] });
-  dk('Wooden Beam', [16.2, L2 / 2, -5], [0.35, L2, 0.35], '#6b4a2f');
   const scaf = (x0, z0, x1, z1, h) => { for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) dk('Scaffold Pole', [x, h / 2, z], [0.15, h, 0.15], '#adb5bd', { mr: { style: 'metal' } }); for (let y = 2; y < h; y += 2.2) { dk('Scaffold Plank', [(x0 + x1) / 2, y, (z0 + z1) / 2], [Math.abs(x1 - x0) + 0.3, 0.1, Math.abs(z1 - z0) + 0.3], '#c79a5a', { mr: { pattern: 'planks' } }); dk('Scaffold Brace', [x1, y - 1.1, (z0 + z1) / 2], [0.08, 0.08, Math.hypot(z1 - z0, 2.2)], '#adb5bd', { rot: [Math.atan2(2.2, z1 - z0) * 57.3, 0, 0] }); } };
   scaf(14.6, 2, 17.6, 6, 12); scaf(-17.8, 3, -15.2, 7, 8.4);
   dk('Plank Bridge', [-14.2, L3 + 0.1, 0.5], [4.6, 0.12, 1.2], '#c79a5a', { rot: [0, 0, 8], mr: { pattern: 'planks' } });
@@ -2961,7 +3041,9 @@ function buildDream(p, S, common) {
   for (const z of [-8.5, 2.5]) dk('Loop Leg', [22.3, 2, z], [0.3, 4, 0.3], '#adb5bd', { mr: { style: 'metal' } });
   dk('Loop Base', [22.3, 0.15, -3], [3, 0.3, 12], '#6c757d');
   // ---------- THE LITTLE RED TOWER behind the house (glide there from the top of the stacked floors!) ----------
-  B.box('Red Tower', [0, 6.5, -22], [7, 13, 7], '#9d0208', null, { mr: { pattern: 'bricks', tiling: 0.6 } });
+  B.box('Red Tower', [0, 10.5, -22], [7, 5, 7], '#9d0208', null, { mr: { pattern: 'planks', tiling: 0.6 } });
+  for (const x of [-3, 3]) { dk('Hanging Beam', [x, 10.6, -14.2], [0.35, 0.35, 10.6], '#6b4a2f', { rot: [-20, 0, 0] }); dk('Hanging Chain', [x, 12, -22], [0.08, 2, 0.08], '#495057'); }
+  dk('Hanging Beam', [0, 13.4, -15.4], [0.35, 0.35, 12.5], '#6b4a2f', { rot: [8, 0, 0] });
   B.box('Tower Top', [0, 13.1, -22], [7.6, 0.2, 7.6], '#6d4c41');
   B.box('Tower Hut', [0, 15, -24.3], [3.6, 3.8, 2.6], '#6d4c41', null, { mr: { pattern: 'planks' } }); dk('Hut Roof', [0, 17.4, -24.3], [4, 1.2, 3], '#3e2723', { shape: 'gable' });
   ndoor('Red Door', [0, 14.9, -22.95], 0, '#e63946', { which: 'pantry', need: 'Red Key', scene: 'Nightmare Pantry', spawn: 'PantryReturn' });
