@@ -367,6 +367,12 @@ app.commandLine.appendSwitch('enable-zero-copy');
 app.commandLine.appendSwitch('force_high_performance_gpu');
 app.commandLine.appendSwitch('enable-features', 'Vulkan,CanvasOopRasterization');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// keep games running when their window is covered or in the background (two game windows on one computer used to fall
+// 20-30 seconds out of step in online games, because Windows paused the covered one)
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 // big projects (lots of models, textures and sounds): let a game use much more memory than a browser tab would
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=8192');
 try {

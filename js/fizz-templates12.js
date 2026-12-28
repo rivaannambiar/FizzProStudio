@@ -634,20 +634,23 @@ when message "game start"
     end
 end
 
-# ---------- the clock: Grimsby's computer counts, everyone sees it ----------
+# ---------- the clock: 8 minutes of REAL time from the start (a paused window catches up by itself) ----------
+global endAt = 0
+when message "game start"
+    endAt = realSeconds() + 480
+end
 every 1 seconds
-    if gameOn and meGrimsby
-        timeLeft = timeLeft - 1
-        setOnline "timeLeft", timeLeft
-        if timeLeft <= 0
-            gameOn = no
-            sendOnline "grimsby wins", 0
-            win "Time's up! The kids never got through the red door."
-        end
-    end
     if gameOn
-        t = getOnline("timeLeft")
-        if t != nothing
+        t = floor(endAt - realSeconds())
+        if t <= 0
+            t = 0
+            if meGrimsby
+                gameOn = no
+                sendOnline "grimsby wins", 0
+                win "Time's up! The kids never got through the red door."
+            end
+        end
+        if t >= 0
             mins = floor(t / 60)
             secs = t - mins * 60
             pad = ""

@@ -1886,7 +1886,18 @@ function FizzKit2Module(Fizz) {
     net.meta = keep ? keep.meta : {}; net.offset = keep ? keep.offset : 0; if (keep) { net.name = keep.name; net.color = keep.color; }
     net.room = cfg.path.split('/').pop();
     const base = cfg.url + '/' + cfg.path;
-    net.put = (path, val) => fetch(base + '/' + path + '.json', { method: val === null ? 'DELETE' : 'PUT', body: val === null ? undefined : JSON.stringify(val), keepalive: true }).catch(() => fail());
+    // one write per path at a time; while one is on its way, only the NEWEST value waits behind it (older ones are skipped).
+    // Before, every position update queued up, so on a slow connection (or two game windows on one computer) players
+    // saw each other further and further behind, up to half a minute
+    const busy = new Map();
+    const send = (path, val) => fetch(base + '/' + path + '.json', { method: val === null ? 'DELETE' : 'PUT', body: val === null ? undefined : JSON.stringify(val), keepalive: val === null }).catch(() => fail());
+    net.put = (path, val) => {
+      if (val === null) { busy.delete(path); return send(path, null); }
+      const slot = busy.get(path);
+      if (slot) { slot.next = val; slot.has = true; return Promise.resolve(); }
+      const run = v => { const sl = { has: false, next: null }; busy.set(path, sl); return send(path, v).finally(() => { if (busy.get(path) !== sl) return; busy.delete(path); if (sl.has) run(sl.next); }); };
+      return run(val);
+    };
     net.post = (path, val) => fetch(base + '/' + path + '.json', { method: 'POST', body: JSON.stringify(val) }).catch(() => fail());
     const fail = () => { if (!net.warned) { net.warned = true; rt.log('Multiplayer could not reach Firebase. If you are inside a preview, export the game or open Fizz Studio from your computer. Also check the database URL and that its rules allow reading and writing.', 'warn'); } };
     try {
@@ -2165,6 +2176,8 @@ function FizzKit2Module(Fizz) {
     def('myName,playerName', () => rt.net ? rt.net.name : 'Player', { global: true });
     def('setMyName', (ctx, t, a, n) => { const v = txt(a, 0, 'setMyName', 'a name', n).slice(0, 24); if (rt.net) rt.net.name = v; try { localStorage.setItem('fizz-net-name', v); } catch (e) { /* */ } }, { global: true });
     def('isOnline,connected', () => !!(rt.net && rt.net.ok), { global: true });
+    // ⏰ the real clock in seconds (keeps going even while the game window is paused or hidden)
+    def('realSeconds,clockSeconds', () => Date.now() / 1000, { global: true });
     // 🎭 how others see me online: a character look ("kid", "janitor"…), a color and a size
     def('setMyLook', (ctx, t, a) => { if (!rt.net) return; rt.net.meta = rt.net.meta || {}; rt.net.meta.avatar = a[0] === undefined ? '' : L.toText(a[0]); if (a[1] !== undefined) rt.net.meta.color = L.toText(a[1]); if (a[2] !== undefined) rt.net.meta.scale = +a[2] || 1; rt.net.lastKey = ''; }, { global: true });
     // 👋 the name of the closest other player (in this scene), if they're within the distance; "" if nobody
