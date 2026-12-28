@@ -1,7 +1,7 @@
 {
  "api": 1,
- "version": "b34a916a5c87b178",
- "built": 1798461670581,
+ "version": "9ad431392cd599d0",
+ "built": 1798462462663,
  "files": {
   "index.html": "5b738d8792874c508a517afb3dda4bc07a1872fd",
   "play.html": "3682bab19b193eda667f9c6d17fb03fd0eed9494",
@@ -14,7 +14,7 @@
   "js/fizz-auth.js": "d3312038c58bffa1b83e57053f0a9167a432e0ae",
   "js/fizz-desktop.js": "d21e723be627e10c36758fda9f8eb570eb406100",
   "js/fizz-docs-data.js": "bda20c12938ccc6b8a18d8fc08baa6b42e39c688",
-  "js/fizz-editor.js": "48312aaf4c0c55e12690916d12038d6915a2711f",
+  "js/fizz-editor.js": "70bf8707e21a10830884ce68bde255aaed3bb97d",
   "js/fizz-engine.js": "5f085e5fd3ac8112f9303eb11227003bfb3cb2fe",
   "js/fizz-kit.js": "7c708749568ecedbc2f18aea63b2e8e5fa28c14f",
   "js/fizz-kit10.js": "a9e78a28c9f3d64c3769fab291fad2af0fdb36ac",

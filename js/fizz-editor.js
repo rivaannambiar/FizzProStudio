@@ -737,12 +737,12 @@ function duplicateSelected() {
   const many = multiIds().filter(id => { const x = byId(id); return !(x.parent && multiIds().includes(x.parent)); });
   if (many.length > 1) {
     const made = [];
-    for (const id of many) { const copies = cloneSubtree(id); copies[0].name = uniqueName(copies[0].name); const p = copies[0].transform.position; copies[0].transform.position = [p[0] + 1, p[1], p[2] + 1]; scene().objects.push(...copies); for (const c of copies) buildNode(c); for (const c of copies) linkNode(c); made.push(copies[0].id); }
+    for (const id of many) { const copies = cloneSubtree(id); copies[0].name = uniqueName(copies[0].name); const p = copies[0].transform.position; copies[0].transform.position = p.slice(); scene().objects.push(...copies); for (const c of copies) buildNode(c); for (const c of copies) linkNode(c); made.push(copies[0].id); }
     S.multi = made; select(made[made.length - 1], true); commit(); toast('Duplicated ' + made.length + ' things'); return;
   }
   const copies = cloneSubtree(S.sel);
   copies[0].name = uniqueName(copies[0].name);
-  const p = copies[0].transform.position; copies[0].transform.position = [p[0] + 1, p[1], p[2] + 1];
+  const p = copies[0].transform.position; copies[0].transform.position = p.slice();
   const idx = objs().indexOf(byId(S.sel));
   scene().objects.splice(idx + 1, 0, ...copies);
   for (const c of copies) buildNode(c);
