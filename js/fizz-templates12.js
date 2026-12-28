@@ -2446,8 +2446,12 @@ when message "magnet off"
     showMessage "The giant magnet shuts down! Everything stuck to it falls off… including a GREEN KEY.", 5
     StuckKey.hide
     GreenKey.glideTo GreenKeyDrop.position, 1
-    for name in ["Stuck Pan", "Stuck Kettle", "Stuck Radio", "Stuck Bin"]
-        find(name).glideTo find(name).position - (0, 7.5, 0), 1
+    for name in ["Stuck Pan", "Stuck Kettle", "Stuck Bin"]
+        thing = find(name)
+        if thing != nothing
+            p = thing.position
+            thing.glideTo (p.x, 0.35, p.z + 0.6), 1
+        end
     end
 end
 when message "basement check"
