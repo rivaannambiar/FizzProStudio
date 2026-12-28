@@ -369,7 +369,11 @@ function FizzKit6Module(Fizz) {
     const refresh = async () => {
       let rooms = {};
       try { rooms = await (await fetch(lobbyBase(rt) + '.json')).json() || {}; } catch (e) { list.innerHTML = ''; list.append(mk('small', '', 'Couldn\'t reach the game server.')); return; }
-      const t = K6.now(rt), open = Object.entries(rooms).filter(([, r]) => r && r.pub && !r.started && t - (r.t || 0) < 15000 && (r.n || 0) < (r.max || 99));
+      // a room is alive while its "still here" time keeps changing. Watched with this computer's own clock, so
+      // players whose computer clocks disagree (even by minutes) still see each other's rooms
+      const seen = S(rt).roomSeen || (S(rt).roomSeen = {}), t = K6.now(rt), lt = Date.now();
+      const alive = (cd, r) => { const v = seen[cd]; if (!v || v.t !== r.t) { const first = !v; seen[cd] = { t: r.t, at: lt }; return first ? Math.abs(t - (r.t || 0)) < 120000 : true; } return lt - v.at < 9000; };
+      const open = Object.entries(rooms).filter(([cd, r]) => r && r.pub && !r.started && alive(cd, r) && (r.n || 0) < (r.max || 99));
       list.innerHTML = '';
       if (!open.length) list.append(mk('small', '', 'No public rooms right now. Make one!'));
       for (const [cd, r] of open) list.append(mk('div', 'r', mk('b', '', r.name || 'Room'), mk('small', '', `${r.n || 1}/${r.max} players`), btn('Join', () => need() && joinRoom(rt, cd), 'blue')));
@@ -395,7 +399,7 @@ function FizzKit6Module(Fizz) {
     p.inRoom = true; p.room = code; p.pub = o.pub; p.handledStart = null;
     n.meta = { j: K6.now(rt), ready: false, role: null };
     try { const v = localStorage.getItem('fizz-net-name'); if (v) n.name = v; } catch (e) { /* */ }
-    if (o.host) fetch(lobbyBase(rt) + '/' + code + '.json', { method: 'PUT', body: JSON.stringify({ name: n.name + '\'s room', pub: !!o.pub, max: c.maxPlayers, n: 1, started: false, t: K6.now(rt) }) }).catch(() => {});
+    if (o.host) fetch(lobbyBase(rt) + '/' + code + '.json', { method: 'PUT', body: JSON.stringify({ name: n.name + '\'s room', pub: !!o.pub, max: c.maxPlayers, n: 1, started: false, t: { '.sv': 'timestamp' } }) }).catch(() => {});
     roomView(rt);
   }
   function leaveRoom(rt) {
@@ -446,7 +450,8 @@ function FizzKit6Module(Fizz) {
       if (S(rt).lobby !== L2 || L2.view !== 'room' || !rt.net) return;
       const pl = roomPlayers(rt), sig = JSON.stringify(pl.map(x => [x.id, x.name, x.m.role, x.m.ready]));
       if (sig !== L2.sig) { L2.sig = sig; draw(); }
-      if (pl[0] && pl[0].me) fetch(lobbyBase(rt) + '/' + p.room + '.json', { method: 'PATCH', body: JSON.stringify({ n: pl.length, t: K6.now(rt) }) }).catch(() => {});
+      // everyone in the room keeps it alive (not only the first player: their window may be in the background)
+      L2.beat = (L2.beat || 0) + 1; if (pl[0] && pl[0].me || L2.beat % 3 === 0) fetch(lobbyBase(rt) + '/' + p.room + '.json', { method: 'PATCH', body: JSON.stringify({ n: pl.length, t: { '.sv': 'timestamp' } }) }).catch(() => {});
     }, 700);
   }
   function startProblem(rt, c, pl) {
@@ -469,11 +474,16 @@ function FizzKit6Module(Fizz) {
   }
   // everyone (host included) notices the start signal and counts down together
   function lobbyTick(rt) {
-    const s = S(rt), p = P(rt); if (!s.lobby || !rt.net || !p.inRoom) return;
-    const st = K.netGet(rt, '__start');
+    const s = S(rt), p = P(rt); if (!s.lobby || !rt.net || !p.inRoom || !rt.net.ok) return;
+    let st = K.netGet(rt, '__start');
+    // is this start signal new? Watched here (not by comparing clocks): a signal that was already in the room when we
+    // came in is an old game, unless its time says it's happening right now
+    const room = p.room || '';
+    if (p.startRoom !== room) { p.startRoom = room; p.prevStartN = st && typeof st === 'object' ? st.n : null; if (st && typeof st === 'object' && Math.abs(K6.now(rt) - st.at) > 20000) p.handledStart = st.n; }
     if (!st || typeof st !== 'object' || p.handledStart === st.n) return;
-    if (K6.now(rt) - st.at > 20000) return; // an old game in this room
     p.handledStart = st.n;
+    // the shared start time looks far off on this computer (a wrong clock): just count down from now
+    if (Math.abs(st.at - K6.now(rt)) > 8000) st = Object.assign({}, st, { at: K6.now(rt) + 3000 });
     if (st.roles && st.roles[rt.net.id] !== undefined) K6.setRole(rt, st.roles[rt.net.id], true);
     countdown(rt, s.lobby.c, st);
   }

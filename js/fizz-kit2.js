@@ -1944,13 +1944,16 @@ function FizzKit2Module(Fizz) {
       const key = JSON.stringify([st.x, st.y, st.z, st.r, st.s, st.m, st.name]);
       if (key !== n.lastKey || Date.now() - (n.lastSent || 0) > 2500) { n.lastKey = key; n.lastSent = Date.now(); n.put('players/' + n.id, st); }
     }
-    // events from others
+    // events from others. What was already there when we connected is old news; this doesn't compare clocks
+    // (computers whose clocks are 30 s apart used to throw each other's messages away)
+    if (n.ok && !n.evPrimed) { n.evPrimed = true; for (const k of Object.keys(n.tree.events || {})) n.lastEvents.add(k); n.chatSeen = n.chatSeen || new Set(); for (const k of Object.keys(n.tree.chat || {})) n.chatSeen.add(k); }
+    if (!n.evPrimed) return;
     const evs = n.tree.events || {};
     for (const k of Object.keys(evs)) {
       if (n.lastEvents.has(k)) continue;
       n.lastEvents.add(k);
       const ev = evs[k];
-      if (!ev || ev.from === n.id || ev.t < n.joined - 2000) continue;
+      if (!ev || ev.from === n.id) continue;
       rt.vm.broadcast(ev.name, ev.data);
     }
     // other players
@@ -2045,7 +2048,7 @@ function FizzKit2Module(Fizz) {
   function chatTick(rt) {
     const k = rt.kit, n = rt.net; if (!k.chatBox || !n) return;
     const chat = n.tree.chat || {};
-    for (const key of Object.keys(chat)) { if (n.chatSeen.has(key)) continue; n.chatSeen.add(key); const msg = chat[key]; if (!msg || msg.from === n.id || msg.t < n.joined - 1000) continue; showChat(rt, msg, false); }
+    for (const key of Object.keys(chat)) { if (n.chatSeen.has(key)) continue; n.chatSeen.add(key); const msg = chat[key]; if (!msg || msg.from === n.id) continue; showChat(rt, msg, false); }
     const now = performance.now();
     for (const x of k.chatMsgs) x.m.style.opacity = now - x.t > 12000 && !k.chatInput ? '0' : '1';
   }
