@@ -935,6 +935,7 @@ function objectMenu(o) {
     { label: 'Add child', icon: 'plus', submenu: addMenuItems(o.id) },
     ...(isModelObj(o) && cutBoxOf(o) ? [{ label: 'Cut out what\'s in the Cut Box', icon: 'model', desc: 'Turns everything inside the red box into its own object', action: () => cutBoxApply(o) }] : []),
     ...(isModelObj(o) && String(U.comp(o, 'MeshRenderer').model).includes('::') ? [{ label: 'Undo all cuts', icon: 'undo', desc: 'Put the model back together', action: () => undoCuts(o) }] : []),
+    ...(isModelObj(o) && window.Fizz.ModelEdit && Fizz.ModelEdit.canEdit(o) ? [{ label: 'Edit parts (Blender-style)…', icon: 'model', desc: 'Click, paint or box-select bits of the model to delete or separate them', action: () => Fizz.ModelEdit.open(o) }] : []),
     ...(isModelObj(o) ? [{ label: 'Add a Cut Box', icon: 'cube', desc: 'Cut a door or any piece out of a solid model', action: () => cutBoxStart(o) }] : []),
     ...(window.Fizz.Tools4 && !S.playing ? Fizz.Tools4.menuFor(o) : []),
     ...(window.Fizz.Tools3 && !S.playing ? Fizz.Tools3.menuFor(o) : []),
@@ -1005,9 +1006,9 @@ async function cutBoxApply(o, forceStyle) {
   const style = forceStyle || await modal('How should it cut?', 'Slice: cuts straight through everything inside the red box, walls too, so you get a clean hole. Grab: takes whole pieces that are mostly inside the box (best when the door is already a separate shape).', [{ label: 'Cancel', value: null }, { label: 'Grab whole pieces', value: 'b' }, { label: 'Slice through', value: 's', primary: true }]);
   if (!style) return;
   const mr = U.comp(o, 'MeshRenderer'); const [base, spec0] = String(mr.model).split('::');
-  const p = cb.transform.position.map(Number), sc = cb.transform.scale.map(v => Math.abs(+v) || 1);
+  const p = cb.transform.position.map(Number), sc = cb.transform.scale.map(v => Math.abs(+v) || 1), rot = (cb.transform.rotation || [0, 0, 0]).map(v => +v || 0);
   const r3 = v => Math.round(v * 1000) / 1000;
-  const tok = style + '(' + [p[0] - sc[0] / 2, p[1] - sc[1] / 2, p[2] - sc[2] / 2, p[0] + sc[0] / 2, p[1] + sc[1] / 2, p[2] + sc[2] / 2].map(r3).join(' ') + ')';
+  const tok = style + '(' + [p[0] - sc[0] / 2, p[1] - sc[1] / 2, p[2] - sc[2] / 2, p[0] + sc[0] / 2, p[1] + sc[1] / 2, p[2] + sc[2] / 2].map(r3).join(' ') + (rot.some(v => v) ? ' ' + rot.map(r3).join(' ') : '') + ')';
   const prev = spec0 && spec0[0] === '-' ? spec0.slice(1) : '';
   // the new piece comes from the model as it is now, so earlier cuts stay out of it
   const pieceId = base + '::' + tok + (prev ? '!' + prev : '');

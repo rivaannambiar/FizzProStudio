@@ -400,7 +400,18 @@ function FizzEngineModule(Fizz) {
     },
     /** spec "p" = only that piece (centred on itself); spec "-p1,p2" = the model without those pieces. */
     /** Parses a cut token "b(x1 y1 z1 x2 y2 z2)" (grab whole pieces) or "s(…)" (slice through), in model space. */
-    _cutBox(tok) { const m = /^([bs])\(([^)]*)\)$/.exec(tok); if (!m) return null; const v = m[2].trim().split(/\s+/).map(Number); if (v.length !== 6 || v.some(isNaN)) return null; const THREE = T(); const bx = new THREE.Box3(new THREE.Vector3(v[0], v[1], v[2]), new THREE.Vector3(v[3], v[4], v[5])); bx.slice = m[1] === 's'; return bx; },
+    _cutBox(tok) {
+      const m = /^([bs])\(([^)]*)\)$/.exec(tok); if (!m) return null; const v = m[2].trim().split(/\s+/).map(Number); if ((v.length !== 6 && v.length !== 9) || v.some(isNaN)) return null;
+      const THREE = T(); const bx = new THREE.Box3(new THREE.Vector3(v[0], v[1], v[2]), new THREE.Vector3(v[3], v[4], v[5])); bx.slice = m[1] === 's';
+      // optional turn (degrees, like the Cut Box's rotation): points are turned back into the box's own frame before testing
+      if (v.length === 9 && (v[6] || v[7] || v[8])) {
+        const D = Math.PI / 180, ctr = bx.getCenter(new THREE.Vector3());
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(v[6] * D, v[7] * D, v[8] * D, 'YXZ')).invert();
+        bx.toBox = p => p.sub(ctr).applyQuaternion(q).add(ctr);
+      }
+      return bx;
+    },
+    _inCut(bx, p) { if (bx.toBox) p = bx.toBox(p.clone()); return bx.containsPoint(p); },
     /** Which triangles a "grab" cut takes: whole connected pieces mostly inside the box; if none, the triangles inside it. Map(mesh -> Set of first-index). */
     _boxPick(meshes, bx) {
       const THREE = T(), pick = new Map(), loose = new Map();
@@ -417,14 +428,17 @@ function FizzEngineModule(Fizz) {
         const isle = new Map(), inside = [];
         for (let i = 0; i + 2 < n; i += 3) {
           a.fromBufferAttribute(pos, at(i)).applyMatrix4(mw); b.fromBufferAttribute(pos, at(i + 1)).applyMatrix4(mw); c.fromBufferAttribute(pos, at(i + 2)).applyMatrix4(mw);
-          const inb = bx.containsPoint(a.add(b).add(c).multiplyScalar(1 / 3)); if (inb) inside.push(i);
-          const r = find(at(i)); const s = isle.get(r) || { t: 0, in: 0, tris: [] }; s.t++; if (inb) s.in++; s.tris.push(i); isle.set(r, s);
+          const all = this._inCut(bx, a) && this._inCut(bx, b) && this._inCut(bx, c);
+          const inb = all || this._inCut(bx, v.copy(a).add(b).add(c).multiplyScalar(1 / 3)); if (inb) inside.push(i);
+          const r = find(at(i)); const s = isle.get(r) || { t: 0, in: 0, tris: [], all: [] }; s.t++; if (inb) s.in++; if (all) s.all.push(i); s.tris.push(i); isle.set(r, s);
         }
         const set = new Set();
-        for (const s of isle.values()) if (s.in / s.t >= 0.5) s.tris.forEach(i => set.add(i));
+        // whole pieces that are mostly inside, plus any bit lying fully inside the box (door parts joined to the wall or frame)
+        for (const s of isle.values()) { if (s.in / s.t >= 0.5) s.tris.forEach(i => set.add(i)); else s.all.forEach(i => set.add(i)); }
         if (set.size) any = true;
         pick.set(mesh, set); loose.set(mesh, new Set(inside));
       }
+      // if nothing at all qualified, take the triangles whose middle is inside
       return any ? pick : loose;
     },
     /** Keeps the triangles (by first index) that keep(i) says yes to. Returns false if none are left. */
@@ -455,7 +469,7 @@ function FizzEngineModule(Fizz) {
       const outA = {}; names.forEach(k => { outA[k] = []; });
       const newGroups = []; let tris = 0;
       const lo = [bx.min.x, bx.min.y, bx.min.z], hi = [bx.max.x, bx.max.y, bx.max.z];
-      const vert = i => { const w = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mw); const d = {}; names.forEach(k => { const A = src.attributes[k], r = []; for (let j = 0; j < A.itemSize; j++) r.push(A.getComponent(i, j)); d[k] = r; }); return { w: [w.x, w.y, w.z], d }; };
+      const vert = i => { const w = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mw); if (bx.toBox) bx.toBox(w); const d = {}; names.forEach(k => { const A = src.attributes[k], r = []; for (let j = 0; j < A.itemSize; j++) r.push(A.getComponent(i, j)); d[k] = r; }); return { w: [w.x, w.y, w.z], d }; };
       const lerp = (p, q, t) => { const d = {}; names.forEach(k => { d[k] = p.d[k].map((v, j) => v + (q.d[k][j] - v) * t); }); return { w: p.w.map((v, j) => v + (q.w[j] - v) * t), d }; };
       // keep the side of plane (axis, val) where sign*(x-val) >= 0
       const clip = (poly, ax, val, sign) => {
@@ -536,17 +550,18 @@ function FizzEngineModule(Fizz) {
     _indexSets(c, toks) {
       const want = new Map();
       for (const tok of toks) for (const t of tok.split('+')) {
-        const mm = /^([im])\(([^|)]*)\|([^)]*)\)$/.exec(t.trim()); if (!mm) continue;
+        const mm = /^([imf])\(([^|)]*)\|([^)]*)\)$/.exec(t.trim()); if (!mm) continue;
         const mesh = this.nodeAt(c, mm[2]); if (!mesh || !mesh.isMesh) continue;
-        const ids = mm[3].split(',').map(Number).filter(x => !isNaN(x));
         const set = want.get(mesh) || new Set();
+        if (mm[1] === 'f') { for (const r of mm[3].split(',')) { const [x, y] = r.split('-').map(Number); if (isNaN(x)) continue; for (let t2 = x; t2 <= (isNaN(y) ? x : y); t2++) set.add(t2 * 3); } want.set(mesh, set); continue; }
+        const ids = mm[3].split(',').map(Number).filter(x => !isNaN(x));
         if (mm[1] === 'i') { const isl = this._islandsOf(mesh); for (const id of ids) (isl[id] || []).forEach(x => set.add(x)); }
         else { const g = mesh.geometry, n = g.index ? g.index.count : g.attributes.position.count; const groups = g.groups && g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }]; for (const gr of groups) if (ids.includes(gr.materialIndex)) for (let i = gr.start; i + 2 < gr.start + gr.count; i += 3) set.add(i); }
         want.set(mesh, set);
       }
       return want;
     },
-    _isIdx(tok) { return /^[im]\(/.test(tok); },
+    _isIdx(tok) { return /^[imf]\(/.test(tok); },
     /** spec "-t1,t2,…" = the model with those cuts taken out (in order); spec "t" or "t!t1,t2" = only piece t, after the earlier cuts t1,t2. Tokens: a part path, b(box), s(box), i(path|pieces) or m(path|materials); "a+b" joins pieces. */
     derivePart(tpl, spec) {
       const THREE = T();
