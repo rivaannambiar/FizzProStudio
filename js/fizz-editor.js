@@ -2885,7 +2885,7 @@ function exportGame() {
 const TOOL_GROUPS = [
   ['Characters & art', ['Character Maker', 'Monster Maker', 'Weapon maker', 'Boss maker', 'Paint (2D art)', 'Workshop (3D builder)', 'Animation editor', 'Sound Lab']],
   ['Story & screens', ['Cutscene editor', 'Dialogue editor', 'UI screens', 'UI layout']],
-  ['Levels', ['Level painter (2D)', 'Level Maker', 'Add terrain', 'Fence & wall tool', 'Level check']],
+  ['Levels', ['City generator', 'Level painter (2D)', 'Level Maker', 'Add terrain', 'Fence & wall tool', 'Level check']],
   ['Code', ['Recipe builder']],
   ['Test', ['Play full screen', 'Play in a new tab', 'Play from the camera spot', 'Test on phone', 'Chaos Monkeys']],
   ['Share & online', ['Publish online', 'Embed on a website', 'Community', 'Co-op editing', 'Account & sign-in']],

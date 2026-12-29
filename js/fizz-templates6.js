@@ -52,6 +52,48 @@ game2D('Slingshot Smash', 'slingshot', { type: 'Slingshot' }, '#8fd8ff', 'Drag b
 game2D('Pulse Dash', 'pulsedash', { type: 'PulseDash' }, '#14141f', 'A full rhythm-dash game: 8 ways to move (Cube, Rocket, Ball, Saucer, Wave, Robot, Spider, Swing), every orb, pad and portal, click buffering, practice mode with checkpoints, 12 ready-made levels, a level editor with share codes and a bot that checks your levels. Change your jump keys in Settings.');
 game2D('Cube Dash', 'cubedash', { type: 'CubeDash' }, '#3b2fc9', 'Your cube runs by itself: tap or hold to jump over spikes, onto blocks, off jump pads and through jump rings. Attempts, progress bar, best %. Draw your own levels with letters.', 'chase');
 
+/* 🏙 a generated city to explore */
+if (Fizz.Kit19) TP.list.push({ id: 'cityexplorer', name: 'City Explorer', tag: '3D', blurb: 'A whole city that is different every time you change the seed: every building has its own design. Find the 12 stars hidden on the pavements while cars stop for you and people stroll by. Open Tools › City generator to add your own models to it.', build: () => {
+  const p = project('City Explorer'), s = scene(p, 'City', { sky: 'day', fog: true, fogDensity: 0.0008, ambient: 1.1, music: 'happy' }), obj = (n, comps, t) => { const o = Fizz.newObject(n, comps, t || {}); s.objects.push(o); return o; };
+  const star = script(p, 'Star', `# A star: it jumps to a random spot on a pavement when the city is ready
+when message "city ready"
+    p = randomPavement()
+    goTo p.x, p.y + 1.2, p.z
+end
+
+when update
+    turn 0, 2, 0
+end
+
+when touch "Player"
+    playSound "coin"
+    broadcast "star"
+    destroy
+end
+`), game = script(p, 'Game', `# Counts the stars
+stars = 0
+
+when message "star"
+    stars = stars + 1
+    showMessage "{stars} of 12 stars! ⭐", 1.5
+    if stars == 12
+        win "You found every star in the city!"
+    end
+end
+
+# Press N for a whole new city!
+when key pressed "n"
+    makeCity random(1, 99999)
+end
+`);
+  obj('Sun', [{ type: 'Light', kind: 'sun', color: '#fff4e0', brightness: 1.3, shadows: true }], { position: [0, 60, 0], rotation: [50, 35, 0] });
+  obj('City', [{ type: 'CityGen', seed: 'star city', style: 'candy', size: 220 }], {});
+  obj('Game', [scr(game)], {});
+  obj('Player', [{ type: 'PlayerController', view: 'third', walkSpeed: 6, runSpeed: 11, jumpHeight: 1.6, cameraDistance: 6.5 }], { position: [0, 2, 0] }).tag = 'Player';
+  for (let i = 0; i < 12; i++) obj('Star ' + (i + 1), [{ type: 'MeshRenderer', shape: 'star', color: '#ffd23f', style: 'toon', low: true }, { type: 'Collider', trigger: true }, scr(star)], { position: [i * 3 - 16, 40, 0], scale: [0.9, 0.9, 0.9] });
+  return p;
+} });
+
 /* =================================================================
  * Starter kits: the Bubble Post systems in a small world
  * ================================================================= */
