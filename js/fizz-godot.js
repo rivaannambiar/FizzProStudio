@@ -648,5 +648,23 @@ G.fromFileList = function (list) {
   for (const f of list) { const p = f.webkitRelativePath || f.name; if (/(^|\/)(\.godot|\.git)\//.test(p)) continue; files.set(p, { bytes: async () => new Uint8Array(await f.arrayBuffer()), text: () => f.text() }); }
   return files;
 };
+/** From dropped files: [{ path, file }]. Loose Godot files without project.godot get a pretend one. */
+G.fromPairs = function (pairs) {
+  const files = new Map();
+  for (const { path, file } of pairs) { if (/(^|\/)(\.godot|\.git)\//.test(path)) continue; files.set(path, { bytes: async () => new Uint8Array(await file.arrayBuffer()), text: () => file.text() }); }
+  if (![...files.keys()].some(k => /(^|\/)project\.godot$/.test(k))) {
+    const paths = [...files.keys()], tscn = paths.find(k => /\.tscn$/.test(k)) || '';
+    // put the pretend project.godot in the folder that holds everything
+    const parts = paths.map(k => k.split('/').slice(0, -1)); let common = parts[0] || [];
+    for (const pp of parts) { let i = 0; while (i < common.length && pp[i] === common[i]) i++; common = common.slice(0, i); }
+    const dir = common.length ? common.join('/') + '/' : '';
+    const name = (tscn.split('/').pop() || 'Godot scene').replace(/\.tscn$/, '');
+    const main = tscn ? 'res://' + tscn.slice(dir.length) : '';
+    const txt = '[application]\nconfig/name="' + name.replace(/"/g, '') + '"\nrun/main_scene="' + main + '"\n';
+    files.set(dir + 'project.godot', { bytes: async () => new TextEncoder().encode(txt), text: async () => txt });
+  }
+  return files;
+};
+G.looksGodot = names => names.some(n => /(^|\/)project\.godot$|\.(tscn|tres|gd|godot)$/i.test(n));
 G.isGodotZip = zip => Object.keys(zip.files).some(n => /(^|\/)project\.godot$/.test(n));
 })(typeof window !== 'undefined' ? window : globalThis);

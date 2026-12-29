@@ -5,9 +5,10 @@ let seed = 1; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7ffffff
 const pick = a => a[Math.floor(rnd() * a.length)];
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 // which pieces each mode uses, by difficulty (1 easy .. 6 hardest)
+let curSpeed = 1; const SPACING = () => Math.round(PD.SPEEDS[curSpeed] * 0.484);
 const MENU = {
-  cube: d => [['spikes', ri(1, Math.min(3, 1 + Math.floor(d / 2)))], ['smalls', ri(1, 3)], ['step', ri(1, 2), d > 2 ? 1 : 0], ['stairs', ri(2, 3)], ['plat', ri(2, 3), d > 1 ? 1 : 0], ['padup', ri(3, 4)], ['orbpit', ri(4, 6 + d), pick(d > 2 ? ['oy', 'or', 'op'] : ['oy'])], ['orbchain', ri(2, 2 + d), pick(['oy', 'op'])], ['pinkhop', ri(2, 3)]].concat(d > 2 ? [['flipcave', ri(8, 14)], ['blackdrop', 0], ['dashline', ri(5, 9)]] : []),
-  rocket: d => [['pillars', ri(3, 5), Math.min(2, Math.floor(d / 2))], ['tunnel', ri(10, 18), Math.min(3, d - 1)]],
+  cube: d => [['spikes', ri(1, Math.min(3, 1 + Math.floor(d / 2)))], ['smalls', ri(1, 3)], ['step', ri(1, 2), d > 2 ? 1 : 0], ['stairs', ri(2, 3)], ['plat', ri(2, 3), d > 1 ? 1 : 0], ['padup', ri(3, 4)], ['orbpit', ri(4, 6 + d), pick(d > 2 ? ['oy', 'or', 'op'] : ['oy'])], ['orbchain', ri(2, Math.min(5, 2 + Math.floor(d / 2))), 'oy', SPACING()]].concat(d > 2 ? [['pinkhop', ri(2, 3)], ['flipcave', ri(8, 14)], ['blackdrop', 0], ['dashline', ri(5, 9)]] : []),
+  rocket: d => [['pillars', ri(3, 5), Math.min(2, Math.floor((d - 1) / 2))], ['tunnel', ri(10, 18), Math.min(3, d - 1)]],
   ball: d => [['alt', ri(3, 6), Math.min(2, Math.floor(d / 2))], ['altblocks', ri(2, 4)]],
   saucer: d => [['walls', ri(3, 5), d]],
   wave: d => [['zig', ri(3, 6), Math.min(3, d)]],
@@ -16,25 +17,64 @@ const MENU = {
   swing: d => [['swingcols', ri(3, 5), Math.min(2, Math.floor(d / 2))]]
 };
 function make(cfg) {
-  seed = cfg.seed;
+  seed = cfg.seed; curSpeed = cfg.speed === undefined ? 1 : cfg.speed;
   const every = [0, 18, 15, 13, 11, 9, 8][cfg.diff];
   const segs = [['run', 8]];
   let state = null, x = 8; const path = []; const hist = [];
   const width = sg => PD.PAT[sg[0]](0, sg[1], sg[2]).w;
   const tryAdd = (sg, force) => {
+    force = force || sg[0] === 'run' || sg[0] === 'portal' || sg[0] === 'speed' || sg[0] === 'mini';
     const test = segs.concat([sg, ['run', 6]]);
     const lvl = PD.build({ objs: PD.fromRecipe(test), mode: cfg.start || 'cube', speed: cfg.speed, end: x + 200 });
     const until = x + width(sg) - 1.2 - PD.SPEEDS[4] * every / 240;
-    const prevState = state || PD.newRun(lvl); const res = PD.solve(lvl, { from: state || undefined, untilX: until, every, budget: 4e5 });
+    const res = PD.solve(lvl, { from: state || undefined, untilX: until, every, budget: 4e5 });
     if (!res.ok) return false;
+    if (!force && !fair(lvl, state || PD.newRun(lvl), res.path, until, x)) return false;
     hist.push({ n: segs.length, x, state, p: path.length });
-    segs.push(sg); x += width(sg); state = res.end; path.push(...res.path); if (process.env.DBG) { const rr = PD.replay(lvl, { path, every }); if (Math.abs(rr.ps[0].x - state.ps[0].x) > 1e-6 || Math.abs(rr.ps[0].y - state.ps[0].y) > 1e-6 || rr.dead) { console.error('MISMATCH after', JSON.stringify(sg), rr.ps[0].x, rr.ps[0].y, rr.dead, state.ps[0].x, state.ps[0].y); const pre = PD.replay(lvl, { path: path.slice(0, path.length - res.path.length), every }); console.error('prev state replay', JSON.stringify(Object.assign({}, pre.ps[0], { used: [...pre.ps[0].used] })), pre.hold); console.error('prev state stored', JSON.stringify(Object.assign({}, prevState.ps[0], { used: [...prevState.ps[0].used] })), prevState.hold); process.exit(1); } } return true;
+    segs.push(sg); x += width(sg); state = res.end; path.push(...res.path); return true;
   };
+  // Is this piece fair? 1) every press / let-go still works a bit early and a bit late (you can recover after)
+  // 2) using an orb you fly through never kills you for sure (no trap orbs)
+  function fair(lvl, S0, path, until, x0) {
+    const canFinish = r => { const j = PD.solveJob(lvl, { from: r, untilX: until, every }); const out = j.run(1.5e5); return !!(out && out.ok); };
+    const states = []; { let r = PD.clone(S0), prev = !!r.hold; for (let k = 0; k < path.length; k++) { states.push(PD.clone(r)); const h = !!path[k]; for (let i = 0; i < every; i++) PD.step(r, lvl, { hold: h, press: h && !prev && i === 0 }); prev = h; r.hold = h; } states.push(r); }
+    const run = (from, chunks) => { const r = PD.clone(states[from]); let prev = !!r.hold; for (const h of chunks) { for (let i = 0; i < every; i++) { PD.step(r, lvl, { hold: !!h, press: !!h && !prev && i === 0 }); if (r.dead) return null; } prev = !!h; r.hold = !!h; } return r; };
+    // timing windows: shift a press (keeping how long it's held) or a let-go, and see which shifts still work
+    const tryPath = (p2, from, upto) => { const r = run(from, p2.slice(from, upto)); return !!r && canFinish(r); };
+    const window = (k, isPress) => {
+      let end = k; while (end < path.length && !!path[end] === !!path[k]) end++;
+      const okAt = o => {
+        const p2 = path.slice();
+        if (isPress) { const L = end - k; for (let q = k; q < end; q++) p2[q] = path[k - 1] === undefined ? (S0.hold ? 1 : 0) : path[k - 1]; for (let q = k + o; q < k + o + L; q++) if (q >= 0 && q < p2.length) p2[q] = path[k]; }
+        else { if (o < 0) for (let q = k + o; q < k; q++) { if (q < 0) return false; p2[q] = path[k]; } else for (let q = k; q < k + o; q++) if (q < p2.length) p2[q] = path[k - 1]; }
+        const from = Math.max(0, k + Math.min(0, o) - 1), upto = Math.min(p2.length, Math.max(end, k + o + (end - k)) + 2);
+        return tryPath(p2, from, upto);
+      };
+      let n = 1; for (let o = -1; o >= -3 && okAt(o); o--) n++; if (n < 2) for (let o = 1; o <= 2 && okAt(o); o++) n++;
+      return n;
+    };
+    for (let k = 0; k < path.length; k++) {
+      const before = k === 0 ? !!S0.hold : !!path[k - 1]; if (!!path[k] === before) continue;
+      if (window(k, !before) < 2) return false;
+    }
+    const orbs = lvl.objs.filter(o => PD.KINDS[o.k].orb && o.x >= x0 - 1);
+    for (const o of orbs) {
+      let r = PD.clone(S0), prev = !!r.hold, hit = null;
+      outer: for (let k = 0; k < path.length; k++) { const h = !!path[k]; for (let i = 0; i < every; i++) { const p = r.ps[0], s = PD.size(p), dx = o.cx - (p.x + s / 2), dy = o.cy - (p.y + s / 2), R = 0.55 + s / 2; if (dx * dx + dy * dy <= R * R && !p.used.has(o.id)) { hit = PD.clone(r); break outer; } PD.step(r, lvl, { hold: h, press: h && !prev && i === 0 }); } prev = h; r.hold = h; }
+      if (!hit) continue;
+      hit.hold = false; let dead = false;
+      for (let i = 0; i < every; i++) { PD.step(hit, lvl, { hold: true, press: i === 0 }); if (hit.dead) { dead = true; break; } }
+      hit.hold = true;
+      if (dead || !canFinish(hit)) return false;
+    }
+    return true;
+  }
   for (const sec of cfg.sections) {
     const [mode, len, extra] = sec;
+    if (extra && extra.speed !== undefined) curSpeed = extra.speed;
     if (extra && extra.speed !== undefined) tryAdd(['speed', extra.speed]) || (tryAdd(['run', 3]), tryAdd(['speed', extra.speed])) || console.error('speed portal failed');
-    if (extra && extra.mini !== undefined) tryAdd(['mini', extra.mini]) || (tryAdd(['run', 3]), tryAdd(['mini', extra.mini])) || console.error('mini failed');
-    if (mode !== (segs.mode || cfg.start || 'cube')) { if (!tryAdd(['portal', mode])) { tryAdd(['run', 3]); if (!tryAdd(['portal', mode])) throw new Error(cfg.name + ': portal ' + mode); } segs.mode = mode; }
+    if (extra && extra.mini !== undefined) (tryAdd(['mini', extra.mini]) || (tryAdd(['run', 3]), tryAdd(['mini', extra.mini])) || console.error('mini failed')) && tryAdd(['run', 4 + curSpeed]);
+    if (mode !== (segs.mode || cfg.start || 'cube')) { { let ok = false; for (let t = 0; t < 25 && !ok; t++) { ok = tryAdd(['portal', mode]) || (tryAdd(['run', 2 + t % 3]) && tryAdd(['portal', mode])); if (!ok) { let k = ri(1, 3); while (k-- && hist.length > 2) { const h = hist.pop(); segs.length = h.n; x = h.x; state = h.state; path.length = h.p; } } } if (!ok) throw new Error(cfg.name + ': portal ' + mode); } segs.mode = mode; tryAdd(['run', 5 + curSpeed]); }
     const end = x + len * (+process.env.SCALE || 2);
     let fails = 0, backs = 0;
     while (x < end) {
@@ -75,5 +115,5 @@ const LEVELS = [
 ];
 const only = process.argv[2];
 const out = [];
-for (const L of LEVELS) { if (only && L.name !== only) continue; const t = Date.now(); out.push(make(L)); console.error('  took', ((Date.now() - t) / 1000).toFixed(1) + 's'); }
+for (const L of LEVELS) { if (only && L.name !== only) continue; const t = Date.now(); let lv = null; for (let k = 0; k < 6 && !lv; k++) { try { lv = make(Object.assign({}, L, { seed: L.seed + k * 1000 })); } catch (e) { console.error('  retry', L.name, e.message); } } if (!lv) throw new Error('gave up on ' + L.name); out.push(lv); console.error('  took', ((Date.now() - t) / 1000).toFixed(1) + 's'); }
 console.log(JSON.stringify(out));

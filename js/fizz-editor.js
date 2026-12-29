@@ -2633,6 +2633,18 @@ async function loadJSZip() {
   await new Promise((res, rej) => { const s = document.createElement('script'); const me = [...document.scripts].find(x => /fizz-editor\.js/.test(x.src)); s.src = me ? me.src.replace(/fizz-editor\.js.*$/, 'vendor/jszip.min.js') : 'js/vendor/jszip.min.js'; s.onload = res; s.onerror = () => rej(new Error('Couldn\'t load the unzipper')); document.head.appendChild(s); });
 }
 async function isGodotZipFile(file) { try { await loadJSZip(); const zip = await window.JSZip.loadAsync(await file.arrayBuffer()); file._zip = zip; return Fizz.Godot && Fizz.Godot.isGodotZip(zip); } catch (e) { return false; } }
+/** Dropped folders / files: read every file inside, then import as Godot if it is a Godot project. */
+async function dropGodot(entries, flat) {
+  const pairs = [];
+  const readDir = dir => new Promise(res => { const r = dir.createReader(), all = []; const more = () => r.readEntries(list => { if (!list.length) return res(all); all.push(...list); more(); }, () => res(all)); more(); });
+  const walk = async en => {
+    if (en.isFile) { const f = await new Promise(res => en.file(res, () => res(null))); if (f) pairs.push({ path: en.fullPath.replace(/^\//, ''), file: f }); }
+    else if (en.isDirectory && !/^(\.godot|\.git|\.import|node_modules)$/.test(en.name)) for (const c of await readDir(en)) await walk(c);
+  };
+  try { if (entries.length) for (const en of entries) await walk(en); else flat.forEach(f => pairs.push({ path: f.name, file: f })); } catch (e) { flat.forEach(f => pairs.push({ path: f.name, file: f })); }
+  if (!Fizz.Godot.looksGodot(pairs.map(p => p.path))) { const zips = pairs.filter(p => /\.zip$/i.test(p.path)); return importFiles(zips.length ? zips.map(p => p.file) : pairs.map(p => p.file)); }
+  importGodot(Fizz.Godot.fromPairs(pairs));
+}
 /** Godot 4 project (a .zip, or files picked as a folder) -> a new Fizz project. */
 async function importGodot(src) {
   if (!Fizz.Godot) return toast('The Godot importer didn\'t load.', true);
@@ -2640,6 +2652,7 @@ async function importGodot(src) {
   try {
     let files;
     if (src instanceof File || (src && src.name && src.arrayBuffer)) { await loadJSZip(); const zip = src._zip || await window.JSZip.loadAsync(await src.arrayBuffer()); files = await Fizz.Godot.fromZip(zip); }
+    else if (src instanceof Map) files = src;
     else files = Fizz.Godot.fromFileList(src);
     try { Fizz.Godot.checkOpts = { commands: D.commandNames().concat(kitCommandNames(), ['moveBackward', 'turnLeft', 'turnRight', 'glideBy', 'follow', 'clone', 'stop', 'freeze', 'log', 'teleport', 'scaleTo', 'gameOver', 'sound', 'music', 'message', 'think']), values: D.valueNames() }; } catch (e) { Fizz.Godot.checkOpts = null; }
     const r = await Fizz.Godot.importFiles(files, t => log({ kind: 'info', text: t }));
@@ -2906,13 +2919,18 @@ function wire() {
   { const gi = $('#godot-import'); if (gi) gi.addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value = ''; if (fs.length) { const zip = fs.find(f => /\.zip$/i.test(f.name)); importGodot(zip && fs.length === 1 ? zip : fs); } }); }
   $('#file-import').addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value = ''; if (fs.length) importFiles(fs); });
   let dragDepth = 0, dropEl = null;
-  window.addEventListener('dragenter', e => { if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return; dragDepth++; if (!dropEl) { dropEl = h('div', { class: 'drop-overlay', text: 'Drop to import into your project' }); document.body.appendChild(dropEl); } });
+  window.addEventListener('dragenter', e => { if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return; dragDepth++; if (!dropEl) { dropEl = h('div', { class: 'drop-overlay', text: 'Drop to import into your project (Godot folders and .zips work too)' }); document.body.appendChild(dropEl); } });
   window.addEventListener('dragleave', () => { if (--dragDepth <= 0 && dropEl) { dropEl.remove(); dropEl = null; dragDepth = 0; } });
   window.addEventListener('dragover', e => { if (Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault(); });
   window.addEventListener('drop', e => {
     if (dropEl) { dropEl.remove(); dropEl = null; } dragDepth = 0;
     if (!e.dataTransfer.files || !e.dataTransfer.files.length) return;
-    e.preventDefault(); importFiles(Array.from(e.dataTransfer.files));
+    e.preventDefault();
+    // a Godot folder or Godot files: read folders too
+    const entries = Array.from(e.dataTransfer.items || []).map(it => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+    const flat = Array.from(e.dataTransfer.files);
+    if (Fizz.Godot && (entries.some(en => en.isDirectory) || Fizz.Godot.looksGodot(flat.map(f => f.name)))) { dropGodot(entries, flat); return; }
+    importFiles(flat);
   });
   window.addEventListener('keydown', onKey);
   window.addEventListener('beforeunload', () => { if (S.dirty) autosave(); });
