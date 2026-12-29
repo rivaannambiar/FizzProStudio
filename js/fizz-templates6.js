@@ -49,6 +49,7 @@ function game2D(name, id, comp, sky, blurb, music) {
 }
 game2D('Tappy Bird', 'tappybird', { type: 'TapFlyer' }, '#7fd3ff', 'A flappy game that really works, on phones too: tap (or click, or Space) to flap through the pipes. Best score, medals, your own bird picture. Change gravity, gap and speed in the Inspector.', 'happy');
 game2D('Slingshot Smash', 'slingshot', { type: 'Slingshot' }, '#8fd8ff', 'Drag back and let go to launch Boomer at wobbly towers of wood, glass and stone. Tap in the air to go BOOM. Pop every Grumble! 4 levels, and you can draw your own levels with letters.', 'happy');
+game2D('Pulse Dash', 'pulsedash', { type: 'PulseDash' }, '#14141f', 'A full rhythm-dash game: 8 ways to move (Cube, Rocket, Ball, Saucer, Wave, Robot, Spider, Swing), every orb, pad and portal, click buffering, practice mode with checkpoints, 12 ready-made levels, a level editor with share codes and a bot that checks your levels. Change your jump keys in Settings.');
 game2D('Cube Dash', 'cubedash', { type: 'CubeDash' }, '#3b2fc9', 'Your cube runs by itself: tap or hold to jump over spikes, onto blocks, off jump pads and through jump rings. Attempts, progress bar, best %. Draw your own levels with letters.', 'chase');
 
 /* =================================================================
