@@ -2507,6 +2507,7 @@ async function importFiles(files) {
     if (/\.fizzpack\.json$/i.test(file.name)) { try { const d = JSON.parse(await file.text()); for (const it of d.items || []) { it.id = U.id('bp'); await Backpack.put(it); } S.btab = 'backpack'; renderBottom(); toast('Added to your Backpack'); } catch (e) { toast('That is not a Backpack file.', true); } continue; }
     if (ext === 'json' || ext === 'fizz') { openProjectFile(file); return; }
     if (ext === 'unitypackage') { const r = await importUnityPackage(file); added = added.concat(r.added); skipped += r.skipped; continue; }
+    if (ext === 'zip' && await isGodotZipFile(file)) { await importGodot(file); return; }
     if (ext === 'zip') { const r = await importUnityZip(file); added = added.concat(r.added); skipped += r.skipped; continue; }
     const type = EXT[ext];
     if (!type) { skipped++; continue; }
@@ -2627,6 +2628,31 @@ async function importUnityEntries(entries) {
   return { added, skipped };
 }
 /** A .zip of a Unity project folder (or just its Assets folder). Uses the .meta files to know each file's id. */
+async function loadJSZip() {
+  if (window.JSZip) return;
+  await new Promise((res, rej) => { const s = document.createElement('script'); const me = [...document.scripts].find(x => /fizz-editor\.js/.test(x.src)); s.src = me ? me.src.replace(/fizz-editor\.js.*$/, 'vendor/jszip.min.js') : 'js/vendor/jszip.min.js'; s.onload = res; s.onerror = () => rej(new Error('Couldn\'t load the unzipper')); document.head.appendChild(s); });
+}
+async function isGodotZipFile(file) { try { await loadJSZip(); const zip = await window.JSZip.loadAsync(await file.arrayBuffer()); file._zip = zip; return Fizz.Godot && Fizz.Godot.isGodotZip(zip); } catch (e) { return false; } }
+/** Godot 4 project (a .zip, or files picked as a folder) -> a new Fizz project. */
+async function importGodot(src) {
+  if (!Fizz.Godot) return toast('The Godot importer didn\'t load.', true);
+  toast('Opening the Godot project…');
+  try {
+    let files;
+    if (src instanceof File || (src && src.name && src.arrayBuffer)) { await loadJSZip(); const zip = src._zip || await window.JSZip.loadAsync(await src.arrayBuffer()); files = await Fizz.Godot.fromZip(zip); }
+    else files = Fizz.Godot.fromFileList(src);
+    try { Fizz.Godot.checkOpts = { commands: D.commandNames().concat(kitCommandNames(), ['moveBackward', 'turnLeft', 'turnRight', 'glideBy', 'follow', 'clone', 'stop', 'freeze', 'log', 'teleport', 'scaleTo', 'gameOver', 'sound', 'music', 'message', 'think']), values: D.valueNames() }; } catch (e) { Fizz.Godot.checkOpts = null; }
+    const r = await Fizz.Godot.importFiles(files, t => log({ kind: 'info', text: t }));
+    if (S.dirty) autosave();
+    loadProject(r.project);
+    const st = r.stats;
+    const body = h('div', {}, h('p', { text: `Made "${r.project.name}" with ${st.scenes} scene${st.scenes === 1 ? '' : 's'}, ${st.objects} objects, ${st.scripts} script${st.scripts === 1 ? '' : 's'}, ${st.models} model${st.models === 1 ? '' : 's'}, ${st.pictures} picture${st.pictures === 1 ? '' : 's'} and ${st.sounds} sound${st.sounds === 1 ? '' : 's'}.` }),
+      r.notes.length ? h('div', { class: 'card-desc', style: { maxHeight: '240px', overflow: 'auto', textAlign: 'left' } }, ...r.notes.slice(0, 60).map(n => h('div', { text: '• ' + n }))) : null,
+      h('p', { class: 'card-desc', text: 'Scripts were translated as well as Fizz can: open them to see the lines marked "# Godot:" that need doing by hand. Your Godot project wasn\'t changed.' }));
+    for (const n of r.notes) log({ kind: 'tip', text: 'Godot import: ' + n });
+    modal('🤖 Godot project imported!', '', [{ label: 'Let\'s go', value: 'ok', primary: true }], body);
+  } catch (e) { console.error(e); toast('Couldn\'t import that Godot project: ' + (e.message || e), true); }
+}
 async function importUnityZip(file) {
   try {
     if (!window.JSZip) await new Promise((res, rej) => { const s = document.createElement('script'); const me = [...document.scripts].find(x => /fizz-editor\.js/.test(x.src)); s.src = me ? me.src.replace(/fizz-editor\.js.*$/, 'vendor/jszip.min.js') : 'js/vendor/jszip.min.js'; s.onload = res; s.onerror = () => rej(new Error('Couldn\'t load the zip reader')); document.head.appendChild(s); });
@@ -2805,6 +2831,7 @@ const MENUS = {
     ...(window.Fizz.Tools4 ? [{ sep: true }, { label: 'Version history…', icon: 'undo', desc: 'Go back to how your game looked earlier (saved every few minutes)', action: () => Fizz.Tools4.versions() }, { label: 'Save a version now…', icon: 'download', desc: 'Give this moment a name, like "before the boss"', action: () => Fizz.Tools4.saveVersionNamed() }] : []),
     { sep: true },
     { label: 'Import models, pictures, sounds…', icon: 'upload', desc: 'Also .unitypackage files and .zip Unity folders', action: () => $('#file-import').click() },
+    { label: 'Import a Godot 4 project…', icon: 'upload', desc: 'Pick the project folder (or drop its .zip). Makes a new Fizz project from it', action: () => $('#godot-import').click() },
     { label: 'New scene', icon: 'scene', action: newScene }
   ],
   edit: () => [
@@ -2876,6 +2903,7 @@ function wire() {
   $('#scene-pick').addEventListener('change', e => switchScene(e.target.value));
   $$('#bottom-tabs .tab').forEach(t => t.addEventListener('click', () => { S.btab = t.dataset.btab; renderBottom(); }));
   $('#file-open').addEventListener('change', e => { const f = e.target.files[0]; if (f) openProjectFile(f); e.target.value = ''; });
+  { const gi = $('#godot-import'); if (gi) gi.addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value = ''; if (fs.length) { const zip = fs.find(f => /\.zip$/i.test(f.name)); importGodot(zip && fs.length === 1 ? zip : fs); } }); }
   $('#file-import').addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value = ''; if (fs.length) importFiles(fs); });
   let dragDepth = 0, dropEl = null;
   window.addEventListener('dragenter', e => { if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return; dragDepth++; if (!dropEl) { dropEl = h('div', { class: 'drop-overlay', text: 'Drop to import into your project' }); document.body.appendChild(dropEl); } });
