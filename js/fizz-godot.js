@@ -125,14 +125,22 @@ const UI = /^(Control|Label|Button|TextureRect|ColorRect|Panel|PanelContainer|Ma
 class Importer {
   constructor(info, log) { this.info = info; this.log = log; this.assets = new Map(); this.project = null; this.scripts = new Map(); this.scenes = new Map(); this.notes = []; this.stats = { objects: 0, scenes: 0, scripts: 0, models: 0, pictures: 0, sounds: 0, skipped: {} }; }
   note(t) { this.notes.push(t); }
+  lost(p) { (this.missing = this.missing || new Set()).add(p); }
   skip(type) { this.stats.skipped[type] = (this.stats.skipped[type] || 0) + 1; }
-  path(p) { if (!p) return null; if (/^uid:/.test(p)) return this.info.uids.get(p) || null; return p; }
+  path(p) { if (!p) return null; if (/^uid:/.test(p)) return this.info.uids.get(p) || null; return this.info.res.has(p) ? p : this.near(p) || p; }
+  /** The file isn't where Godot says (files dropped without their folders): find the one whose path ends most alike. */
+  near(p) {
+    if (!this.byName) { this.byName = new Map(); for (const k of this.info.res.keys()) { const b = k.split('/').pop().toLowerCase(); if (!this.byName.has(b)) this.byName.set(b, []); this.byName.get(b).push(k); } }
+    const want = String(p).toLowerCase().split('/'), list = this.byName.get(want[want.length - 1]); if (!list) return null;
+    const score = k => { const a = k.toLowerCase().split('/'); let n = 0; while (n < a.length && n < want.length && a[a.length - 1 - n] === want[want.length - 1 - n]) n++; return n; };
+    return list.slice().sort((a, b) => score(b) - score(a))[0];
+  }
   async file(p) { p = this.path(p); return p ? this.info.res.get(p) : null; }
   /** Adds a file as a Fizz asset (once). */
   async asset(p, type) {
     p = this.path(p); if (!p) return null;
     if (this.assets.has(p)) return this.assets.get(p);
-    const f = this.info.res.get(p); if (!f) { this.note('Missing file: ' + p); return null; }
+    const f = this.info.res.get(p); if (!f) { this.lost(p); return null; }
     const ext = (p.split('.').pop() || '').toLowerCase();
     const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', glb: 'model/gltf-binary', gltf: 'model/gltf+json', obj: 'text/plain', fbx: 'application/octet-stream', ogg: 'audio/ogg', mp3: 'audio/mpeg', wav: 'audio/wav' };
     const kind = type || ({ png: 'texture', jpg: 'texture', jpeg: 'texture', webp: 'texture', svg: 'texture', gif: 'texture', glb: 'model', gltf: 'model', obj: 'model', fbx: 'model', ogg: 'sound', mp3: 'sound', wav: 'sound' })[ext];
@@ -173,6 +181,7 @@ class Importer {
   /** Follows ExtResource / SubResource to the real thing (sub resources, or .tres files). */
   async resolve(sc, v) {
     if (!v || !v.call) return v;
+    sc = sc || { ext: {}, sub: {} };
     if (v.call === 'SubResource') return sc.sub[v.args[0]] || null;
     if (v.call === 'ExtResource') {
       const e = sc.ext[v.args[0]]; if (!e) return null;
@@ -197,23 +206,116 @@ class Importer {
     const sc = await this.sceneFile(p); if (!sc) return null;
     const name = p.replace(/^res:\/\//, '').replace(/\.tscn$/, '').split('/').pop();
     const scene = { id: Fizz.Util.id('s'), name: niceName(name), settings: Object.assign(Fizz.defaultSceneSettings(), { fog: false }), objects: [] };
-    this.cur = { scene, twoD: false, hasLight: false, hasCam: false, player: null };
+    this.cur = { scene, twoD: false, hasLight: false, hasCam: false, player: null, ids: new Map(), path: p };
     const rootNode = sc.nodes.find(n => n.parent === undefined);
     const twoD = rootNode && (TWO_D.test(rootNode.type || '') || UI.test(rootNode.type || '')) && rootNode.type !== 'Node' || sc.nodes.some(n => /2D$/.test(n.type || '')) && !sc.nodes.some(n => /3D$/.test(n.type || ''));
     this.cur.twoD = !!twoD;
     if (twoD) Object.assign(scene.settings, { twoD: true, sky: 'color', skyColor: '#4d4d4d', ambient: 1.2, gravity: -24 });
     else scene.settings.gravity = -Math.abs(this.info.gravity || 9.8) * 1.8;
+    const ran = await this.runScripts(p); this.cur.ran = ran ? ran.scripts : new Set();
     await this.addNodes(sc, null, [], 0);
+    if (ran) await this.addMade(ran);
     // a 3D scene with no light or camera still needs to be seen
-    if (!twoD && !this.cur.hasLight) scene.objects.push(Fizz.newObject('Sun', [{ type: 'Light', kind: 'sun', brightness: 1 }], { position: [6, 12, 4], rotation: [-50, 30, 0] }));
-    if (!this.cur.hasCam && !this.cur.player) scene.objects.push(Fizz.newObject('Main Camera', [{ type: 'Camera', main: true, ortho: !!twoD, size: 10 }], twoD ? { position: [0, 0, 40] } : { position: [0, 6, 14], rotation: [-20, 0, 0] }));
+    if (!twoD && !this.cur.hasLight) scene.objects.push(Fizz.newObject('Sun', [{ type: 'Light', kind: 'sun', brightness: 1 }], { position: [6, 12, 4], rotation: [50, 30, 0] }));
+    if (!this.cur.hasCam && !this.cur.player) scene.objects.push(Fizz.newObject('Main Camera', [{ type: 'Camera', main: true, ortho: !!twoD, size: 10 }], twoD ? { position: [0, 0, 40], rotation: [0, 180, 0] } : { position: [0, 6, 14], rotation: [20, 180, 0] }));
     this.stats.scenes++;
     return scene;
+  }
+  /* ---------- worlds that are built by code */
+  /** Runs the scene's scripts once (see fizz-gdrun.js). Returns null if they don't make anything. */
+  async runScripts(p) {
+    const R = Fizz.GDRun; if (!R) return null;
+    if (!this.texts) {
+      this.texts = new Map(); this.glbs = new Map(); this.tresCache = new Map();
+      for (const [k, f] of this.info.res) if (/\.(gd|tscn|tres|json|txt|csv)$/.test(k) && !(f.size > 3e6)) this.texts.set(k, await f.text());
+      this.canBuild = R.builds(this.texts);
+      if (this.canBuild) for (const k of this.info.res.keys()) if (/\.tscn$/.test(k)) await this.sceneFile(k);
+    }
+    if (!this.canBuild) return null;
+    // animations inside the models the scripts talk about
+    let words = ''; for (const [k, t] of this.texts) if (/\.(gd|tscn|json)$/.test(k)) words += t + '\n'; words = words.toLowerCase();
+    for (const [k, f] of this.info.res) if (/\.(glb|gltf)$/i.test(k) && !this.glbs.has(k) && (words.length > 4e6 || words.includes(k.split('/').pop().replace(/\.\w+$/, '').toLowerCase()))) this.glbs.set(k, glbInfo(await f.bytes()));
+    const find = q => { if (!q) return null; if (!/^(res|uid):/.test(q)) q = /^user:/.test(q) ? '' : this.cur.path.replace(/[^/]*$/, '') + q; const r = this.path(q); return r && this.info.res.has(r) ? r : null; };
+    const host = { texts: this.texts, find, scene: q => this.scenes.get(find(q)) || null, model: q => this.glbs.get(find(q)) || null, fromRaw: (v, sc, r) => fromRaw(v, sc, r),
+      tres: (q, r) => { const secs = parseSections(this.texts.get(q) || ''), rs = secs.find(x => x.tag === 'resource'), hd = secs.find(x => x.tag === 'gd_resource'); if (!rs) return null; const inner = { ext: {}, sub: {} }; for (const x of secs) { if (x.tag === 'ext_resource') inner.ext[x.attrs.id] = { type: x.attrs.type, path: x.attrs.path }; if (x.tag === 'sub_resource') inner.sub[x.attrs.id] = Object.assign({ type: x.attrs.type }, x.props); } const o = new R.Obj((hd && hd.attrs.type) || 'Resource'); o.raw = rs.props; o.sc = inner; return o; } };
+    let out = null; try { out = R.play(host, p); } catch (e) { console.warn(e); this.note('A script that builds the world stopped: ' + (e.message || e)); }
+    if (!out || !out.made) return null;
+    // which scripts did the building?
+    out.scripts = new Set(); const mark = o => { if (o.scriptPath && /\badd_child\b/.test(this.texts.get(o.scriptPath) || '') && o.children.some(c => c.made)) out.scripts.add(o.scriptPath); o.children.forEach(mark); }; mark(out.root);
+    if (!out.scripts.size) for (const [k, t] of this.texts) if (/\.gd$/.test(k) && /\badd_child\b/.test(t)) out.scripts.add(k);
+    for (const m of out.missing) this.lost(m);
+    for (const m of out.problems.slice(0, 12)) this.note('While building the world, ' + m);
+    this.stats.built = (this.stats.built || 0) + out.made;
+    return out;
+  }
+  /** Turns the nodes that scripts made into Fizz objects. */
+  async addMade(ran) {
+    const ids = new Map(); let count = 0;
+    const go = async (o, path, parentId, made) => {
+      let id = parentId;
+      if (made || o.made) { if (++count > 6000) return; id = await this.addLive(o, parentId); made = true; }
+      else id = this.cur.ids.get(path) || parentId;
+      if (id) ids.set(o, id);
+      for (const c of o.children) if (!c.inModel) await go(c, path === '.' ? c.name : path + '/' + c.name, id, made);
+    };
+    await go(ran.root, '.', null, false);
+    if (count > 6000) this.note('The scripts made more than 6000 things. Fizz kept the first 6000.');
+    // things that kept moving: a little script plays the same path back
+    let k = 0; const byId = new Map(this.cur.scene.objects.map(o => [o.id, o]));
+    for (const [node, m] of ran.moves) { const o = byId.get(ids.get(node)); if (!o || ++k > 80) continue; this.addPath(o, m); }
+    if (k) this.note(k + (k === 1 ? ' thing moves' : ' things move') + ' by code (like cars or a swaying camera). Fizz recorded where they go and plays it back in a loop.');
+    // so a player can stand on things: solid boxes on models that stay still
+    for (const [node, id] of ids) { const o = byId.get(id); if (o && node.model && !ran.moves.has(node) && !o.components.some(c => c.type === 'Collider')) o.components.push(Fizz.makeComponent('Collider', { shape: node.gone ? 'auto' : 'box' })); }
+  }
+  /** One node made by a script -> one Fizz object. Returns its id (or its parent's when there is nothing to show). */
+  async addLive(o, parentId) {
+    const props = Object.assign({}, o.raw || {}); delete props.script;
+    for (const k in o.props) props[k] = toRaw(o.props[k]);
+    if (o.props.position || o.props.rotation || o.props.scale) delete props.transform;
+    if (/^(SubViewport|SubViewportContainer|CanvasLayer|Window)$/.test(o.cls)) return parentId;
+    if (o.cls === 'TextureRect' && (!o.props.texture || o.props.texture.cls === 'ViewportTexture') && !(o.raw && o.raw.texture)) return parentId;
+    const n = { name: o.name || o.cls, type: o.cls, leaf: !o.children.some(c => !c.inModel) };
+    if (o.model) { const id = await this.addModel(n, props, parentId, o.model); const ob = this.cur.scene.objects.find(q => q.id === id), mr = ob && ob.components.find(c => c.shape === 'model'); if (mr && o.clip) mr.animation = o.clip; return id; }
+    if (o.cls === 'MultiMeshInstance3D' && o.props.multimesh && o.props.multimesh.items) {
+      const mm = o.props.multimesh, holder = this.obj(n.name, [], parentId, this.transform(props), o.cls), mesh = toRaw(mm.props.mesh); let i = 0;
+      for (const x of mm.items) if (x && i++ < 1500) await this.addNode({ ext: {}, sub: {}, nodes: [] }, { name: n.name + ' ' + i, type: 'MeshInstance3D', leaf: true }, { mesh, transform: toRaw(x), material_override: props.material_override }, holder.id);
+      return holder.id;
+    }
+    if (o.scriptPath && !this.cur.ran.has(o.scriptPath)) props.script = { type: 'Script', extPath: o.scriptPath };
+    return await this.addNode(o.sc || { ext: {}, sub: {}, nodes: [] }, n, props, parentId) || parentId;
+  }
+  addPath(o, m) {
+    const keys = m.keys.map(k => { const q = k.slice(); if (o.flipped) { q[4] = -q[4]; q[5] += 180; q[6] = -q[6]; } return '[' + q.map(r3).join(', ') + ']'; });
+    const code = `# Where "${o.name}" goes, recorded from the Godot project.
+# Each row is: time, x, y, z, turn x, turn y, turn z. Change "speed" to make it faster or slower.
+speed = 1
+keys = [${keys.join(', ')}]
+total = ${r3(m.total)}
+t = 0
+i = 1
+every frame
+    t = t + delta * speed
+    if t >= total
+        t = t - total
+        i = 1
+    end
+    while i < keys.length - 1 and keys[i + 1][1] <= t
+        i = i + 1
+    end
+    a = keys[i]
+    b = keys[i + 1]
+    k = clamp((t - a[1]) / max(b[1] - a[1], 0.0001), 0, 1)
+    me.position = (a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k)
+    me.rotation = (a[5] + (b[5] - a[5]) * k, a[6] + (b[6] - a[6]) * k, a[7] + (b[7] - a[7]) * k)
+end
+`;
+    const scr = { id: Fizz.Util.id('sc'), name: 'Path of ' + o.name, code, lang: 'fizz' }; this.project.scripts.push(scr); this.stats.scripts++;
+    o.components.push({ type: 'Script', script: scr.id, vars: {} });
   }
   /** Adds the nodes of a scene under `parentId`. prefix = path to the instanced scene's root. */
   async addNodes(sc, parentId, overrides, depth, asRoot) {
     if (depth > 6) return null;
-    let rootId = null;
+    let rootId = null; const pre = asRoot ? asRoot.pre : ''; const full = path => path === '.' ? pre || '.' : pre ? pre + '/' + path : path;
     const byPath = new Map(); // Godot node path -> Fizz object id
     for (const n of sc.nodes) {
       const path = n.parent === undefined ? '.' : (n.parent === '.' ? n.name : n.parent + '/' + n.name);
@@ -232,21 +334,22 @@ class Importer {
           if (child) {
             const childOver = sc.nodes.filter(m => m !== n && m.parent && (m.parent === path || m.parent.startsWith(path + '/'))).map(m => ({ path: (m.parent === path ? m.name : m.parent.slice(path.length + 1) + '/' + m.name), props: m.props }));
             // the instanced scene's root becomes this node (its name and place, its own parts)
-            id = await this.addNodes(child, parent, childOver, depth + 1, { name: n.name, props });
+            id = await this.addNodes(child, parent, childOver, depth + 1, { name: n.name, props, pre: full(path) });
           }
         }
-        if (id) byPath.set(path, id);
+        if (id) { byPath.set(path, id); this.cur.ids.set(full(path), id); }
         continue;
       }
       if (overrides.length && over && !n.type) continue;
       let nn = n, pp = props;
       if (n.parent === undefined && asRoot) { nn = Object.assign({}, n, { name: asRoot.name }); pp = Object.assign({}, n.props, { transform: undefined, position: undefined, rotation: undefined, scale: undefined }); for (const k of ['transform', 'position', 'rotation', 'scale', 'visible']) if (asRoot.props[k] !== undefined) pp[k] = asRoot.props[k]; for (const k in asRoot.props) if (pp[k] === undefined && asRoot.props[k] !== undefined) pp[k] = asRoot.props[k]; }
       id = await this.addNode(sc, nn, pp, parent);
-      if (id) byPath.set(path, id);
+      if (id) { byPath.set(path, id); this.cur.ids.set(full(path), id); }
       if (n.parent === undefined) rootId = id;
     }
     // signals like body_entered -> scripts get "when touch"
     for (const c of sc.conns || []) { const fromId = byPath.get(c.from === '.' ? '.' : c.from), toId = byPath.get(c.to === '.' ? '.' : c.to); if (fromId && toId) (this.signals = this.signals || []).push({ from: fromId, to: toId, signal: c.signal, method: c.method }); }
+    return rootId;
   }
   transform(props) {
     const THREE = T();
@@ -271,7 +374,8 @@ class Importer {
     this.cur.scene.objects.push(o); this.stats.objects++; return o;
   }
   async addModel(n, props, parent, p) {
-    const a = await this.asset(p, 'model'); if (!a) { this.note('Couldn\'t bring the model ' + p + ' (Blender .blend files need to be exported as .glb first).'); return this.obj(n.name, [], parent, this.transform(props)).id; }
+    const a = await this.asset(p, 'model');
+    if (!a) { const st = standIn(p); const h = this.obj(n.name, [], parent, this.transform(props), 'model'); h.missingModel = p; this.obj(n.name + ' (missing model)', [{ type: 'MeshRenderer', shape: st.shape, color: st.color }], h.id, { position: [0, st.size[1] / 2, 0], scale: st.size }); return h.id; }
     return this.obj(n.name, [{ type: 'MeshRenderer', shape: 'model', model: a.id, color: '#ffffff' }], parent, this.transform(props), 'model').id;
   }
   /** One Godot node -> one Fizz object (sometimes with a child for its shape). */
@@ -355,7 +459,11 @@ class Importer {
       default: if (!/^(Node|Node3D|Node2D|Marker3D|Marker2D|Control|CanvasLayer|VBoxContainer|HBoxContainer|MarginContainer|CenterContainer|GridContainer|Timer|RayCast3D|RayCast2D|Path3D|Path2D|PathFollow3D|PathFollow2D|NavigationRegion3D|NavigationAgent3D|NavigationAgent2D|SubViewport|SubViewportContainer|ParallaxBackground|ParallaxLayer|Skeleton3D|BoneAttachment3D|VisibleOnScreenNotifier3D|VisibleOnScreenNotifier2D)$/.test(type)) this.skip(type);
     }
     if (UI.test(type) && !comps.some(c => /^UI/.test(c.type))) { /* layout box: empty */ }
+    // Godot's cameras, suns and spotlights look along -Z, Fizz's along +Z: turn them round
+    let flipKid = null; const flip = type === 'Camera3D' || type === 'Camera2D' || type === 'DirectionalLight3D' || type === 'SpotLight3D';
+    if (flip) { if (this.isLeaf(sc, n)) tr.rotation = [r3(-tr.rotation[0]), r3(tr.rotation[1] + 180), r3(-tr.rotation[2])]; else flipKid = comps.splice(0); }
     const o = this.obj(n.name, comps, parent, { position: tr.position, rotation: tr.rotation, scale: tr.scale }, type);
+    if (flipKid) this.obj(n.name + (/Camera/.test(type) ? ' view' : ' light'), flipKid, o.id, { rotation: [0, 180, 0] }); else if (flip) o.flipped = true;
     if (tr.hidden) o.active = false;
     if (shapeChild) {
       // keep the Godot node's own size, and put the shape's size on the shape
@@ -368,7 +476,7 @@ class Importer {
     if (after.includes('follow')) { const cam = o.components.find(c => c.type === 'Camera'); if (cam && parent) { const par = this.cur.scene.objects.find(x => x.id === parent); if (par) { cam.mode = 'follow'; cam.target = par.name; cam.offset = [0, 0, 40]; } } }
     return o.id;
   }
-  isLeaf(sc, n) { const path = n.parent === undefined ? '.' : n.parent === '.' ? n.name : n.parent + '/' + n.name; return !sc.nodes.some(m => m.parent === path); }
+  isLeaf(sc, n) { if (n.leaf !== undefined) return n.leaf; const path = n.parent === undefined ? '.' : n.parent === '.' ? n.name : n.parent + '/' + n.name; return !sc.nodes.some(m => m.parent === path); }
   uiBox(props, c) {
     const L = num(props.offset_left, 0), Tp = num(props.offset_top, 0), R = num(props.offset_right, L + 120), B = num(props.offset_bottom, Tp + 40);
     const ax = num(props.anchor_left, 0), ay = num(props.anchor_top, 0);
@@ -413,7 +521,7 @@ class Importer {
     const st = this.cur.scene.settings;
     if (env.background_mode === 1 && env.background_color) { st.sky = 'color'; st.skyColor = colorHex(env.background_color, '#8fd3ff'); }
     if (env.fog_enabled) { st.fog = true; }
-    if (env.ambient_light_energy !== undefined) st.ambient = r3(Math.max(0.3, num(env.ambient_light_energy, 1)));
+    if (env.ambient_light_energy !== undefined) st.ambient = r3(Math.min(1.5, 0.6 + 0.4 * num(env.ambient_light_energy, 1)));
   }
   /** Looks for speed / jump numbers in a player script. */
   async scriptSpeed(sc, sv) {
@@ -427,14 +535,58 @@ class Importer {
     const s = await this.resolve(sc, sv); if (!s || !s.extPath || !/\.gd$/.test(s.extPath)) { if (s && s.extPath) this.note('Can\'t translate ' + s.extPath + ' (only GDScript).'); return null; }
     const key = s.extPath + '|' + o.godot;
     if (this.scripts.has(key)) return this.scripts.get(key);
-    const f = await this.file(s.extPath); if (!f) return null;
+    const f = await this.file(s.extPath); if (!f) { this.lost(s.extPath); return null; }
     const code = await f.text();
+    if (this.cur.ran && this.cur.ran.has(this.path(s.extPath))) return this.ranNote(s.extPath, code);
     const isPlayer = o.components.some(c => c.type === 'PlayerController');
     const fizz = translate(code, { raw: true, inputs: this.info.inputs, isPlayer, name: s.extPath.split('/').pop(), ppu: this.cur.twoD ? this.info.ppu : 1 });
     const scr = { id: Fizz.Util.id('sc'), name: s.extPath.split('/').pop().replace(/\.gd$/, ''), code: fizz, lang: 'fizz' };
     this.project.scripts.push(scr); this.scripts.set(key, scr); this.stats.scripts++;
     return scr;
   }
+}
+Importer.prototype.ranNote = function (p, code) {
+  const key = 'ran|' + p; if (this.scripts.has(key)) return this.scripts.get(key);
+  const nm = p.split('/').pop();
+  const scr = { id: Fizz.Util.id('sc'), name: nm.replace(/\.gd$/, ''), lang: 'fizz', code: '# ' + nm + ' built this world with code. Fizz ran it while importing, and everything it made is in the scene now.\n# So this script does nothing here: it is only the Godot code, kept as notes.\n\n' + code.replace(/\r/g, '').split('\n').map(l => '# ' + l).join('\n') + '\n' };
+  this.project.scripts.push(scr); this.scripts.set(key, scr); return scr;
+};
+/** A box to stand in for a model that wasn't in the files. */
+function standIn(p) {
+  const w = String(p).toLowerCase(); const t = (re, size, color, shape) => re.test(w.split('/').pop()) || re.test(w.split('/').slice(-2)[0]) ? { size, color, shape: shape || 'cube' } : null;
+  return t(/^ground|grass|floor|tile/, [4, 0.1, 4], '#7cc46a') || t(/^road|street_?(straight|cross|corner)|crossing/, [8, 0.08, 8], '#5a5f6b') || t(/tree|pine|palm/, [1.8, 3.4, 1.8], '#4f9d4a') || t(/bush|plant|hedge/, [1, 0.7, 1], '#69b35c', 'sphere') || t(/house|shop|build|tower|cafe|store/, [4, 5, 4], '#e0a96d') || t(/car|taxi|truck|bus|van|vehicle/, [1.7, 1.3, 3.6], '#e2574c') || t(/lamp|light|pole|sign/, [0.25, 3.4, 0.25], '#8a8f9c') || { size: [0.8, 0.8, 0.8], color: '#b48ade', shape: 'cube' };
+}
+/** The animation and part names inside a .glb / .gltf */
+function glbInfo(b) {
+  try {
+    let j; if (b[0] === 0x67 && b[1] === 0x6c) { const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), len = dv.getUint32(12, true); j = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + len))); } else j = JSON.parse(new TextDecoder().decode(b));
+    return { clips: (j.animations || []).map((a, i) => a.name || 'Animation' + i), nodes: (j.nodes || []).map(x => x.name).filter(Boolean).slice(0, 400) };
+  } catch (e) { return { clips: [], nodes: [] }; }
+}
+/** Values: from the .tscn way of writing them to the runner's, and back. */
+function fromRaw(v, sc, r) {
+  const R = Fizz.GDRun; if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map(x => fromRaw(x, sc, r));
+  if (v.nodePath !== undefined) return v.nodePath;
+  if (!v.call) { if (v.word) return null; const d = new R.Dict(); for (const k in v) d.set(k, fromRaw(v[k], sc, r)); return d; }
+  let m; const a = v.args;
+  if ((m = /^Vector([234])(i?)$/.exec(v.call))) return new R.V(+m[1], a.map(x => num(x, 0)), !!m[2]);
+  if (v.call === 'Color') return new R.Col(...a.map(x => num(x, 1)));
+  if (v.call === 'Transform3D' && a.length >= 12) return new R.Xf(new (T().Matrix4)().set(a[0], a[1], a[2], a[9], a[3], a[4], a[5], a[10], a[6], a[7], a[8], a[11], 0, 0, 0, 1));
+  if (v.call === 'SubResource' && sc) { sc.live = sc.live || {}; if (!sc.live[a[0]]) { const q = sc.sub[a[0]]; if (!q) return null; const o = new R.Obj(q.type || 'Resource'); o.raw = q; o.sc = sc; sc.live[a[0]] = o; } return sc.live[a[0]]; }
+  if (v.call === 'ExtResource' && sc) { const e = sc.ext[a[0]]; return e ? r.load(e.path) : null; }
+  if (/^Array$|^Packed(String|Int|Float|Byte)/.test(v.call)) return (Array.isArray(a[0]) ? a[0] : a).map(x => fromRaw(x, sc, r));
+  if (v.call === 'NodePath') return a[0];
+  return null;
+}
+function toRaw(v) {
+  const R = Fizz.GDRun; if (v === null || typeof v !== 'object') return v;
+  if (v instanceof R.V) return { call: 'Vector' + v.n, args: v.a.slice() };
+  if (v instanceof R.Col) return { call: 'Color', args: v.c.slice() };
+  if (v instanceof R.Xf) { const e = v.m.elements; return { call: 'Transform3D', args: [e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10], e[12], e[13], e[14]] }; }
+  if (Array.isArray(v)) return v.map(toRaw);
+  if (v instanceof R.Obj) { if (v.extPath) return { type: v.cls, extPath: v.extPath }; const out = Object.assign({}, v.raw || {}, { type: v.cls, _sc: v.sc || { ext: {}, sub: {} } }); for (const k in v.props) out[k] = toRaw(v.props[k]); return out; }
+  return null;
 }
 function niceName(s) { return String(s).replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).trim() || 'Scene'; }
 function b64(bytes) { let s = ''; const CH = 0x8000; for (let i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH)); return btoa(s); }
@@ -634,7 +786,7 @@ G.importFiles = async function (files, log) {
   for (const scr of p.scripts) if (/^# Translated from Godot/.test(scr.code)) scr.code = fixUp(scr.code, chk);
   const sk = Object.entries(im.stats.skipped).map(([k, v]) => `${v}× ${k}`).join(', ');
   if (sk) im.note('Not brought over yet: ' + sk + '.');
-  return { project: p, notes: im.notes, stats: im.stats };
+  return { project: p, notes: im.notes, stats: im.stats, missing: [...(im.missing || [])] };
 };
 /** From a zip file (needs JSZip) */
 G.fromZip = async function (zip) {
@@ -644,9 +796,7 @@ G.fromZip = async function (zip) {
 };
 /** From files picked as a folder (input webkitdirectory) */
 G.fromFileList = function (list) {
-  const files = new Map();
-  for (const f of list) { const p = f.webkitRelativePath || f.name; if (/(^|\/)(\.godot|\.git)\//.test(p)) continue; files.set(p, { bytes: async () => new Uint8Array(await f.arrayBuffer()), text: () => f.text() }); }
-  return files;
+  return G.fromPairs([...list].map(f => ({ path: f.webkitRelativePath || f.name, file: f })));
 };
 /** From dropped files: [{ path, file }]. Loose Godot files without project.godot get a pretend one. */
 G.fromPairs = function (pairs) {

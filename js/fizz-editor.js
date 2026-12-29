@@ -2501,6 +2501,7 @@ function kitCommandNames() {
 }
 async function importFiles(files) {
   if (S.playing) stopPlay();
+  if (Fizz.Godot && Fizz.Godot.looksGodot(files.map(f => f.name))) { await importGodot(Fizz.Godot.fromPairs(files.map(f => ({ path: f.name, file: f })))); return; }
   let added = [], skipped = 0;
   for (const file of files) {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
@@ -2657,11 +2658,20 @@ async function importGodot(src) {
     try { Fizz.Godot.checkOpts = { commands: D.commandNames().concat(kitCommandNames(), ['moveBackward', 'turnLeft', 'turnRight', 'glideBy', 'follow', 'clone', 'stop', 'freeze', 'log', 'teleport', 'scaleTo', 'gameOver', 'sound', 'music', 'message', 'think']), values: D.valueNames() }; } catch (e) { Fizz.Godot.checkOpts = null; }
     const r = await Fizz.Godot.importFiles(files, t => log({ kind: 'info', text: t }));
     if (S.dirty) autosave();
-    loadProject(r.project);
+    loadProject(r.project); hideHub();
     const st = r.stats;
     const body = h('div', {}, h('p', { text: `Made "${r.project.name}" with ${st.scenes} scene${st.scenes === 1 ? '' : 's'}, ${st.objects} objects, ${st.scripts} script${st.scripts === 1 ? '' : 's'}, ${st.models} model${st.models === 1 ? '' : 's'}, ${st.pictures} picture${st.pictures === 1 ? '' : 's'} and ${st.sounds} sound${st.sounds === 1 ? '' : 's'}.` }),
       r.notes.length ? h('div', { class: 'card-desc', style: { maxHeight: '240px', overflow: 'auto', textAlign: 'left' } }, ...r.notes.slice(0, 60).map(n => h('div', { text: '• ' + n }))) : null,
       h('p', { class: 'card-desc', text: 'Scripts were translated as well as Fizz can: open them to see the lines marked "# Godot:" that need doing by hand. Your Godot project wasn\'t changed.' }));
+    const lost = r.missing || [];
+    if (lost.length) {
+      const models = lost.some(x => /\.(glb|gltf|fbx|obj|tscn)$/i.test(x));
+      body.insertBefore(h('div', { style: { background: '#ffb02022', border: '1px solid #ffb020', borderRadius: '12px', padding: '10px 12px', textAlign: 'left', margin: '8px 0' } },
+        h('b', { text: `⚠️ ${lost.length} file${lost.length === 1 ? ' is' : 's are'} missing` }),
+        h('div', { text: (models ? 'The coloured boxes are standing in for them. ' : '') + 'To get the real ones, drag the WHOLE Godot folder in (the one with project.godot inside), or a .zip of it.' }),
+        h('div', { class: 'card-desc', style: { maxHeight: '110px', overflow: 'auto' }, text: lost.map(x => x.replace(/^res:\/\//, '')).join(', ') })), body.children[1] || null);
+      log({ kind: 'warn', text: 'Godot import: missing files: ' + lost.join(', ') });
+    }
     for (const n of r.notes) log({ kind: 'tip', text: 'Godot import: ' + n });
     modal('🤖 Godot project imported!', '', [{ label: 'Let\'s go', value: 'ok', primary: true }], body);
   } catch (e) { console.error(e); toast('Couldn\'t import that Godot project: ' + (e.message || e), true); }
