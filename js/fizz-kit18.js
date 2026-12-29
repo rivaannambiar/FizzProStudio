@@ -723,7 +723,12 @@ function FizzKit18Module(Fizz) {
     dispose(rt, o, c, st) { teardown(rt, st); }
   });
 
+  // Pulse Dash has its own pause menu. Fizz's one uses the same keys, and both at once left the game stuck: so Fizz's one opens ours instead.
+  const K3 = Fizz.Kit3, enginePause = K3 && K3.pause, playing = rt => rt && rt.pulse && rt.pulse.root && rt.pulse.root.isConnected ? rt.pulse : null;
+  if (enginePause) K3.pause = function (rt, on) { const st = playing(rt); if (!st) return enginePause.apply(this, arguments); if (rt.k3 && rt.k3.pauseEl) return enginePause.call(this, rt, false); if (on && st.screen === 'play' && !st.paused) togglePause(rt, st); else if (!on) rt.paused = false; };
+  if (K.hooks && K.hooks.key) K.hooks.key.unshift((rt, key) => !!playing(rt) && (key === 'escape' || key === 'p'));
   function setup(rt, c, st) {
+    rt.pulse = st;
     st.set = loadSettings(); st.c = c;
     const root = st.root = mk('div', 'pd-root'); (rt.overlay || rt.container).appendChild(root);
     st.cv = mk('canvas'); root.appendChild(st.cv); st.g = st.cv.getContext('2d');
@@ -733,6 +738,7 @@ function FizzKit18Module(Fizz) {
     const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT'); };
     on(window, 'keydown', e => {
       if (!st.root || typing(e)) return;
+      if (e.ctrlKey || e.metaKey) { if (st.screen === 'editor') edKey(rt, st, e); return; } // Ctrl+R and friends belong to the browser
       if (st.bind) { e.preventDefault(); e.stopPropagation(); st.bind(e.code); return; }
       const act = actionOf(st, e.code);
       if (st.screen === 'play' || st.screen === 'editor') { if (act || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); }
@@ -975,9 +981,14 @@ function FizzKit18Module(Fizz) {
     body.append(row('Attempts', String(st.attempt)), row('Jumps', String(st.jumps)), row('Time', st.run.t.toFixed(1) + 's'));
     if (st.practice) body.append(mk('div', 'pd-sub', 'Practice complete! Now beat it for real 💪'));
     if (st.bot) body.append(mk('div', 'pd-sub', '🤖 The bot beat it, so your level CAN be beaten.'));
-    setTimeout(() => { st.modalEl = modal(st, st.practice ? 'Practice done!' : st.bot ? 'Bot finished!' : 'Level complete!', body, [['↺ Again', cl => { cl(); st.modalEl = null; startPlay(rt, st, st.lv, { practice: st.practice, test: st.test }); }, 'go'], [st.test ? '🛠 Editor' : '🏠 Menu', cl => { cl(); st.modalEl = null; quitPlay(rt, st); }]]); }, 600);
+    const won = st.run; setTimeout(() => { if (st.run !== won || st.screen !== 'play' || !st.won) return; st.modalEl = modal(st, st.practice ? 'Practice done!' : st.bot ? 'Bot finished!' : 'Level complete!', body, [['↺ Again', cl => { cl(); st.modalEl = null; startPlay(rt, st, st.lv, { practice: st.practice, test: st.test }); }, 'go'], [st.test ? '🛠 Editor' : '🏠 Menu', cl => { cl(); st.modalEl = null; quitPlay(rt, st); }]]); }, 600);
   }
+  /** if anything goes wrong, go back to the menu instead of stopping for good */
   function tick(rt, c, st, dt) {
+    try { frame(rt, c, st, dt); st.oops = 0; }
+    catch (e) { console.error(e); if ((st.oops = (st.oops || 0) + 1) > 5) throw e; st.paused = false; st.modalEl = st.pauseM = null; st.cv.width = 1; for (const m of [...st.root.children]) if (m !== st.cv && m !== st.layer) m.remove(); showMenu(rt, st); }
+  }
+  function frame(rt, c, st, dt) {
     st.time += dt;
     const W = st.root.clientWidth || 800, H = st.root.clientHeight || 450, dpr = Math.min(2, window.devicePixelRatio || 1);
     if (st.cv.width !== Math.round(W * dpr) || st.cv.height !== Math.round(H * dpr)) { st.cv.width = Math.round(W * dpr); st.cv.height = Math.round(H * dpr); }

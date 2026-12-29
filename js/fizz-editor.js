@@ -3151,11 +3151,13 @@ function snapTemplate(p) {
   if (st.twoD) { cam.position.set(c.x, c.y, c.z + Math.max(size.x, size.y) * 1.1); cam.lookAt(c); }
   else { cam.position.set(c.x - d * 0.55, c.y + d * 0.42, c.z - d * 0.62); cam.lookAt(c.x, c.y - size.y * 0.1, c.z); }
   if (p.shot) { cam.position.fromArray(p.shot.pos); cam.lookAt(new THREE.Vector3().fromArray(p.shot.look)); }
+  const towns = []; if (Fizz.Kit19) for (const o of p.scenes[0].objects) { const cg = U.comp(o, 'CityGen'); if (!cg || o.active === false) continue; try { const q = Fizz.Kit19.make(cg, { night: Fizz.Kit19.isNight(st) }), half = (+cg.size || 220) / 2; q.group.position.fromArray(o.transform.position); sc.add(q.group); towns.push(q); if (!p.shot) { cam.position.set(half * 0.72, half * 0.62, half * 0.98); cam.lookAt(0, half * 0.05, 0); } } catch (e) { console.warn(e); } }
   sc.updateMatrixWorld(true);
   Fizz.Build.frameUpdate(sc, cam, c);
   Fizz.Sky.follow(sky, cam, sc);
   r.render(sc, cam);
   const url = r.domElement.toDataURL('image/jpeg', 0.86);
+  for (const q of towns) Fizz.Kit19.dispose(q);
   r.dispose(); r.forceContextLoss();
   return url;
 }

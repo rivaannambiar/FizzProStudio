@@ -54,7 +54,7 @@ game2D('Cube Dash', 'cubedash', { type: 'CubeDash' }, '#3b2fc9', 'Your cube runs
 
 /* 🏙 a generated city to explore */
 if (Fizz.Kit19) TP.list.push({ id: 'cityexplorer', name: 'City Explorer', tag: '3D', blurb: 'A whole city that is different every time you change the seed: every building has its own design. Find the 12 stars hidden on the pavements while cars stop for you and people stroll by. Open Tools › City generator to add your own models to it.', build: () => {
-  const p = project('City Explorer'), s = scene(p, 'City', { sky: 'day', fog: true, fogDensity: 0.0008, ambient: 1.1, music: 'happy' }), obj = (n, comps, t) => { const o = Fizz.newObject(n, comps, t || {}); s.objects.push(o); return o; };
+  const p = project('City Explorer'), s = scene(p, 'City', { sky: 'day', fog: true, fogDistance: 480, ambient: 1.1, music: 'happy' }), obj = (n, comps, t) => { const o = Fizz.newObject(n, comps, t || {}); s.objects.push(o); return o; };
   const star = script(p, 'Star', `# A star: it jumps to a random spot on a pavement when the city is ready
 when message "city ready"
     p = randomPavement()
@@ -91,6 +91,20 @@ end
   obj('Game', [scr(game)], {});
   obj('Player', [{ type: 'PlayerController', view: 'third', walkSpeed: 6, runSpeed: 11, jumpHeight: 1.6, cameraDistance: 6.5 }], { position: [0, 2, 0] }).tag = 'Player';
   for (let i = 0; i < 12; i++) obj('Star ' + (i + 1), [{ type: 'MeshRenderer', shape: 'star', color: '#ffd23f', style: 'toon', low: true }, { type: 'Collider', trigger: true }, scr(star)], { position: [i * 3 - 16, 40, 0], scale: [0.9, 0.9, 0.9] });
+  return p;
+} });
+
+/* 🗺 ready-made city maps: nothing to win, just a big city to build your own game in */
+if (Fizz.Kit19) for (const [id, name, city, set, sun, blurb] of [
+  ['map_colourtown', 'City Map: Colour Town', { seed: 'c3', style: 'candy' }, { sky: 'day', music: 'happy' }, 1.3, 'The colourful town with the funfair and its big wheel, a plaza with a fountain and about a hundred different buildings.'],
+  ['map_skyscraper', 'City Map: Skyscraper City', { seed: 'b2', style: 'modern', tall: 0.6 }, { sky: 'day', music: 'menu' }, 1.3, 'Tall towers downtown with old streets around them, a building site with a crane, a fire station and a huge car park.'],
+  ['map_seaside', 'City Map: Seaside Town', { seed: 'a1', style: 'beach' }, { sky: 'day', music: 'happy' }, 1.4, 'A sunny town by the sea: a beach with parasols, piers and boats, palm trees, a stadium and a city farm.'],
+  ['map_spooky', 'City Map: Spooky City', { seed: 'spook', style: 'spooky' }, { sky: 'night', music: 'spooky' }, 0.35, 'A dark city at night with glowing windows, crooked witch roofs and dead trees. Great for scary games.']
+]) TP.list.push({ id, name, tag: '3D · Map', blurb: blurb + ' A map with a player in it, ready for your own game. Cars and people move by themselves.', build: () => {
+  const p = project(name), s = scene(p, 'City', Object.assign({ fog: true, fogDistance: 480, ambient: 1.1 }, set)), obj = (n, comps, t) => { const o = Fizz.newObject(n, comps, t || {}); s.objects.push(o); return o; };
+  obj('Sun', [{ type: 'Light', kind: 'sun', color: set.sky === 'night' ? '#9fb4ff' : '#fff4e0', brightness: sun, shadows: true }], { position: [0, 60, 0], rotation: [50, 35, 0] });
+  obj('City', [Object.assign({ type: 'CityGen', size: 220 }, city)], {});
+  obj('Player', [{ type: 'PlayerController', view: 'third', walkSpeed: 6, runSpeed: 11, jumpHeight: 1.6, cameraDistance: 6.5 }], { position: [0, 2, 0] }).tag = 'Player';
   return p;
 } });
 
