@@ -150,6 +150,7 @@ class Importer {
     if (ext === 'gltf') { const inl = await this.inlineGltf(p, bytes); if (inl) data = inl; }
     const a = { id: Fizz.Util.id('a'), name: p.split('/').pop(), type: kind, format: ext === 'jpeg' ? 'jpg' : ext, data, size: bytes.length, meta: { scale: 1, from: p } };
     if (kind === 'texture') { const wh = imageSize(bytes, ext); if (wh) a.meta.w = wh[0], a.meta.h = wh[1]; }
+    const dir = p.replace(/^res:\/\//, '').split('/').slice(0, -1).join('/'); if (dir) a.folder = dir;
     this.project.assets.push(a); this.assets.set(p, a);
     this.stats[kind === 'model' ? 'models' : kind === 'texture' ? 'pictures' : 'sounds']++;
     return a;
@@ -309,7 +310,7 @@ every frame
     me.rotation = (a[5] + (b[5] - a[5]) * k, a[6] + (b[6] - a[6]) * k, a[7] + (b[7] - a[7]) * k)
 end
 `;
-    const scr = { id: Fizz.Util.id('sc'), name: 'Path of ' + o.name, code, lang: 'fizz' }; this.project.scripts.push(scr); this.stats.scripts++;
+    const scr = { id: Fizz.Util.id('sc'), name: 'Path of ' + o.name, code, lang: 'fizz', folder: 'Paths' }; this.project.scripts.push(scr); this.stats.scripts++;
     o.components.push({ type: 'Script', script: scr.id, vars: {} });
   }
   /** Adds the nodes of a scene under `parentId`. prefix = path to the instanced scene's root. */
@@ -541,6 +542,7 @@ end
     const isPlayer = o.components.some(c => c.type === 'PlayerController');
     const fizz = translate(code, { raw: true, inputs: this.info.inputs, isPlayer, name: s.extPath.split('/').pop(), ppu: this.cur.twoD ? this.info.ppu : 1 });
     const scr = { id: Fizz.Util.id('sc'), name: s.extPath.split('/').pop().replace(/\.gd$/, ''), code: fizz, lang: 'fizz' };
+    { const d = String(this.path(s.extPath)).replace(/^res:\/\//, '').split('/').slice(0, -1).join('/'); if (d) scr.folder = d; }
     this.project.scripts.push(scr); this.scripts.set(key, scr); this.stats.scripts++;
     return scr;
   }
@@ -815,6 +817,12 @@ G.fromPairs = function (pairs) {
   }
   return files;
 };
-G.looksGodot = names => names.some(n => /(^|\/)project\.godot$|\.(tscn|tres|gd|godot)$/i.test(n));
+// a folder with only models / pictures in it is not a Godot project, even if it came from one
+G.looksGodot = names => names.some(n => /(^|\/)project\.godot$|\.tscn$/i.test(n)) || (names.some(n => /\.gd$/i.test(n)) && !names.some(n => /\.(glb|gltf|fbx|obj|png|jpe?g|webp|mp3|ogg|wav)$/i.test(n)));
+/** A .gltf from a dropped folder, with its .bin and pictures put inside. */
+G.inlineGltf = async function (path, file, find) {
+  const res = { get: q => { const f = find(q); return f ? { bytes: async () => new Uint8Array(await f.arrayBuffer()) } : null; } };
+  return Importer.prototype.inlineGltf.call({ info: { res } }, path, new Uint8Array(await file.arrayBuffer()));
+};
 G.isGodotZip = zip => Object.keys(zip.files).some(n => /(^|\/)project\.godot$/.test(n));
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2188,6 +2188,36 @@ function renderBottom() {
     grid.appendChild(b);
   };
   const f = S.folder;
+  /* folders inside a tab: shows the path, the folders here, and gives back the things in this folder */
+  const inFolder = (kind, list) => {
+    S.dirs = S.dirs || {}; const all = folderList(kind, list); let cur = S.dirs[kind] || ''; if (cur && !all.includes(cur)) cur = S.dirs[kind] = '';
+    const go = d => { S.dirs[kind] = d; renderBottom(); };
+    const dropOn = (el, d) => {
+      el.addEventListener('dragover', e => { if (Array.from(e.dataTransfer.types).includes('text/fizz-asset')) { e.preventDefault(); el.classList.add('over'); } });
+      el.addEventListener('dragleave', () => el.classList.remove('over'));
+      el.addEventListener('drop', e => { const v = e.dataTransfer.getData('text/fizz-asset'); if (!v) return; e.preventDefault(); e.stopPropagation(); const it = list.find(x => x.id === v.slice(v.indexOf(':') + 1)); if (it) { it.folder = d; markDirty(); renderBottom(); } });
+      return el;
+    };
+    const bar = h('div', { class: 'crumbs' }), parts = cur ? cur.split('/') : [];
+    const crumb = (label, d) => dropOn(h('button', { class: 'crumb' + (d === cur ? ' on' : ''), title: 'Drag things here to move them', onclick: () => go(d) }, label), d);
+    bar.append(crumb('All', '')); parts.forEach((q, i) => bar.append(h('span', { text: '›' }), crumb(q, parts.slice(0, i + 1).join('/'))));
+    bar.append(h('button', { class: 'crumb new', onclick: async () => { const n = await askText('New folder', 'New folder'); const nm = n && n.replace(/[\\/]+/g, ' ').trim(); if (!nm) return; const d = (cur ? cur + '/' : '') + nm; const fl = S.project.folders = S.project.folders || {}; fl[kind] = [...new Set((fl[kind] || []).concat(d))]; markDirty(); go(d); } }, '+ Folder'));
+    grid.appendChild(bar);
+    const kids = [...new Set(all.filter(d => d !== cur && (!cur || d.startsWith(cur + '/'))).map(d => (cur ? cur + '/' : '') + d.slice(cur ? cur.length + 1 : 0).split('/')[0]))].sort((a, b) => a.localeCompare(b));
+    const inside = d => list.filter(x => (x.folder || '') === d || (x.folder || '').startsWith(d + '/'));
+    const move = (from, to) => { for (const x of inside(from)) x.folder = (to + x.folder.slice(from.length)).replace(/^\//, ''); const fl = (S.project.folders || {})[kind]; if (fl) S.project.folders[kind] = [...new Set(fl.map(d => d === from || d.startsWith(from + '/') ? (to + d.slice(from.length)).replace(/^\//, '') : d).filter(Boolean))]; markDirty(); renderBottom(); };
+    for (const d of kids) {
+      const n = inside(d).length, nm = d.split('/').pop(), up = d.split('/').slice(0, -1).join('/');
+      const b = dropOn(h('button', { class: 'asset dir', title: 'Click to open' }, h('div', { class: 'thumb', text: '📁' }), h('div', { class: 'label', text: nm }), h('div', { class: 'sub', text: n + (n === 1 ? ' thing' : ' things') })), d);
+      b.addEventListener('click', () => go(d));
+      b.addEventListener('contextmenu', e => { e.preventDefault(); showMenu({ x: e.clientX, y: e.clientY }, [
+        { label: 'Open', icon: 'folder', action: () => go(d) },
+        { label: 'Rename', icon: 'text', action: async () => { const v = await askText('Rename folder', nm); const q = v && v.replace(/[\\/]+/g, ' ').trim(); if (q) move(d, (up ? up + '/' : '') + q); } },
+        { label: 'Remove folder', icon: 'trash', desc: 'Keeps the things inside, and moves them out', action: () => move(d, up) }]); });
+      grid.appendChild(b);
+    }
+    return list.filter(x => (x.folder || '') === cur);
+  };
   if (f === 'scenes') {
     S.project.scenes.forEach(sc => item(sc.name, sc.id === S.project.startScene ? 'start scene' : (sc.id === S.sceneId ? 'open' : 'scene'), 'scene', { key: sc.id, sel: sc.id === S.sceneId, open: () => switchScene(sc.id), title: 'Double-click to open', menu: [
       { label: 'Open', icon: 'scene', action: () => switchScene(sc.id) },
@@ -2197,8 +2227,9 @@ function renderBottom() {
       { label: 'Delete', icon: 'trash', disabled: S.project.scenes.length < 2, action: async () => { if (await confirmBox('Delete scene?', `"${sc.name}" and everything in it will be removed.`, 'Delete')) { S.project.scenes = S.project.scenes.filter(x => x !== sc); if (S.project.startScene === sc.id) S.project.startScene = S.project.scenes[0].id; if (S.sceneId === sc.id) switchScene(S.project.scenes[0].id); commit(); renderAll(); } } }] }));
   } else if (f === 'scripts') {
     const newB = h('button', { class: 'asset new', onclick: e => showMenu(e.currentTarget, newScriptMenu()) }, h('div', { class: 'thumb' }, icon('plus')), h('div', { class: 'label', text: 'New script' }));
+    const shown = inFolder('scripts', S.project.scripts);
     grid.appendChild(newB);
-    S.project.scripts.forEach(s => {
+    shown.forEach(s => {
       const users = S.project.scenes.reduce((n, sc) => n + sc.objects.filter(o => o.components.some(c => c.script === s.id)).length, 0);
       item(s.name, s.lang === 'js' ? 'javascript' : (users ? `on ${users} object${users > 1 ? 's' : ''}` : 'not used'), 'script', { key: s.id, drag: 'script:' + s.id, open: () => openScript(s.id), title: 'Double-click to edit. Drag onto an object to attach.', menu: [
         { label: 'Edit code', icon: 'script', action: () => openScript(s.id) },
@@ -2237,7 +2268,7 @@ function renderBottom() {
     const list = (S.project.assets || []).filter(a => a.type === type);
     if (!list.length && type === 'video') grid.appendChild(h('div', { class: 'empty-note', style: { gridColumn: '1/-1' }, text: 'Import .mp4 or .webm videos, then show them on a TV (Add › Video screen).' }));
     else if (!list.length) grid.appendChild(h('div', { class: 'empty-note', style: { gridColumn: '1/-1' }, text: type === 'model' ? 'Import .glb, .gltf, .fbx or .obj models, or a .unitypackage from the Unity Asset Store. Drag files right onto this window.' : type === 'texture' ? 'Import .png, .jpg or .webp pictures. Drag one onto an object to put it on.' : 'Import .mp3, .wav or .ogg sounds. Play them with playSound "name".' }));
-    list.forEach(a => item(a.name, `${a.format} · ${U.fmtBytes(a.size || 0)}`, type === 'model' ? 'model' : type === 'texture' ? 'image' : type === 'video' ? 'play' : 'sound', { key: a.id, img: type === 'texture' && a.format !== 'tga' ? a.data : (a.meta && a.meta.thumb) || null, drag: type + ':' + a.id,
+    (list.length ? inFolder(f, list) : list).forEach(a => item(a.name, `${a.format} · ${U.fmtBytes(a.size || 0)}`, type === 'model' ? 'model' : type === 'texture' ? 'image' : type === 'video' ? 'play' : 'sound', { key: a.id, img: type === 'texture' && a.format !== 'tga' ? a.data : (a.meta && a.meta.thumb) || null, drag: type + ':' + a.id,
       open: type === 'model' ? () => addModelObject(a.id) : type === 'sound' ? () => { Fizz.Audio.ensure(); Fizz.Audio.play(a.name.replace(/\.[a-z0-9]+$/i, '')); } : null,
       title: type === 'model' ? 'Drag into the scene, or double-click to add' : type === 'sound' ? `Double-click to hear it. In code: playSound "${a.name.replace(/\.[a-z0-9]+$/i, '')}"` : 'Drag onto an object to use it',
       menu: [
@@ -2248,6 +2279,29 @@ function renderBottom() {
       ].filter(Boolean) }));
   }
   body.appendChild(h('div', { class: 'proj' }, folders, grid));
+}
+/** Every folder of a tab (and the folders around them). */
+function folderList(kind, list) {
+  const out = new Set(); const add = d => { const q = d.split('/'); for (let i = 1; i <= q.length; i++) out.add(q.slice(0, i).join('/')); };
+  for (const x of list) if (x.folder) add(x.folder); for (const d of ((S.project.folders || {})[kind] || [])) if (d) add(d);
+  return [...out];
+}
+/** Swaps the stand-in boxes of a Godot import for the real models, once those are in the project. Returns how many. */
+function fillMissing(project) {
+  const models = (project.assets || []).filter(a => a.type === 'model'); let n = 0;
+  const tail = x => String(x).toLowerCase().replace(/^res:\/\//, '').split('/');
+  for (const sc of project.scenes) for (const o of sc.objects.slice()) {
+    if (!o.missingModel) continue;
+    const want = tail(o.missingModel); let best = null, bs = 0;
+    for (const a of models) { const have = tail((a.folder ? a.folder + '/' : '') + a.name); let k = 0; while (k < have.length && k < want.length && have[have.length - 1 - k] === want[want.length - 1 - k]) k++; if (k > bs) { bs = k; best = a; } }
+    if (!best) continue;
+    sc.objects = sc.objects.filter(x => !(x.parent === o.id && / \(missing model\)$/.test(x.name)));
+    const loop = ((best.meta && best.meta.animations) || []).find(x => /loop|cycle/i.test(x));
+    o.components.unshift(Fizz.makeComponent('MeshRenderer', { shape: 'model', model: best.id, color: '#ffffff', animation: loop || '' }));
+    const col = o.components.find(c => c.type === 'Collider'); if (col) col.shape = 'box';
+    delete o.missingModel; n++;
+  }
+  return n;
 }
 function newStory(kind) {
   const key = kind === 'cutscene' ? 'cutscenes' : 'dialogues';
@@ -2499,7 +2553,8 @@ function kitCommandNames() {
   for (const fn of K.cmdDefs) { try { fn(P, def, P); } catch (e) { /* keep the names found so far */ } }
   kitCmdCache = { n: K.cmdDefs.length, names }; return names;
 }
-async function importFiles(files) {
+/** paths: optional Map(file -> its path inside the dropped folder), so folders are kept. */
+async function importFiles(files, paths) {
   if (S.playing) stopPlay();
   if (Fizz.Godot && Fizz.Godot.looksGodot(files.map(f => f.name))) { await importGodot(Fizz.Godot.fromPairs(files.map(f => ({ path: f.name, file: f })))); return; }
   let added = [], skipped = 0;
@@ -2513,8 +2568,12 @@ async function importFiles(files) {
     const type = EXT[ext];
     if (!type) { skipped++; continue; }
     if (file.size > 25 * 1024 * 1024) toast(`${file.name} is big (${U.fmtBytes(file.size)}). Big files make your project slow to save.`, true);
-    const data = await bytesToDataURL(await file.arrayBuffer(), MIME[ext]);
-    added.push(addAsset(file.name, type, ext, data, file.size));
+    const at = paths && paths.get(file);
+    let data = await bytesToDataURL(await file.arrayBuffer(), MIME[ext]);
+    if (ext === 'gltf' && at && Fizz.Godot) data = await Fizz.Godot.inlineGltf(at, file, q => { for (const [f2, p2] of paths) if (p2 === q) return f2; return null; }) || data;
+    const a = addAsset(file.name, type, ext, data, file.size);
+    if (at && at.includes('/')) a.folder = at.slice(0, at.lastIndexOf('/'));
+    added.push(a);
   }
   await finishImport(added, skipped);
 }
@@ -2537,12 +2596,16 @@ async function finishImport(added, skipped) {
       a.meta.thumb = modelThumb(Fizz.Assets.modelSync(a.id));
     } catch (e) { log({ kind: 'warn', text: `Couldn't read the model ${a.name}: ${e.message || e}` }); }
   }
+  const filled = models.length ? fillMissing(S.project) : 0;
+  if (filled) { commit(); rebuildScene(); renderAll(); }
+  S.dirs = S.dirs || {};
   S.folder = models.length ? 'models' : added[0].type === 'texture' ? 'textures' : added[0].type === 'video' ? 'videos' : 'sounds';
-  S.btab = 'project';
+  S.btab = 'project'; S.dirs[S.folder] = '';
   markDirty(); renderBottom();
   const n = k => added.filter(a => a.type === k).length;
   const parts = [n('model') && `${n('model')} model${n('model') > 1 ? 's' : ''}`, n('texture') && `${n('texture')} picture${n('texture') > 1 ? 's' : ''}`, n('sound') && `${n('sound')} sound${n('sound') > 1 ? 's' : ''}`, n('video') && `${n('video')} video${n('video') > 1 ? 's' : ''}`].filter(Boolean).join(', ');
   toast(`Imported ${parts}${skipped ? ` (skipped ${skipped} file${skipped > 1 ? 's' : ''} Fizz can't use)` : ''}`);
+  if (filled) { toast(`🎉 Swapped ${filled} stand-in box${filled === 1 ? '' : 'es'} for the real models!`); return; }
   if (models.length === 1 && n('model') === 1) addModelObject(models[0].id);
 }
 async function importUnityPackage(file) {
@@ -2643,7 +2706,7 @@ async function dropGodot(entries, flat) {
     else if (en.isDirectory && !/^(\.godot|\.git|\.import|node_modules)$/.test(en.name)) for (const c of await readDir(en)) await walk(c);
   };
   try { if (entries.length) for (const en of entries) await walk(en); else flat.forEach(f => pairs.push({ path: f.name, file: f })); } catch (e) { flat.forEach(f => pairs.push({ path: f.name, file: f })); }
-  if (!Fizz.Godot.looksGodot(pairs.map(p => p.path))) { const zips = pairs.filter(p => /\.zip$/i.test(p.path)); return importFiles(zips.length ? zips.map(p => p.file) : pairs.map(p => p.file)); }
+  if (!Fizz.Godot.looksGodot(pairs.map(p => p.path))) { const zips = pairs.filter(p => /\.zip$/i.test(p.path)); if (zips.length) return importFiles(zips.map(p => p.file)); const use = pairs.filter(p => !/\.(import|uid|txt|md|bin|gd|tres|gdshader|cfg|DS_Store)$/i.test(p.path)); return importFiles(use.map(p => p.file), new Map(pairs.map(p => [p.file, p.path]))); }
   importGodot(Fizz.Godot.fromPairs(pairs));
 }
 /** Godot 4 project (a .zip, or files picked as a folder) -> a new Fizz project. */
@@ -2658,6 +2721,10 @@ async function importGodot(src) {
     try { Fizz.Godot.checkOpts = { commands: D.commandNames().concat(kitCommandNames(), ['moveBackward', 'turnLeft', 'turnRight', 'glideBy', 'follow', 'clone', 'stop', 'freeze', 'log', 'teleport', 'scaleTo', 'gameOver', 'sound', 'music', 'message', 'think']), values: D.valueNames() }; } catch (e) { Fizz.Godot.checkOpts = null; }
     const r = await Fizz.Godot.importFiles(files, t => log({ kind: 'info', text: t }));
     if (S.dirty) autosave();
+    if ((r.missing || []).length && S.project) {
+      const want = new Set(r.missing.map(x => x.split('/').pop().toLowerCase())), have = (S.project.assets || []).filter(a => a.type === 'model' && want.has(a.name.toLowerCase()));
+      if (have.length) { for (const a of have) r.project.assets.push(U.clone(a)); const got = new Set(have.map(a => a.name.toLowerCase())); fillMissing(r.project); r.missing = r.missing.filter(x => !got.has(x.split('/').pop().toLowerCase())); r.stats.models += have.length; r.notes.unshift('Used ' + have.length + ' models from the project you had open.'); }
+    }
     loadProject(r.project); hideHub();
     const st = r.stats;
     const body = h('div', {}, h('p', { text: `Made "${r.project.name}" with ${st.scenes} scene${st.scenes === 1 ? '' : 's'}, ${st.objects} objects, ${st.scripts} script${st.scripts === 1 ? '' : 's'}, ${st.models} model${st.models === 1 ? '' : 's'}, ${st.pictures} picture${st.pictures === 1 ? '' : 's'} and ${st.sounds} sound${st.sounds === 1 ? '' : 's'}.` }),
@@ -2668,7 +2735,7 @@ async function importGodot(src) {
       const models = lost.some(x => /\.(glb|gltf|fbx|obj|tscn)$/i.test(x));
       body.insertBefore(h('div', { style: { background: '#ffb02022', border: '1px solid #ffb020', borderRadius: '12px', padding: '10px 12px', textAlign: 'left', margin: '8px 0' } },
         h('b', { text: `⚠️ ${lost.length} file${lost.length === 1 ? ' is' : 's are'} missing` }),
-        h('div', { text: (models ? 'The coloured boxes are standing in for them. ' : '') + 'To get the real ones, drag the WHOLE Godot folder in (the one with project.godot inside), or a .zip of it.' }),
+        h('div', { text: (models ? 'The coloured boxes are standing in for them. ' : '') + 'To get the real ones, drag the folder they are in (like "Models") into this project now, and Fizz swaps the boxes for them.' }),
         h('div', { class: 'card-desc', style: { maxHeight: '110px', overflow: 'auto' }, text: lost.map(x => x.replace(/^res:\/\//, '')).join(', ') })), body.children[1] || null);
       log({ kind: 'warn', text: 'Godot import: missing files: ' + lost.join(', ') });
     }
