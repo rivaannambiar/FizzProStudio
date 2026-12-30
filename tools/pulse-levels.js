@@ -16,6 +16,8 @@ const weighted = o => { const e = Object.entries(o).filter(q => q[1] > 0); let k
 const EVERY = [0, 18, 16, 14, 12, 11, 10];           // how long one "moment" is, in 1/240 s: easier = longer = more forgiving
 const CLEAR = [0, 2.1, 1.75, 1.45, 1.2, 1.05, 0.95]; // empty space kept around the route in flying modes
 const FALL = 0.8; // seconds you get after falling down (cube and robot), before you have to press again
+const FLIP = [0, 0.5, 0.42, 0.38, 0.34, 0.3, 0.28]; // ... after a blue orb or blue pad: you picked that flip yourself, so no long wait
+const flipped = (p, t) => p.hit && (p.hit.k === 'ob' || p.hit.k === 'pb') && t - p.hit.t < 1;
 const LOOK = [0, 0.55, 0.5, 0.45, 0.4, 0.36, 0.34];  // ... after swapping sides (ball, spider)
 const LOOK2 = [0, 0.38, 0.33, 0.28, 0.24, 0.2, 0.18]; // ... and after a normal little hop
 const TALL = 7;
@@ -78,7 +80,7 @@ function air(R, d, ev, depth) {
     wait(2); const y = pl(R).y, top = Math.floor(y - 0.35); if (top < 1 || top > 9) { R.plat = null; untilDown(R); return; }
     R.plat = { h: clamp(top - (yes(0.5) ? 1 : 0), 1, 9), on: false }; untilDown(R); if (pl(R).y < R.plat.h - 0.1) throw new Dead('missed'); return;
   }
-  R.plat = null; wait(pick([-3, 0, 3, 6])); if (pl(R).grounded) return;
+  R.plat = null; wait(pick(k === 'ob' ? [-9, -6, -3, 0] : [-3, 0, 3, 6])); if (pl(R).grounded) return;
   if (k === 'ot') { const up = pick([2, 3]); orbHere(R, 'ot', 0, up); adv(R, 1); adv(R, 0); const h = Math.floor(pl(R).y - 0.1); if (h >= 1 && !pl(R).flip) R.plat = { h, on: false }; untilDown(R); return; }
   if (k === 'od' || k === 'oD') { orbHere(R, k, d > 3 && !R.roof && pl(R).y < 5 ? pick([0, 0, 1]) : 0); const y0 = pl(R).y; adv(R, 1, beat(G, ri(2, 4))); if (Math.abs(pl(R).y - y0) > 6) throw new Dead('far'); adv(R, 0); return air(R, d, Object.assign({}, ev, { od: 0, oD: 0 }), depth + 1); }
   // green swoops away from the new "down" first: be high enough to show the whole curve
@@ -87,13 +89,18 @@ function air(R, d, ev, depth) {
   orbHere(R, k); adv(R, 1, robot ? 1 : 1); adv(R, 0);
   if (k === 'og') { let q = 0; while (fallSpeed(pl(R)) < 0) { const p = pl(R); if ((p.flip ? p.y : R.roof - p.y - PD.size(p)) < 0.15) throw new Dead('green too low'); adv(R, 0); if (++q > 40) throw new Dead('float'); } }
   if (k === 'ok' || k === 'os') { untilDown(R); return; }
-  if (k === 'ob' || k === 'og') { untilDown(R); return; }
+  if (k === 'ob') { // blue orb chains: the next one is right there, while you are still in the air
+    const most = d < 2 ? 0 : d < 4 ? ri(1, 2) : ri(1, 4), t = Math.max(3, Math.round(rn(0.18, 0.25) * 240 / G.every));
+    for (let i = 0; i < most; i++) { adv(R, 0, t - 2); const p = pl(R), y = p.y, s = PD.size(p); if (p.grounded || y < 0.4 || y + s > R.roof - 0.4) break; orbHere(R, 'ob'); R.chain = 1; adv(R, 1); adv(R, 0); }
+    untilDown(R); return;
+  }
+  if (k === 'og') { untilDown(R); return; }
   air(R, d, ev, depth + 1);
 }
 function hopRoute(R, d, ev, moves, first) {
   const G = R.G; let n = 0; adv(R, 0, Math.max(beat(G, first ? 3 : 1), Math.ceil((R.fresh ? FALL : LOOK[d]) * 240 / G.every)));
-  const look = () => { let i = R.trace.length - 1; const y = R.trace[i][1]; let far = 0; while (i > 0 && R.trace[i][4]) i--; while (i > 0 && !R.trace[i][4]) { far = Math.max(far, Math.abs(R.trace[i][1] - y)); i--; } const z = pl(R).zip; if (z && z !== R.zip) far = 9; R.zip = z; return Math.ceil((far > 2.4 ? FALL : LOOK2[d]) * 240 / G.every) + 1; };
-  const gap = () => { const t = pick(d > 3 ? [0.5, 1, 1, 1.5, 2] : d > 1 ? [1, 1.5, 2, 3] : [1.5, 2, 2, 2.5, 3]); const w = look(); if (w * G.every / 240 > 1.2 && ev.hill && !R.plat && yes(0.5)) { const n0 = R.path.length; adv(R, 0, 2); hill(R, d, false); if (!standing(R)) untilDown(R); adv(R, 0, Math.max(beat(G, t), w - (R.path.length - n0), look())); } else adv(R, 0, Math.max(beat(G, t), w)); };
+  const look = () => { let i = R.trace.length - 1; const y = R.trace[i][1]; let far = 0; while (i > 0 && R.trace[i][4]) i--; while (i > 0 && !R.trace[i][4]) { far = Math.max(far, Math.abs(R.trace[i][1] - y)); i--; } const z = pl(R).zip; if (z && z !== R.zip) far = 9; R.zip = z; return Math.ceil((far > 2.4 ? flipped(pl(R), R.S.t) ? FLIP[d] : FALL : LOOK2[d]) * 240 / G.every) + 1; };
+  const gap = () => { const t = flipped(pl(R), R.S.t) ? 0.5 : pick(d > 3 ? [0.5, 1, 1, 1.5, 2] : d > 1 ? [1, 1.5, 2, 3] : [1.5, 2, 2, 2.5, 3]); const w = look(); if (w * G.every / 240 > 1.2 && ev.hill && !R.plat && yes(0.5)) { const n0 = R.path.length; adv(R, 0, 2); hill(R, d, false); if (!standing(R)) untilDown(R); adv(R, 0, Math.max(beat(G, t), w - (R.path.length - n0), look())); } else adv(R, 0, Math.max(beat(G, t), w)); };
   while (n++ < moves) {
     if (!standing(R)) { R.plat = null; untilDown(R); }
     if (ev.hill && !R.plat && yes(ev.hill / (ev.hill + 7))) { const ramp = yes(0.4); hill(R, d, ramp); if (ramp) air(R, d, ev, 0); else if (!standing(R)) untilDown(R); if (pl(R).x - R.x0 > R.max) break; if (n < moves) gap(); continue; }
@@ -321,7 +328,7 @@ function make(cfg) {
       PD.step(t, lvl, { hold: !!h, press: !!h && !prev && i === 0 }); if (i === 0) { prev = !!h; t.hold = prev; } const p = t.ps[0]; if (!one(p)) continue;
       if (!p.grounded) { far = was ? p.y : Math.max(far, p.y); near = was ? p.y : Math.min(near, p.y); }
       const landed = p.grounded && !was, zipped = p.zip && p.zip !== zip; was = p.grounded; zip = p.zip; if (!landed && !zipped) continue;
-      const drop = zipped ? 9 : p.flip ? p.y - near : far - p.y, jumper = p.mode === 'cube' || p.mode === 'robot', time = drop > 2.6 ? (jumper ? FALL : LOOK[d]) : LOOK2[d], r = PD.clone(t); r.hold = false; for (let q = 0; q < time * 240; q++) { PD.step(r, lvl, { hold: false }); if (r.dead) return true; }
+      const drop = zipped ? 9 : p.flip ? p.y - near : far - p.y, jumper = p.mode === 'cube' || p.mode === 'robot', time = drop > 2.6 ? (jumper ? flipped(p, t.t) ? FLIP[d] : FALL : LOOK[d]) : LOOK2[d], r = PD.clone(t); r.hold = false; for (let q = 0; q < time * 240; q++) { PD.step(r, lvl, { hold: false }); if (r.dead) return true; }
     }
     return false;
   };
@@ -350,7 +357,7 @@ function make(cfg) {
   function check(m) {
     if (S.ps[0].x - m.S.ps[0].x < 8) return;
     for (const e of [every, every + 4]) { const j = PD.solve(lvl, { from: m.S, untilX: S.ps[0].x - 1.5, every: e, budget: 1e6 }); if (!j.ok) throw new Error('end: bot stuck'); const r = PD.clone(m.S); let prev = r.hold ? 1 : 0, far = r.ps[0].y, was = r.ps[0].grounded;
-      for (const h of j.path) { for (let i = 0; i < e; i++) { PD.step(r, lvl, { hold: !!h, press: !!h && !prev && i === 0 }); if (i === 0) prev = h; if (r.dead) break; const p = r.ps[0]; if (p.mode !== 'cube' && p.mode !== 'robot') { was = false; far = p.y; continue; } if (!p.grounded) far = was ? p.y : p.flip ? Math.min(far, p.y) : Math.max(far, p.y); if (p.grounded && !was && Math.abs(far - p.y) > 2.6) { const c = PD.clone(r); c.hold = false; for (let q = 0; q < 0.74 * 240; q++) { PD.step(c, lvl, { hold: false }); if (c.dead) throw new Error('end: blind jump'); } } was = p.grounded; } r.hold = !!prev; } }
+      for (const h of j.path) { for (let i = 0; i < e; i++) { PD.step(r, lvl, { hold: !!h, press: !!h && !prev && i === 0 }); if (i === 0) prev = h; if (r.dead) break; const p = r.ps[0]; if (p.mode !== 'cube' && p.mode !== 'robot') { was = false; far = p.y; continue; } if (!p.grounded) far = was ? p.y : p.flip ? Math.min(far, p.y) : Math.max(far, p.y); if (p.grounded && !was && Math.abs(far - p.y) > 2.6) { const c = PD.clone(r); c.hold = false; for (let q = 0; q < (flipped(p, r.t) ? 0.26 : 0.74) * 240; q++) { PD.step(c, lvl, { hold: false }); if (c.dead) throw new Error('end: blind jump'); } } was = p.grounded; } r.hold = !!prev; } }
   }
   function section(sec, nextSec) {
     const startX = S.ps[0].x; if (sec.look) looks.push([Math.round(startX), ...LOOKS[sec.look]]);
@@ -379,8 +386,8 @@ function make(cfg) {
           R.swap = 1; const list = sec.swap || Object.keys(SWAPSTYLE).filter(q => q !== 'hexes'), f = list.filter(s => !recent.slice(-Math.min(4, list.length - 1 || -1)).includes(s)); kind = pick(f.length ? f : list); swapRoute(R, d, ev, safe ? 16 : cfg.local ? clamp(end - pl(R).x, 13, rn(17, 30)) : rn(17, 30), first); if (!safe) { dressSwap(R, d, kind); if (d >= 4) dressSwap(R, d, pick(['spikes', 'small', 'boxes', 'saws'].filter(q => q !== kind && kind !== 'hexes').concat(kind === 'hexes' ? ['small'] : []))); }
         } else if (sec.auto) { kind = sec.auto; if (sec.auto === 'pads') padRoute(R, d, sec.n || 8); else if (sec.auto === 'stairs') padStairs(R, d, sec.n || 4); else rowRoute(R, d, sec.n || 14); dress(R, d, false); }
         else {
-          if (S.dual) for (const q in ev) if (q !== 'jump') delete ev[q]; const E = S.dual ? { jump: 5, land: 5, plat: 0 } : Object.assign({}, EASY, ev), roofy = on.includes('grav') && (sec.ev ? ['ob', 'og', 'os', 'pb', 'ps', 'oD'].some(q => ev[q]) : 0) && (sec.roof || yes(0.6)); if (roofy) { R.roof = R.roofed = pick([6, 7, 7, 8]); } kind = roofy ? 'roof' : 'hop';
-          if (cfg.local) R.max = Math.max(12, end - pl(R).x - 6); hopRoute(R, d, E, safe ? ri(1, 2) : ri(2, 5), first); if (R.max && pl(R).x - R.x0 > 92) throw new Dead('too long'); if (sec.need && first && !lvl.objs.some(o => o.x > R.x0 && sec.need.includes(o.k))) throw new Dead('need'); if (roofy && !R.trace.some(q => q[3])) throw new Dead('no flip'); dress(R, d, safe);
+          if (S.dual) for (const q in ev) if (q !== 'jump') delete ev[q]; const E = S.dual ? { jump: 5, land: 5, plat: 0 } : Object.assign({}, EASY, ev), roofy = on.includes('grav') && (sec.ev ? ['ob', 'og', 'os', 'pb', 'ps', 'oD'].some(q => ev[q]) : 0) && (sec.roof || yes(0.6)); if (roofy) { R.roof = R.roofed = pick(ev.ob && d > 1 ? [7, 8, 8, 9] : [6, 7, 7, 8]); } kind = roofy ? 'roof' : 'hop';
+          if (cfg.local) R.max = Math.max(12, end - pl(R).x - 6); hopRoute(R, d, E, safe ? ri(1, 2) : ri(2, 5), first); if (R.max && pl(R).x - R.x0 > 92) throw new Dead('too long'); if (sec.need && first && !lvl.objs.some(o => o.x > R.x0 && sec.need.includes(o.k))) throw new Dead('need'); if (roofy && !R.trace.some(q => q[3])) throw new Dead('no flip'); if (roofy && d > 1 && (ev.ob || 0) > 2 && !R.chain && k < 150) throw new Dead('no blue chain'); dress(R, d, safe);
           const sig = R.path.join(''); if (used.includes(sig)) throw new Dead('same'); R.sig = sig;
         }
       }, 260);
@@ -400,7 +407,7 @@ function make(cfg) {
   // another player may find another way: the bot does, so its falls must give you time as well
   if (!cfg.local) for (const e of [every, every + 3]) {
     const j = PD.solve(L3, { every: e, budget: 4e6 }); if (!j.ok) throw new Error('end: bot stuck'); const r = PD.newRun(L3); let prev = 0, far = 0, was = true;
-    for (const h of j.path) for (let i = 0; i < e; i++) { PD.step(r, L3, { hold: !!h, press: !!h && !prev && i === 0 }); if (i === 0) prev = h; if (r.done || r.dead) break; const p = r.ps[0]; if (p.mode !== 'cube' && p.mode !== 'robot') { was = false; far = p.y; continue; } if (!p.grounded) far = was ? p.y : p.flip ? Math.min(far, p.y) : Math.max(far, p.y); if (p.grounded && !was && Math.abs(far - p.y) > 2.6) { const c = PD.clone(r); c.hold = false; for (let q = 0; q < 0.74 * 240; q++) { PD.step(c, L3, { hold: false }); if (c.dead) throw new Error('end: blind jump on another way at ' + p.x.toFixed(0)); } } was = p.grounded; }
+    for (const h of j.path) for (let i = 0; i < e; i++) { PD.step(r, L3, { hold: !!h, press: !!h && !prev && i === 0 }); if (i === 0) prev = h; if (r.done || r.dead) break; const p = r.ps[0]; if (p.mode !== 'cube' && p.mode !== 'robot') { was = false; far = p.y; continue; } if (!p.grounded) far = was ? p.y : p.flip ? Math.min(far, p.y) : Math.max(far, p.y); if (p.grounded && !was && Math.abs(far - p.y) > 2.6) { const c = PD.clone(r); c.hold = false; for (let q = 0; q < (flipped(p, r.t) ? 0.26 : 0.74) * 240; q++) { PD.step(c, L3, { hold: false }); if (c.dead) throw new Error('end: blind jump on another way at ' + p.x.toFixed(0)); } } was = p.grounded; }
   }
   const kinds = [...new Set(objs.map(o => o.k))]; console.error(cfg.name.padEnd(16), 'diff', d0, 'len', L3.len, 'objects', objs.length, 'time', b.t.toFixed(0) + 's', 'uses', kinds.filter(k => !'B^swqcm0'.includes(k)).join(' '));
   return { name: cfg.name, diff: cfg.diff, song: cfg.song, bg: cfg.bg, ground: cfg.ground, rev: cfg.rev, look: looks.length ? looks : undefined, speed: lvl.settings.speed, data: PD.pack(objs) };
