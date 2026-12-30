@@ -15,15 +15,18 @@ const pick = a => a[Math.floor(rnd() * a.length)], ri = (a, b) => a + Math.floor
 const weighted = o => { const e = Object.entries(o).filter(q => q[1] > 0); let k = rnd() * e.reduce((a, q) => a + q[1], 0); for (const q of e) { k -= q[1]; if (k <= 0) return q[0]; } return e[e.length - 1][0]; };
 const EVERY = [0, 18, 16, 14, 12, 11, 10];           // how long one "moment" is, in 1/240 s: easier = longer = more forgiving
 const CLEAR = [0, 2.1, 1.75, 1.45, 1.2, 1.05, 0.95]; // empty space kept around the route in flying modes
+const FALL = 0.8; // seconds you get after falling down (cube and robot), before you have to press again
+const LOOK = [0, 0.55, 0.5, 0.45, 0.4, 0.36, 0.34];  // ... after swapping sides (ball, spider)
+const LOOK2 = [0, 0.38, 0.33, 0.28, 0.24, 0.2, 0.18]; // ... and after a normal little hop
 const TALL = 7;
 
 /** adds an object to a built level */
 function put(G, k, x, y, r, a) {
   x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2; const id = k + x + ',' + y; if (G.have.has(id)) return null; if ('B^swq'.includes(k)) for (const z of 'B^swq') if (z !== k && G.have.has(z + x + ',' + y)) return null; G.have.add(id);
-  const o = PD.build({ objs: [{ k, x, y, r: r || 0, a: a || 0 }] }).objs[0]; o.id = G.id++; G.lvl.objs.push(o);
+  const o = PD.build({ objs: [{ k, x, y, r: r || 0, a: a || 0 }] }).objs[0]; o.id = G.id++; G.lvl.objs.push(o); o.cells = []; const sl = PD.KINDS[k].slope; if (sl) for (let i = 0; i < sl[0]; i++) for (let j = 0; j < sl[1]; j++) { const c = 'B' + (x + i) + ',' + (y + j); if (!G.have.has(c)) { G.have.add(c); o.cells.push(c); } }
   const x0 = Math.floor((o.box ? o.box[0] : o.x - 1) / 4), x1 = Math.floor((o.box ? o.box[2] : o.x + 2) / 4); for (let b = x0; b <= x1; b++) { if (!G.lvl.cols.has(b)) G.lvl.cols.set(b, []); G.lvl.cols.get(b).push(o); } return o;
 }
-function undo(G, n) { while (G.lvl.objs.length > n) { const o = G.lvl.objs.pop(); G.have.delete(o.k + o.x + ',' + o.y); for (const l of G.lvl.cols.values()) { const i = l.indexOf(o); if (i >= 0) l.splice(i, 1); } } }
+function undo(G, n) { while (G.lvl.objs.length > n) { const o = G.lvl.objs.pop(); G.have.delete(o.k + o.x + ',' + o.y); for (const c of o.cells) G.have.delete(c); for (const l of G.lvl.cols.values()) { const i = l.indexOf(o); if (i >= 0) l.splice(i, 1); } } }
 
 /* ---------------------------------------------------------------- playing a route */
 class Dead extends Error {}
@@ -50,6 +53,15 @@ function untilDown(R, max) { let n = 0; while (!pl(R).grounded) { adv(R, 0); if 
 const beat = (G, b) => Math.max(1, Math.round(b * 0.2 * 240 / G.every));
 function orbHere(R, k, r, a) { const p = pl(R), s = PD.size(p), sp = PD.SPEEDS[p.speed]; const o = put(R.G, k, p.x + s / 2 - 0.5 + sp * 0.03, p.y + s / 2 - 0.5 + p.vy * 0.02, r, a); if (!o) throw new Dead('orb'); o.made = 1; return o; }
 function tallPortal(R, k) { const p = pl(R); R.G.portals++; put(R.G, k, Math.ceil(p.x + PD.size(p)) + 1, 1, 0, TALL); }
+
+/** a hill or a ramp on the surface you are rolling / running on */
+function hill(R, d, ramp) {
+  const p = pl(R), s = PD.size(p), f = p.flip, base = f ? Math.round(p.y + s) : Math.round(p.y), G = R.G, k = pick(d > 3 ? ['/', '/', '/g', '/s'] : ['/', '/g']), [w, h] = PD.KINDS[k].slope, n = k === '/s' ? 1 : ri(1, d > 2 ? 3 : 2), x = Math.ceil(p.x + s) + 1, Y = (y, hh) => f ? base - y - hh : base + y;
+  const col = (c, hh) => { for (let j = 0; j < hh; j++) if (put(G, 'B', c, Y(j, 1))) R.plats.push([c, Y(j, 1), 1]); };
+  for (let i = 0; i < n; i++) { for (let q = 0; q < w; q++) col(x + i * w + q, i * h); if (!put(G, k, x + i * w, Y(i * h, h), f ? 3 : 0)) throw new Dead('hill'); }
+  R.plat = null; let end = x + n * w; if (!ramp) { const flat = ri(0, 5), k2 = pick(d > 3 ? ['/', '/g', '/s'] : ['/', '/g']), [w2, h2] = PD.KINDS[k2].slope; for (let c = 0; c < flat; c++) col(end + c, n * h); end += flat; if ((n * h) % h2) { throw new Dead('uneven'); } const m2 = n * h / h2; for (let i = 0; i < m2; i++) { for (let q = 0; q < w2; q++) col(end + i * w2 + q, (m2 - 1 - i) * h2); if (!put(G, k2, end + i * w2, Y((m2 - 1 - i) * h2, h2), f ? 2 : 1)) throw new Dead('hill'); } end += m2 * w2; }
+  let q = 0; while (pl(R).x < end - (ramp ? 0.2 : -0.2)) { adv(R, 0); if (++q > 80) throw new Dead('hill'); }
+}
 
 /* ---------------------------------------------------------------- cube and robot: jump to the beat */
 const jumpHold = (R, big) => pl(R).mode === 'robot' ? (big ? beat(R.G, 1.3) : ri(1, beat(R.G, 1.2))) : 1;
@@ -79,10 +91,12 @@ function air(R, d, ev, depth) {
   air(R, d, ev, depth + 1);
 }
 function hopRoute(R, d, ev, moves, first) {
-  const G = R.G; let n = 0; adv(R, 0, beat(G, first ? 3 : 1));
-  const gap = () => { const t = pick(d > 3 ? [0.5, 1, 1, 1.5, 2] : d > 1 ? [1, 1.5, 2, 3] : [1.5, 2, 2, 2.5, 3]); adv(R, 0, beat(G, t)); };
+  const G = R.G; let n = 0; adv(R, 0, Math.max(beat(G, first ? 3 : 1), Math.ceil((R.fresh ? FALL : LOOK[d]) * 240 / G.every)));
+  const look = () => { let i = R.trace.length - 1; const y = R.trace[i][1]; let far = 0; while (i > 0 && R.trace[i][4]) i--; while (i > 0 && !R.trace[i][4]) { far = Math.max(far, Math.abs(R.trace[i][1] - y)); i--; } const z = pl(R).zip; if (z && z !== R.zip) far = 9; R.zip = z; return Math.ceil((far > 2.4 ? FALL : LOOK2[d]) * 240 / G.every) + 1; };
+  const gap = () => { const t = pick(d > 3 ? [0.5, 1, 1, 1.5, 2] : d > 1 ? [1, 1.5, 2, 3] : [1.5, 2, 2, 2.5, 3]); const w = look(); if (w * G.every / 240 > 1.2 && ev.hill && !R.plat && yes(0.5)) { const n0 = R.path.length; adv(R, 0, 2); hill(R, d, false); if (!standing(R)) untilDown(R); adv(R, 0, Math.max(beat(G, t), w - (R.path.length - n0), look())); } else adv(R, 0, Math.max(beat(G, t), w)); };
   while (n++ < moves) {
     if (!standing(R)) { R.plat = null; untilDown(R); }
+    if (ev.hill && !R.plat && yes(ev.hill / (ev.hill + 7))) { const ramp = yes(0.4); hill(R, d, ramp); if (ramp) air(R, d, ev, 0); else if (!standing(R)) untilDown(R); if (pl(R).x - R.x0 > R.max) break; if (n < moves) gap(); continue; }
     const pads = {}; for (const k of Object.keys(ev)) if (k[0] === 'p' && k !== 'plat') pads[k] = ev[k]; if (!R.roof) { delete pads.pb; delete pads.ps; }
     const total = Object.values(pads).reduce((a, b) => a + b, 0);
     if (total && yes(total / (total + 5)) || (ev.jump === 0 && total)) {
@@ -96,11 +110,12 @@ function hopRoute(R, d, ev, moves, first) {
 
 /* ---------------------------------------------------------------- ball and spider: swap sides to the beat */
 function swapRoute(R, d, ev, len, first) {
-  const G = R.G; adv(R, 0, beat(G, first ? 3 : 1)); let flips = 0, guard = 0;
+  const G = R.G, wait = Math.ceil((pl(R).mode === 'spider' ? LOOK[d] : LOOK[d] * 0.8) * 240 / G.every); adv(R, 0, Math.max(wait, beat(G, first ? 3 : 1))); let flips = 0, guard = 0;
   while (pl(R).x - R.x0 < len) {
     if (++guard > 40) throw new Dead('guard'); if (!standing(R)) { R.plat = null; untilDown(R); }
-    adv(R, 0, beat(G, pick(d > 3 ? [0.5, 1, 1, 1.5, 2, 2.5] : [1.5, 2, 2.5, 3, 4])));
-    const p = pl(R), H = p.ceil, spider = p.mode === 'spider', w = { swap: 6, mid: d > 1 ? 4 : 0, orb: spider ? 0 : (ev.orbs || 0), pad: ev.pads || 0, grav: ev.grav || 0 }, k = weighted(w); flips++;
+    adv(R, 0, Math.max(wait, beat(G, pick(d > 3 ? [0.5, 1, 1, 1.5, 2, 2.5] : [1.5, 2, 2.5, 3, 4]))));
+    const p = pl(R), H = p.ceil, spider = p.mode === 'spider', w = { swap: 6, mid: d > 1 ? 4 : 0, orb: spider ? 0 : (ev.orbs || 0), pad: ev.pads || 0, grav: ev.grav || 0, hill: R.plat ? 0 : ev.hill || 0 }, k = weighted(w); flips++;
+    if (k === 'hill') { const ramp = !spider && yes(0.3); hill(R, d, ramp); untilDown(R); continue; }
     if (k === 'pad') { const s = PD.size(p), kk = pick(spider ? ['ps', 'pb', 'pp'] : ['pb', 'pp', 'py', 'ps']); put(G, kk, Math.ceil(p.x + s) + 0.5, p.flip ? Math.round(p.y + s) - 1 : Math.round(p.y), p.flip ? 2 : 0); adv(R, 0, 3); R.plat = null; untilDown(R); continue; }
     if (k === 'grav') { tallPortal(R, p.flip ? 'gN' : 'gF'); const f = p.flip; let q = 0; while (pl(R).flip === f) { adv(R, 0); if (++q > 20) throw new Dead('grav'); } R.plat = null; untilDown(R); continue; }
     const from = R.plat; R.plat = null; let mid = 0;
@@ -135,6 +150,19 @@ function flyRoute(R, d, ev, len, first) {
   if (R.S.hold) adv(R, 0, 1);
 }
 
+/** the wave: straight diagonals only. Long zigzags, quick little ones, climbing stairs, dives, and (in hard levels) fast tapping */
+function waveRoute(R, d, ev, len, first) {
+  const G = R.G, H = pl(R).ceil || 10; let up = pl(R).y < 4.5, list = [], special = pl(R).x + rn(6, 12), pat = '';
+  const u = { zig: () => { const a = rn(2.4, 5); return [a, a * rn(0.7, 1.2), a]; }, small: () => Array.from({ length: ri(3, 5) }, () => rn(1.2, 2.2)), climb: () => { const a = rn(2, 3), b = rn(0.7, 1.3); return [a, b, a, b, a]; }, spam: () => { const a = rn(0.55, 0.9); return Array.from({ length: ri(6, 10) }, () => a); }, cross: () => [rn(5, 7.5)], mix: () => [rn(1, 5), rn(1, 5)] };
+  while (pl(R).x - R.x0 < len) {
+    const p = pl(R), s = PD.size(p); if (!list.length) { pat = first ? 'zig' : pick((d > 4 ? ['zig', 'small', 'climb', 'spam', 'cross', 'mix'] : d > 3 ? ['zig', 'small', 'climb', 'cross', 'mix'] : ['zig', 'zig', 'small', 'climb', 'cross']).filter(q => q !== pat)); list = u[pat](); }
+    if (ev.orbs && !R.S.dual && p.x > special) { special = p.x + rn(10, 18); if (R.S.hold) adv(R, 0, 1); orbHere(R, 'ob'); adv(R, 1, 1); adv(R, 0, 1); up = pl(R).y < 4.5; list = []; continue; }
+    let L = list.shift(); const lo = 0.9, hi = (R.S.dual ? H / 2 - 0.6 : H - 0.9) - s, room = up ? hi - p.y : p.y - lo; if (room < 0.5) { up = !up; continue; } L = Math.min(L, room);
+    const per = PD.SPEEDS[p.speed] * (p.mini ? 2 : 1) * G.every / 240, n = Math.max(1, Math.round(L / per)); adv(R, p.flip ? !up : up, n); up = !up;
+  }
+  if (R.S.hold) adv(R, 0, 1);
+}
+
 /* ---------------------------------------------------------------- building around the route */
 function clearOf(R) {
   const cols = new Map(); for (const q of R.trace) { const c = Math.floor(q[0]); if (!cols.has(c)) cols.set(c, []); cols.get(c).push(q); }
@@ -145,6 +173,15 @@ function clearOf(R) {
 }
 /** corridors: each style builds something different */
 const STYLE = {
+  /** a tunnel of slopes that follows you: the real wave corridor */
+  tube(B) { B.ground(1, 1); B.ground(-1, 1); },
+  /** a tunnel with gaps in it, and triangles poking in */
+  arrows(B) { B.ground(1, 0.55); B.ground(-1, 0.55); for (let c = B.x0 + 1; c < B.x1 - 2; c += ri(3, 5)) { B.pyramid(c, 1); B.pyramid(c, -1); } },
+  hillslow(B) { B.ground(-1, 1); for (let c = B.x0 + 2; c < B.x1; c += ri(4, 7)) B.saw(pick(['w', 'q']), c, 1); },
+  hillshigh(B) { B.ground(1, 1); for (let c = B.x0 + 2; c < B.x1; c += ri(4, 7)) yes(0.5) ? B.stalk(c, -1) : B.saw('q', c, -1); },
+  triangles(B) { let s = yes(0.5) ? 1 : -1; for (let c = B.x0 + 1; c < B.x1 - 2; c += ri(3, 6)) { B.pyramid(c, s); if (yes(0.5)) B.pyramid(c, -s); s = -s; } },
+  diamonds(B) { let s = 1; for (let c = B.x0 + 1; c < B.x1 - 2; c += ri(3, 5)) { B.diamond(c, s); if (yes(0.35)) B.diamond(c, -s); s = -s; } B.rows(0.4); },
+  teeth(B) { B.ground(1, 0.6); B.ground(-1, 0.6); for (let c = B.x0 + 1; c < B.x1; c += ri(2, 4)) B.tip(c); },
   pillars(B) { let x = B.x0 + 1; while (x < B.x1) { const w = pick([1, 1, 2, 3]); for (let c = x; c < x + w && c < B.x1; c++) for (let h = 0; h < B.H; h++) B.block(c, h, B.c); x += w + ri(3, 6); } },
   cave(B) { for (let c = B.x0; c < B.x1; c++) for (let h = 0; h < B.H; h++) B.block(c, h, B.c * 1.2 + 0.15); for (let c = B.x0 + 2; c < B.x1; c += ri(3, 6)) B.tip(c); },
   low(B) { for (let c = B.x0; c < B.x1; c++) for (let h = 0; h < 6; h++) B.below(c, h) && B.block(c, h, B.c); for (let c = B.x0 + 2; c < B.x1; c += ri(4, 7)) B.saw('w', c, 1); },
@@ -160,7 +197,7 @@ const STYLE = {
 };
 function builder(R, d) {
   const G = R.G, q = clearOf(R), p = R.trace[0], H = R.H, wave = pl(R).mode === 'wave'; void p;
-  const B = { x0: Math.ceil(R.x0 + (R.first ? 7 : R.calm ? 5 : 2)), x1: Math.floor(pl(R).x - 1), H, c: CLEAR[d] * (wave ? 0.62 : R.swap ? 0.55 : 1), q };
+  const B = { x0: Math.ceil(R.x0 + (R.first ? 7 : R.calm ? 7 : 2)), x1: Math.floor(pl(R).x - 1), H, c: CLEAR[d] * (wave ? [0, 0.7, 0.62, 0.58, 0.55, 0.5, 0.46][d] : R.swap ? 0.55 : 1), q };
   B.free = (x, y, w, h, c) => q.clear(x, y, x + w, y + h, c);
   B.below = (c, h) => { const a = q.at(c); return a ? h + 0.5 < (a[0] + a[1]) / 2 : h < H / 2; };
   B.block = (x, y, c) => x >= B.x0 && x < B.x1 && y >= 0 && y < H && B.free(x, y, 1, 1, c) && put(G, 'B', x, y);
@@ -170,6 +207,19 @@ function builder(R, d) {
   B.tip = x => { for (const s of [1, -1]) { const a = q.at(x); if (!a) return; for (let n = 0; n < 9; n++) { const y = s > 0 ? Math.floor(a[1]) + n : Math.floor(a[0]) - n; if (G.have.has('B' + x + ',' + y)) { const y2 = y - s; if (B.free(x, y2, 1, 1, Math.max(0.35, B.c * 0.6)) && !G.have.has('B' + x + ',' + y2)) put(G, '^', x, y2, s > 0 ? 2 : 0); break; } } } };
   B.stalk = (x, s) => { const y = B.edge(x, 1, 1, s); if (y === null) return; put(G, '^', x, y, s > 0 ? 2 : 0); for (let h = y + s; h >= 0 && h < H; h += s) put(G, 'B', x, h); };
   B.island = (x, w, h, s) => { const y = B.edge(x, w, h, s, 0.5); if (y === null) return; for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) put(G, 'B', x + i, y + j); for (let i = 0; i < w; i++) { if (y + h < H && B.free(x + i, y + h, 1, 1, 0.5)) put(G, '^', x + i, y + h); if (y > 0 && B.free(x + i, y - 1, 1, 1, 0.5)) put(G, '^', x + i, y - 1, 2); } };
+  /** solid ground (s = -1) or roof (s = 1) that follows the route, joined up with slopes. part = how much of the way */
+  B.ground = (s, part) => {
+    const mini = wave && pl(R).mini, k = mini ? 2 : 1, n = B.x1 - B.x0 + 1; if (n < 4) return; const h = [], gap = B.c * (wave ? 1 : 1.1);
+    for (let i = 0; i < n; i++) { let v = s > 0 ? 0 : 99; const x = B.x0 + i; for (const t of R.trace) if (t[0] < x + 0.55 && t[0] + t[2] > x - 0.55) v = s > 0 ? Math.max(v, t[1] + t[2] + gap) : Math.min(v, t[1] - gap); h.push(clamp(s > 0 ? Math.ceil(v) : Math.floor(v), 0, H)); }
+    for (let q = 0; q < 2; q++) { for (let i = 1; i < n; i++) h[i] = s > 0 ? Math.max(h[i], h[i - 1] - k) : Math.min(h[i], h[i - 1] + k); for (let i = n - 2; i >= 0; i--) h[i] = s > 0 ? Math.max(h[i], h[i + 1] - k) : Math.min(h[i], h[i + 1] + k); }
+    let on = true, left = 0; for (let i = 0; i + 1 < n; i++) { if (part < 1 && left-- <= 0) { on = yes(part); left = ri(4, 9); } if (!on) continue; const a = h[i], b = h[i + 1], lo = Math.min(a, b), hi = Math.max(a, b), x = B.x0 + i; if (s < 0) { for (let y = 0; y < lo; y++) put(G, 'B', x, y); if (hi > lo) put(G, hi - lo === 2 ? '/s' : '/', x, lo, b > a ? 0 : 1); } else { for (let y = hi; y < H; y++) put(G, 'B', x, y); if (hi > lo) put(G, hi - lo === 2 ? '/s' : '/', x, lo, b > a ? 2 : 3); } }
+  };
+  const cells = (x, y, w, h) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (y + j < 0 || y + j >= H || x + i < B.x0 || x + i >= B.x1 || ['B', '^', 's', 'w', 'q'].some(k => G.have.has(k + (x + i) + ',' + (y + j)))) return false; return true; };
+  /** a triangle standing on the floor (s = -1) or hanging from the roof (s = 1), as tall as the route allows */
+  B.pyramid = (c, s) => { for (let h = ri(3, 6); h >= 1; h--) { let ok = true; for (let i = 0; i < h && ok; i++) for (const x of [c - 1 - i, c + i]) { const t = h - i; if (!cells(x, s < 0 ? 0 : H - t, 1, t) || !B.free(x, s < 0 ? 0 : H - t, 1, t - 0.5, B.c * 0.9)) ok = false; } if (!ok) continue; for (let i = 0; i < h; i++) for (const [x, r] of [[c - 1 - i, s < 0 ? 0 : 3], [c + i, s < 0 ? 1 : 2]]) { const t = h - i - 1; for (let j = 0; j < t; j++) put(G, 'B', x, s < 0 ? j : H - 1 - j); put(G, '/', x, s < 0 ? t : H - 1 - t, r); } return; } };
+  B.diamond = (c, s) => { const y = B.edge(c, 2, 2, s, -0.1); if (y === null || !cells(c, y, 2, 2)) return; put(G, '/', c, y + 1, 0); put(G, '/', c + 1, y + 1, 1); put(G, '/', c, y, 3); put(G, '/', c + 1, y, 2); };
+  /** with two of you: something in the middle, between the two */
+  B.core = c => { for (const h of [3, 2]) { const y = H / 2 - h / 2; if (h === 2) { if (cells(c, y, 2, 2) && B.free(c, y, 2, 2, B.c * 0.6)) { put(G, '/', c, y + 1, 0); put(G, '/', c + 1, y + 1, 1); put(G, '/', c, y, 3); put(G, '/', c + 1, y, 2); return; } } } };
   B.rows = a => { for (let c = B.x0; c < B.x1; c++) { if (!yes(a)) continue; for (const [y, r] of [[0, 0], [H - 1, 2]]) if (!G.have.has('B' + c + ',' + y) && B.free(c, y, 1, 1, Math.max(0.6, B.c * 0.7))) put(G, yes(0.8) ? '^' : 's', c, y, r); } };
   return B;
 }
@@ -196,6 +246,7 @@ function dress(R, d, safe) {
   // spikes on platforms, where you have already jumped off or not landed yet
   if (d >= 3) for (const [c, y, f] of R.plats) { const yy = f ? y - 1 : y + 1; if (yes(0.3) && !occupied(c, yy) && !pad(c) && q.clear(c + 0.25, yy, c + 0.75, yy + 0.6, 0.35)) put(G, '^', c, yy, f ? 2 : 0); }
 }
+const WAVE_STYLES = ['tube', 'tube', 'teeth', 'hillslow', 'hillshigh', 'triangles', 'diamonds', 'pillars', 'sawtunnel', 'stalks'];
 const SWAPSTYLE = {
   spikes(B, R) { B.surf('^', 1); }, small(B) { B.surf('s', 1); B.mid('q', 5); }, bumps(B) { B.bumps(2, 1); }, saws(B) { B.mid('w', 5); B.surf('^', 0.4); }, towers(B) { B.bumps(1, 3); B.surf('s', 0.5); }, teeth(B) { B.surf('teeth', 1); }, boxes(B) { for (let c = B.x0 + 1; c < B.x1 - 2; c += ri(4, 7)) B.island(c, ri(2, 3), ri(1, 2), pick([1, -1])); B.surf('^', 0.5); }
 };
@@ -230,12 +281,23 @@ function make(cfg) {
   seed = cfg.seed * 7919; const d0 = cfg.diff, every = EVERY[d0], lvl = PD.build({ objs: [], mode: 'cube', speed: cfg.speed === undefined ? 1 : cfg.speed, end: 9999 });
   const G = { lvl, have: new Set(), id: 1, every, portals: 0 }; let S = PD.newRun(lvl); const S00 = PD.clone(S); let path = []; const used = [], recent = [];
   const part = (fn, tries) => { // tries things until one is good
-    for (let k = 0; k < (tries || 160); k++) { const n = lvl.objs.length, R = { G, S: PD.clone(S), path: [], trace: [], plats: [], x0: S.ps[0].x, max: 46, H: S.ps[0].ceil || 10 };
-      try { if (fn(R, k) === false) throw new Dead('no'); const P = R.path, until = R.S.ps[0].x - 0.4 - PD.SPEEDS[4] * every / 240; const t = PD.clone(S); let prev = !!t.hold; for (const h of P) { for (let i = 0; i < every; i++) PD.step(t, lvl, { hold: !!h, press: !!h && !prev && i === 0 }); prev = !!h; t.hold = prev; if (t.dead) throw new Dead('blocked ' + t.dead); } if (Math.abs(t.ps[0].y - R.S.ps[0].y) > 0.01) throw new Dead('different'); if (!R.simple && !R.first && idle(P, S.ps[0].x, until)) throw new Dead('too easy'); if (!R.simple && !fair(lvl, S, P, every, until, R.x0)) throw new Dead('unfair'); S = t; path = path.concat(P); return R; } catch (e) { if (!(e instanceof Dead)) throw e; cfg.why = cfg.why || {}; cfg.why[e.message] = (cfg.why[e.message] || 0) + 1; undo(G, n); } }
+    for (let k = 0; k < (tries || 160); k++) { const n = lvl.objs.length, R = { G, S: PD.clone(S), path: [], trace: [], plats: [], x0: S.ps[0].x, max: 74, H: S.ps[0].ceil || 10 };
+      try { if (fn(R, k) === false) throw new Dead('no'); const P = R.path, until = R.S.ps[0].x - 0.4 - PD.SPEEDS[4] * every / 240; const t = PD.clone(S); let prev = !!t.hold; for (const h of P) { for (let i = 0; i < every; i++) PD.step(t, lvl, { hold: !!h, press: !!h && !prev && i === 0 }); prev = !!h; t.hold = prev; if (t.dead) throw new Dead('blocked ' + t.dead); } if (Math.abs(t.ps[0].y - R.S.ps[0].y) > 0.01) throw new Dead('different'); if (!R.simple && !R.first && idle(P, S.ps[0].x, until)) throw new Dead('too easy'); if (!R.simple && blind(P, R.d || d0)) throw new Dead('blind jump'); if (!R.simple && !fair(lvl, S, P, every, until, R.x0)) throw new Dead('unfair'); S = t; path = path.concat(P); return R; } catch (e) { if (!(e instanceof Dead)) throw e; cfg.why = cfg.why || {}; cfg.why[e.message] = (cfg.why[e.message] || 0) + 1; undo(G, n); } }
     return null;
   };
   /** can you get through by doing nothing, or by just holding the button? Then it is not a real part. */
   const idle = (P, x0, until) => { for (const h of [false, true]) { const r = PD.clone(S); let first = h && !r.hold; while (!r.dead && r.ps[0].x < until) { PD.step(r, lvl, { hold: h, press: first }); first = false; } if (!r.dead) return true; } return false; };
+  /** No blind jumps: every time you land, you must live for a moment without pressing anything. */
+  const blind = (P, d) => {
+    const t = PD.clone(S), one = p => !FLY.includes(p.mode); let prev = !!t.hold, was = t.ps[0].grounded, far = t.ps[0].y, near = far, zip = t.ps[0].zip;
+    for (const h of P) for (let i = 0; i < every; i++) {
+      PD.step(t, lvl, { hold: !!h, press: !!h && !prev && i === 0 }); if (i === 0) { prev = !!h; t.hold = prev; } const p = t.ps[0]; if (!one(p)) continue;
+      if (!p.grounded) { far = was ? p.y : Math.max(far, p.y); near = was ? p.y : Math.min(near, p.y); }
+      const landed = p.grounded && !was, zipped = p.zip && p.zip !== zip; was = p.grounded; zip = p.zip; if (!landed && !zipped) continue;
+      const drop = zipped ? 9 : p.flip ? p.y - near : far - p.y, jumper = p.mode === 'cube' || p.mode === 'robot', time = drop > 2.6 ? (jumper ? FALL : LOOK[d]) : LOOK2[d], r = PD.clone(t); r.hold = false; for (let q = 0; q < time * 240; q++) { PD.step(r, lvl, { hold: false }); if (r.dead) return true; }
+    }
+    return false;
+  };
   const free = () => S.ps[0].mode === 'cube' || S.ps[0].mode === 'robot';
   /** goes through a portal and settles down */
   const through = (k, check) => { const ok = part(R => { R.simple = true; R.nudge = 0; if (yes(0.4)) adv(R, 0, 1); steer(R, 1); tallPortal(R, k); let q = 0; while (!check(R.S)) { steer(R, 1); if (++q > 60) throw new Dead('portal'); } if (['cube', 'robot', 'ball', 'spider'].includes(pl(R).mode)) { if (R.S.hold) adv(R, 0); untilDown(R); if (pl(R).mode === 'cube' || pl(R).mode === 'robot') { let z = 0; while (pl(R).y > 0.01) { adv(R, 0); if (++z > 80) throw new Dead('high'); } } } else steer(R, 3); }, 60); if (!ok) throw new Error('portal ' + k + ' ' + JSON.stringify(cfg.why)); };
@@ -255,15 +317,15 @@ function make(cfg) {
       for (const k of on) { if (!toggles[k] || (k === 'grav' && (free() || SWAP.includes(mode)))) continue; const now = !!toggles[k][2](S); if (turn === 0 ? on.length === 1 || yes(0.6) : yes(0.5)) put1(k, turn === 0 ? true : !now); }
       const calm = lvl.objs.some(o => PD.KINDS[o.k].portal && o.x > S.ps[0].x - 14); let kind = null; const flying = FLY.includes(mode), swap = SWAP.includes(mode);
       const R = part((R, k) => {
-        R.first = first; R.calm = calm; const safe = first && sec.safe !== false;
+        R.first = first; R.calm = calm; R.fresh = lvl.objs.some(o => PD.KINDS[o.k].mode && o.x > S.ps[0].x - 9); R.d = d; const safe = first && sec.safe !== false;
         if (flying) {
-          const list = (sec.styles || Object.keys(STYLE)).filter(s => !(d < 2 && ['sawtunnel', 'cave', 'bars'].includes(s)) && !(S.dual && ['steps', 'cave', 'low', 'high'].includes(s))); const f = list.filter(s => !recent.slice(-Math.min(5, list.length - 1)).includes(s)); kind = pick(f.length ? f : list);
-          flyRoute(R, d, ev, safe ? 16 : rn(16, 27), first); if (!safe) { const B = builder(R, d); STYLE[kind](B); if (d >= 4) STYLE[pick(['saws', 'stalks', 'islands', 'mix', 'sawtunnel'].filter(q => q !== kind))](B); if (mode === 'saucer') B.rows(1); else if (d >= 3 && !['cave', 'pillars'].includes(kind)) B.rows(d > 4 ? 0.9 : 0.6); }
+          const list = (sec.styles || (mode === 'wave' ? WAVE_STYLES : Object.keys(STYLE))).filter(s => !(d < 2 && ['sawtunnel', 'cave', 'bars'].includes(s)) && !(S.dual && ['steps', 'cave', 'low', 'high'].includes(s))); const f = list.filter(s => !recent.slice(-Math.min(5, list.length - 1)).includes(s)); kind = pick(f.length ? f : list); if (mode === 'wave' && turn % 3 !== 2) kind = pick(['tube', 'tube', 'teeth', 'hillslow', 'hillshigh', 'arrows'].filter(q => recent[recent.length - 1] !== q || q === 'tube'));
+          (mode === 'wave' ? waveRoute : flyRoute)(R, d, ev, safe ? 16 : rn(16, 27), first); if (!safe) { const B = builder(R, d); STYLE[kind](B); if (d >= 4 && !(mode === 'wave' && ['tube', 'teeth', 'arrows'].includes(kind))) STYLE[pick((mode === 'wave' ? ['triangles', 'diamonds', 'sawtunnel', 'stalks'] : ['saws', 'stalks', 'islands', 'mix', 'sawtunnel', 'triangles', 'diamonds']).filter(q => q !== kind))](B); if (mode === 'wave' && S.dual) for (let c = B.x0 + 1; c < B.x1 - 2; c += ri(2, 4)) B.core(c); if (mode === 'saucer' || mode === 'wave') B.rows(1); else if (d >= 3 && !['cave', 'pillars', 'tube'].includes(kind)) B.rows(d > 4 ? 0.9 : 0.6); }
         } else if (swap) {
           R.swap = 1; const list = Object.keys(SWAPSTYLE), f = list.filter(s => !recent.slice(-4).includes(s)); kind = pick(f); swapRoute(R, d, ev, safe ? 16 : rn(17, 30), first); if (!safe) { dressSwap(R, d, kind); if (d >= 4) dressSwap(R, d, pick(['spikes', 'small', 'boxes', 'saws'].filter(q => q !== kind))); }
         } else {
           const E = Object.assign({}, EASY, ev), roofy = on.includes('grav') && (sec.ev ? ['ob', 'og', 'os', 'pb', 'ps', 'oD'].some(q => ev[q]) : 0) && (sec.roof || yes(0.6)); if (roofy) { R.roof = R.roofed = pick([6, 7, 7, 8]); } kind = roofy ? 'roof' : 'hop';
-          hopRoute(R, d, E, safe ? ri(1, 2) : ri(2, 5), first); if (R.max && pl(R).x - R.x0 > 58) throw new Dead('too long'); if (sec.need && first && !lvl.objs.some(o => o.x > R.x0 && sec.need.includes(o.k))) throw new Dead('need'); if (roofy && !R.trace.some(q => q[3])) throw new Dead('no flip'); dress(R, d, safe);
+          hopRoute(R, d, E, safe ? ri(1, 2) : ri(2, 5), first); if (R.max && pl(R).x - R.x0 > 92) throw new Dead('too long'); if (sec.need && first && !lvl.objs.some(o => o.x > R.x0 && sec.need.includes(o.k))) throw new Dead('need'); if (roofy && !R.trace.some(q => q[3])) throw new Dead('no flip'); dress(R, d, safe);
           const sig = R.path.join(''); if (used.includes(sig)) throw new Dead('same'); R.sig = sig;
         }
       }, 260);
@@ -279,6 +341,11 @@ function make(cfg) {
   const a = play(L2, tr); if (!a.done) throw new Error('replay ' + a.dead + ' at ' + a.ps[0].x);
   for (const f of [0.3, 0.57, 0.83]) { let t = tr[Math.floor(tr.length * f)]; for (let i = 0; i < 60; i++) { const q = tr[Math.floor(tr.length * f) + i]; if (q && q[1] > 1.5) { t = q; break; } } objs.push({ k: 'c', x: Math.round(t[0] * 2) / 2, y: Math.round(t[1] * 2) / 2, r: 0, a: 0 }); }
   const L3 = PD.build({ objs, mode: 'cube', speed: lvl.settings.speed }), b = play(L3); if (!b.done || b.coins.size < 3) throw new Error('coins ' + b.coins.size);
+  // another player may find another way: the bot does, so its falls must give you time as well
+  for (const e of [every, every + 3]) {
+    const j = PD.solve(L3, { every: e, budget: 4e6 }); if (!j.ok) throw new Error('end: bot stuck'); const r = PD.newRun(L3); let prev = 0, far = 0, was = true;
+    for (const h of j.path) for (let i = 0; i < e; i++) { PD.step(r, L3, { hold: !!h, press: !!h && !prev && i === 0 }); if (i === 0) prev = h; if (r.done || r.dead) break; const p = r.ps[0]; if (p.mode !== 'cube' && p.mode !== 'robot') { was = false; far = p.y; continue; } if (!p.grounded) far = was ? p.y : p.flip ? Math.min(far, p.y) : Math.max(far, p.y); if (p.grounded && !was && Math.abs(far - p.y) > 2.6) { const c = PD.clone(r); c.hold = false; for (let q = 0; q < 0.74 * 240; q++) { PD.step(c, L3, { hold: false }); if (c.dead) throw new Error('end: blind jump on another way at ' + p.x.toFixed(0)); } } was = p.grounded; }
+  }
   const kinds = [...new Set(objs.map(o => o.k))]; console.error(cfg.name.padEnd(16), 'diff', d0, 'len', L3.len, 'objects', objs.length, 'time', b.t.toFixed(0) + 's', 'uses', kinds.filter(k => !'B^swqcm0'.includes(k)).join(' '));
   return { name: cfg.name, diff: cfg.diff, song: cfg.song, bg: cfg.bg, ground: cfg.ground, speed: lvl.settings.speed, data: PD.pack(objs) };
 }
@@ -293,8 +360,8 @@ const LEVELS = [
   { name: 'First Steps', diff: 1, seed: 11, song: 'happy', bg: '#2f6bff', ground: '#1d3fa8', sections: [c(120, { plat: 2 }, { intro: 1 }), m('rocket', 90, { intro: 1 }), c(110, { plat: 5 })] },
   // new: yellow pad, yellow orb
   { name: 'Bounce Town', diff: 1, seed: 23, song: 'menu', bg: '#ff4fa8', ground: '#a52a6d', sections: [c(60, { plat: 3 }), c(70, { py: 25, plat: 3 }, { intro: 1, need: ['py'] }), m('rocket', 80), c(70, only1('oy'), { intro: 1, need: ['oy'] }), c(80, { oy: 4, py: 4, plat: 3 })] },
-  // new: ball, pink orb
-  { name: 'Roll Call', diff: 2, seed: 201, song: 'office', bg: '#e0a020', ground: '#8f6210', sections: [c(80, { oy: 3, py: 2 }), m('ball', 110, { intro: 1 }), c(60, only1('op', { oy: 5 }), { intro: 1, need: ['op'] }), m('rocket', 80), m('ball', 60), c(50, { op: 3, oy: 3, py: 2 })] },
+  // new: ball, slopes, pink orb
+  { name: 'Roll Call', diff: 2, seed: 201, song: 'office', bg: '#e0a020', ground: '#8f6210', sections: [c(90, { oy: 2, py: 1, hill: 12 }, { intro: 1, need: ['/', '/g'] }), m('ball', 110, { intro: 1 }), c(60, only1('op', { oy: 5 }), { intro: 1, need: ['op'] }), m('rocket', 80), m('ball', 60), c(50, { op: 3, oy: 3, py: 2 })] },
   // new: saucer, pink pad
   { name: 'Sky Hopper', diff: 2, seed: 37, song: 'rpg', bg: '#18b8c9', ground: '#0d6f7a', sections: [c(80, { oy: 3, op: 2, py: 2 }), m('saucer', 120, { intro: 1 }), c(70, { pp: 25, plat: 3 }, { intro: 1, need: ['pp'] }), m('ball', 60), m('saucer', 70), c(50, { pp: 3, oy: 3 })] },
   // new: gravity (blue orb, blue pad, gravity portals)
@@ -325,6 +392,7 @@ const LEVELS = [
   { name: 'Tiny Terror', diff: 6, seed: 137, song: 'chase', bg: '#a01840', ground: '#560b22', sections: [c(90, { oy: 3, op: 2, od: 2, pp: 2, py: 2 }, { with: 'mini mirror' }), m('rocket', 90, { ev: { orbs: 1 }, with: 'mini grav' }), m('robot', 80, { ev: { oy: 2, ob: 2, og: 2, pb: 1 }, with: 'mini grav' }), m('wave', 90, { ev: { orbs: 1 }, with: 'mini dual' }), m('ball', 80, { ev: { orbs: 2, pads: 1 }, with: 'mini', speed: 2 }), m('saucer', 80, { ev: { orbs: 1, pads: 1 }, with: 'mini mirror grav' }), c(60, { or: 3, ot: 2, py: 2 }, { with: 'mini' })] },
   { name: 'Final Pulse', diff: 6, seed: 127, song: 'battle', bg: '#0f0f18', ground: '#33203f', speed: 2, sections: [c(110, { oy: 3, or: 2, od: 2, ob: 3, py: 2, pb: 2 }, { with: 'grav mini' }), m('rocket', 100, { ev: { orbs: 1, pads: 1 }, with: 'mini mirror', speed: 3 }), m('wave', 90, { ev: { orbs: 1 }, with: 'dual mini' }), m('ball', 80, { ev: { orbs: 2, pads: 2, grav: 1 }, with: 'mirror' }), m('robot', 80, { ev: { oy: 2, od: 2, og: 2, pr: 2 }, with: 'grav mini', speed: 2 }), m('spider', 80, { ev: { pads: 2, grav: 2 }, with: 'mini mirror' }), m('swing', 90, { ev: { orbs: 1 }, with: 'mini dual' }), m('saucer', 80, { ev: { orbs: 1, pads: 1 }, with: 'grav mirror' }), c(90, { oy: 2, op: 2, os: 3, og: 2, od: 2, pr: 2 }, { with: 'grav mirror mini', speed: 3 })] }
 ];
+LEVELS.forEach((L, i) => { for (const q of L.sections) if (q.mode === 'cube' || q.mode === 'robot') q.len = Math.round(q.len * 1.35); if (i > 1) for (const q of L.sections) { const m0 = q.mode; if (!q.intro && (m0 === 'cube' || m0 === 'robot' || m0 === 'ball' || m0 === 'spider')) q.ev = Object.assign({ hill: m0 === 'ball' || m0 === 'spider' ? 2 : 3 }, q.ev); } });
 const only = process.argv[2] === '--write' ? null : process.argv[2], out = [];
-for (const L of LEVELS) { if (only && L.name !== only) continue; const t = Date.now(); let lv = null; for (let k = 0; k < 12 && !lv; k++) { try { lv = make(Object.assign({}, L, { seed: L.seed + k * 1000, why: {} })); } catch (e) { if (process.env.LOUD) console.error('  retry', L.name, e.message.slice(0, 260)); if (!/stuck|portal|end|replay|coins/.test(e.message)) throw e; } } if (!lv) { console.error('GAVE UP', L.name); process.exitCode = 1; continue; } out.push(lv); console.error('   ' + ((Date.now() - t) / 1000).toFixed(1) + 's'); }
+for (const L of LEVELS) { if (only && L.name !== only) continue; const t = Date.now(); let lv = null; for (let k = 0; k < 40 && !lv; k++) { try { lv = make(Object.assign({}, L, { seed: L.seed + k * 1000, why: {} })); } catch (e) { if (process.env.LOUD) console.error('  retry', L.name, e.message.slice(0, 260)); if (!/stuck|portal|end|replay|coins/.test(e.message)) throw e; } } if (!lv) { console.error('GAVE UP', L.name); process.exitCode = 1; continue; } out.push(lv); console.error('   ' + ((Date.now() - t) / 1000).toFixed(1) + 's'); }
 if (process.argv[2] === '--write') { if (out.length !== LEVELS.length) throw new Error('some levels are missing'); const f = path_.join(__dirname, '../js/fizz-kit18.js'), A = fs.readFileSync(f, 'utf8').split('\n'), i = A.findIndex(l => l.startsWith('  const BUILTIN = [')); A[i] = '  const BUILTIN = ' + JSON.stringify(out) + ';'; fs.writeFileSync(f, A.join('\n')); console.error('written', (A[i].length / 1024).toFixed(0) + ' KB'); } else console.log(JSON.stringify(out));
