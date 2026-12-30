@@ -69,7 +69,11 @@ function air(R, d, ev, depth) {
   R.plat = null; wait(pick([-3, 0, 3, 6])); if (pl(R).grounded) return;
   if (k === 'ot') { const up = pick([2, 3]); orbHere(R, 'ot', 0, up); adv(R, 1); adv(R, 0); const h = Math.floor(pl(R).y - 0.1); if (h >= 1 && !pl(R).flip) R.plat = { h, on: false }; untilDown(R); return; }
   if (k === 'od' || k === 'oD') { orbHere(R, k, d > 3 && !R.roof && pl(R).y < 5 ? pick([0, 0, 1]) : 0); const y0 = pl(R).y; adv(R, 1, beat(G, ri(2, 4))); if (Math.abs(pl(R).y - y0) > 6) throw new Dead('far'); adv(R, 0); return air(R, d, Object.assign({}, ev, { od: 0, oD: 0 }), depth + 1); }
+  // green swoops away from the new "down" first: be high enough to show the whole curve
+  const room = () => { const p = pl(R); return p.flip ? R.roof - p.y - PD.size(p) : p.y; };
+  if (k === 'og' && room() < 2.6 && depth < 2) { orbHere(R, 'oy'); adv(R, 1); adv(R, 0); wait(pick([-3, 0, 3])); if (pl(R).grounded) throw new Dead('low'); }
   orbHere(R, k); adv(R, 1, robot ? 1 : 1); adv(R, 0);
+  if (k === 'og') { let q = 0; while (fallSpeed(pl(R)) < 0) { const p = pl(R); if ((p.flip ? p.y : R.roof - p.y - PD.size(p)) < 0.15) throw new Dead('green too low'); adv(R, 0); if (++q > 40) throw new Dead('float'); } }
   if (k === 'ok' || k === 'os') { untilDown(R); return; }
   if (k === 'ob' || k === 'og') { untilDown(R); return; }
   air(R, d, ev, depth + 1);
