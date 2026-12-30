@@ -1251,7 +1251,8 @@ function FizzKit18Module(Fizz) {
       fill.style.width = clamp(Math.floor(Math.max(0, job.best.x) / (lvl.len - 10) * 100), 0, 100) + '%';
       if (!res && Date.now() - t0 < 60000) return setTimeout(go, 0);
       m.close();
-      if (res && res.ok) modal(st, '✅ It can be beaten!', mk('div', 'pd-sub', 'The bot found a way through. Want to watch it?'), [['Close', cl => cl()], ['🤖 Watch the bot', cl => { cl(); const editLv = st.ed.lv; startPlay(rt, st, Object.assign(lv, { id: 'test' }), { test: { from: null, back: () => openEditor(rt, st, editLv) }, bot: { path: res.path, every: res.every, n: 0 } }); }, 'go']]);
+      if (!st.ed) return; // you left the editor while the bot was busy
+      if (res && res.ok) modal(st, '✅ It can be beaten!', mk('div', 'pd-sub', 'The bot found a way through. Want to watch it?'), [['Close', cl => cl()], ['🤖 Watch the bot', cl => { cl(); if (!st.ed) return; const editLv = st.ed.lv; startPlay(rt, st, Object.assign(lv, { id: 'test' }), { test: { from: null, back: () => openEditor(rt, st, editLv) }, bot: { path: res.path, every: res.every, n: 0 } }); }, 'go']]);
       else { const x = Math.floor(job.best.x); modal(st, '❌ The bot got stuck', mk('div', 'pd-sub', `The furthest it got was block ${x} (${clamp(Math.floor(x / (lvl.len - 10) * 100), 0, 100)}%). Something around there might be impossible. The bot is very good, so if it can't do it, players probably can't either.`), [['Show me', cl => { cl(); st.ed.cam.x = x - 8; st.ed.badX = x; }, 'go']]); }
     };
     setTimeout(go, 30);
