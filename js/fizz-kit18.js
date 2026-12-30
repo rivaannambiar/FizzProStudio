@@ -95,12 +95,13 @@ function FizzKit18Module(Fizz) {
     for (const part of String(str || '').split(';')) {
       const a = part.split(','); if (a.length < 3 || !KINDS[a[0]]) continue;
       const x = +a[1], y = +a[2]; if (!isFinite(x) || !isFinite(y)) continue;
-      out.push({ k: a[0], x, y, r: (+a[3] || 0) & 3, a: a[4] !== undefined && a[4] !== '' ? +a[4] || 0 : 0 });
+      out.push({ k: a[0], x, y, r: (+a[3] || 0) & 3, a: a[4] !== undefined && a[4] !== '' ? +a[4] || 0 : 0 }); if (+a[5]) out[out.length - 1].g = mod360(+a[5]);
     }
     return out;
   }
+  const mod360 = v => ((Math.round(v * 10) / 10) % 360 + 360) % 360;
   const n2 = v => String(Math.round(v * 100) / 100);
-  function encode(objs) { return objs.map(o => [o.k, n2(o.x), n2(o.y)].concat(o.r || o.a ? [o.r || 0] : []).concat(o.a ? [n2(o.a)] : []).join(',')).join(';'); }
+  function encode(objs) { return objs.map(o => [o.k, n2(o.x), n2(o.y)].concat(o.r || o.a || o.g ? [o.r || 0] : []).concat(o.a || o.g ? [n2(o.a || 0)] : []).concat(o.g ? [n2(o.g)] : []).join(',')).join(';'); }
   PD.decode = decode; PD.encode = encode;
 
   /** A level ready to play: objects with hitboxes, grouped by column for speed. */
@@ -123,6 +124,7 @@ function FizzKit18Module(Fizz) {
       else if (d.pad) o.box = rot([0.05, 0, 0.95, 0.3], o);
       else if (d.portal) o.box = [o.x + 0.1, o.y - 1, o.x + 0.9, o.y + 2 + (o.k === 'tp' ? 0 : Math.max(0, o.a || 0))];
       else if (d.orb || o.k === 'c') { o.cx = o.x + 0.5; o.cy = o.y + 0.5; }
+      if (o.g && o.box) tiltBox(o);
     }
     const cols = new Map(), W = 4;
     for (const o of objs) {
@@ -140,6 +142,26 @@ function FizzKit18Module(Fizz) {
     return [o.x + x0, o.y + y0, o.x + x1, o.y + y1];
   }
   PD.build = build;
+  /* Turned by any angle: "g" = extra degrees, clockwise, around the middle of the thing. Then it gets a real slanted shape (poly). */
+  /** the point a thing turns around */
+  function pivot(o) { const d = KINDS[o.k]; if (d.slope) return [o.x + d.slope[0] / 2, o.y + d.slope[1] / 2]; if (d.portal) return [o.x + 0.5, o.y - 1 + (3 + (o.k === 'tp' ? 0 : Math.max(0, o.a || 0))) / 2]; return [o.x + 0.5, o.y + 0.5]; }
+  function tiltBox(o) {
+    const b = o.box, [mx, my] = pivot(o), a = o.g * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), BL = [b[0], b[1]], BR = [b[2], b[1]], TR = [b[2], b[3]], TL = [b[0], b[3]];
+    const pts = KINDS[o.k].slope ? [[BL, BR, TR], [TL, BL, BR], [BL, TR, TL], [TL, BR, TR]][o.r & 3] : [BL, BR, TR, TL]; // anticlockwise
+    const P = o.poly = pts.map(([x, y]) => [mx + (x - mx) * c + (y - my) * s, my - (x - mx) * s + (y - my) * c]);
+    o.box = [Math.min(...P.map(q => q[0])), Math.min(...P.map(q => q[1])), Math.max(...P.map(q => q[0])), Math.max(...P.map(q => q[1]))];
+    // the sides you can stand on (top) or bump your head on (bottom): [slant, height at x = 0]. Nearly upright sides are walls.
+    o.tops = []; o.bots = []; P.forEach((q, i) => { const w = P[(i + 1) % P.length], dx = w[0] - q[0], k = (w[1] - q[1]) / dx; if (Math.abs(dx) < 1e-6 || Math.abs(k) > 2.2) return; (dx < 0 ? o.tops : o.bots).push([k, q[1] - k * q[0]]); });
+  }
+  /** the slanted line at x: [height, slant] (or null if that side is too steep) */
+  function lineAt(o, up, x) { let best = null; for (const [k, c] of up ? o.tops : o.bots) { const y = k * x + c; if (!best || (up ? y < best[0] : y > best[0])) best = [y, k]; } return best; }
+  /** does the shape touch this box? */
+  function polyHit(P, x0, y0, x1, y1) {
+    let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, y] of P) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); } if (b <= x0 || a >= x1 || d <= y0 || c >= y1) return false;
+    for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], nx = q[1] - p[1], ny = p[0] - q[0]; if (Math.min((x0 - p[0]) * nx, (x1 - p[0]) * nx) + Math.min((y0 - p[1]) * ny, (y1 - p[1]) * ny) >= 0) return false; }
+    return true;
+  }
+  const hits = (o, x0, y0, x1, y1) => { const b = o.box; return x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1] && (!o.poly || polyHit(o.poly, x0, y0, x1, y1)); };
 
   function newPlayer(set, x, y) {
     return { x: x === undefined ? 0 : x, y: y || 0, vy: 0, mode: MODES.includes(set.mode) ? set.mode : 'cube', flip: !!set.flip, mini: !!set.mini, speed: set.speed === undefined ? 1 : clamp(set.speed | 0, 0, 4), grounded: true, rot: 0, buf: 0, fresh: false, robotT: -1, used: new Set(), floor: 0, ceil: null, dash: null, dead: false, lastSafe: 0 };
@@ -243,29 +265,31 @@ function FizzKit18Module(Fizz) {
   /** height of the slanted line at x (it carries on past the ends) */
   function slopeY(o, x) { const b = o.box, t = (x - b[0]) / (b[2] - b[0]), h = b[3] - b[1]; return b[1] + (rises(o) ? t : 1 - t) * h; }
   function slopes(p, near, s, d, wasGrounded, slide) {
-    const half = s / 2, cx = p.x + half, was = p.slopeV; let landed = false, best = null; p.slopeV = 0;
+    const half = s / 2, cx = p.x + half, was = p.slopeV; let landed = false, best = null; p.slopeV = 0; p.tilted = false;
     for (const o of near) {
-      const sl = KINDS[o.k].slope; if (!sl) continue; const b = o.box; if (p.x + s <= b[0] || p.x >= b[2]) continue;
-      const tan = sl[1] / sl[0], up = under(o), cy = p.y + half, R = half * Math.sqrt(1 + tan * tan), sf = slopeY(o, cx);
-      if (cx < b[0] && !rises(o) === up && (up ? cy < b[3] - 0.45 : cy > b[1] + 0.45) && cx < b[0] - s * 0.15) continue; // still in front of its tall side
-      if (up ? cy < b[1] : cy > b[3]) { // came at the flat side
+      const sl = KINDS[o.k].slope; if (!sl && !(o.poly && KINDS[o.k].solid)) continue; const b = o.box; if (p.x + s <= b[0] || p.x >= b[2]) continue;
+      const cy = p.y + half; let L = null, up = under(o);
+      if (o.poly) { const qx = clamp(cx, b[0], b[2]), t = lineAt(o, true, qx), u = lineAt(o, false, qx); up = !t ? false : !u ? cy > t[0] - half : cy >= clamp((t[0] + u[0]) / 2, b[1], b[3]) - 0.05; L = lineAt(o, up, Math.min(cx, b[2])); if (!L) { const m = s * 0.15; if (polyHit(o.poly, cx - m, cy - m, cx + m, cy + m)) { p.dead = 'wall'; return false; } continue; } }
+      const tan = L ? Math.abs(L[1]) : sl[1] / sl[0], rise = L ? L[1] > 0 : rises(o), R = half * Math.sqrt(1 + tan * tan), sf = L ? L[0] : slopeY(o, cx);
+      if (!L && cx < b[0] && !rises(o) === up && (up ? cy < b[3] - 0.45 : cy > b[1] + 0.45) && cx < b[0] - s * 0.15) continue; // still in front of its tall side
+      if (!L && (up ? cy < b[1] : cy > b[3])) { // came at the flat side
         const deep = up ? p.y + s - b[1] : b[3] - p.y; if (deep <= 0 || cx < b[0] || cx > b[2]) continue; const feet = up ? d > 0 : d < 0;
         if (feet || slide) { p.y = up ? b[1] - s : b[3]; p.vy = 0; if (feet) landed = true; } else if (deep > 0.35) { p.dead = 'wall'; return false; } continue;
       }
       const at = up ? Math.max(Math.min(sf + R, b[3] + half), b[1]) : Math.min(Math.max(sf - R, b[1] - half), b[3]), gap = up ? cy - at : at - cy, feet = up === d < 0;
-      const v = (rises(o) ? 1 : -1) * tan * SPEEDS[p.speed]; // how fast the slope lifts you
+      const v = (rise ? 1 : -1) * tan * SPEEDS[p.speed]; // how fast the slope lifts you
       const stick = feet && wasGrounded && !slide && gap > 0 && gap < 0.3 && p.vy * d >= -0.01 && cx >= b[0] - 0.05 && cx <= b[2];
       if (gap >= 0 && !stick) continue;
       if (gap < -0.45 - Math.abs(p.vy) * DT) { if (cx >= b[0] && cx <= b[2]) { p.dead = 'wall'; return false; } continue; }
       if (!feet && !slide && gap < -0.3) { p.dead = 'wall'; return false; }
-      if (best === null || (up ? at > best : at < best)) { best = at; p.y = at - half; const flat = up ? at >= b[3] + half - 1e-6 : at <= b[1] - half + 1e-6; if (feet) { landed = true; p.slopeV = flat ? was || 0 : v; p.vy = slide ? (flat ? 0 : v) : 0; } else if (p.vy * (up ? 1 : -1) < 0 || slide) p.vy = flat ? 0 : (up ? Math.max : Math.min)(p.vy, v); }
+      if (best === null || (up ? at > best : at < best)) { best = at; p.y = at - half; const flat = up ? at >= b[3] + half - 1e-6 : at <= b[1] - half + 1e-6; if (feet) { landed = true; if (o.poly) p.tilted = true; p.slopeV = flat ? was || 0 : v; p.vy = slide ? (flat ? 0 : v) : 0; } else if (p.vy * (up ? 1 : -1) < 0 || slide) p.vy = flat ? 0 : (up ? Math.max : Math.min)(p.vy, v); }
     }
     return landed;
   }
   /** The wave crashes into anything solid (only the floor and ceiling of its corridor are safe). */
   function waveCrash(p, near, s) {
     const h = s * 0.34, cx = p.x + s / 2, cy = p.y + s / 2;
-    for (const o of near) { const kd = KINDS[o.k]; if (!kd.solid && !kd.slope) continue; const b = o.box; if (cx + h <= b[0] || cx - h >= b[2] || cy + h <= b[1] || cy - h >= b[3]) continue; if (kd.solid) return true; const R = h * Math.sqrt(1 + (kd.slope[1] / kd.slope[0]) ** 2), sf = slopeY(o, cx); if (under(o) ? cy - R < sf : cy + R > sf) return true; }
+    for (const o of near) { const kd = KINDS[o.k]; if (!kd.solid && !kd.slope) continue; const b = o.box; if (cx + h <= b[0] || cx - h >= b[2] || cy + h <= b[1] || cy - h >= b[3]) continue; if (o.poly) { if (polyHit(o.poly, cx - h, cy - h, cx + h, cy + h)) return true; continue; } if (kd.solid) return true; const R = h * Math.sqrt(1 + (kd.slope[1] / kd.slope[0]) ** 2), sf = slopeY(o, cx); if (under(o) ? cy - R < sf : cy + R > sf) return true; }
     return false;
   }
   function overlaps(a0, a1, b0, b1) { return a0 < b1 && a1 > b0; }
@@ -280,10 +304,10 @@ function FizzKit18Module(Fizz) {
     }
     // blocks
     for (const o of near) {
-      if (!KINDS[o.k].solid) continue;
+      if (!KINDS[o.k].solid || o.poly) continue;
       const [bx0, by0, bx1, by1] = o.box;
       if (!overlaps(p.x + 0.02, p.x + s - 0.02, bx0, bx1) || !overlaps(p.y, p.y + s, by0, by1)) continue;
-      const tol = Math.abs(p.vy) * DT + 0.06;
+      const tol = Math.abs(p.vy) * DT + (p.tilted ? 0.3 : 0.06); // from a tilted block you may step onto the next one
       if (d < 0) {
         if (p.vy <= 0.0001 && py >= by1 - tol) { p.y = by1; if (p.vy < 0) p.vy = 0; landed = true; continue; }
         if (slideCeil && p.vy >= -0.0001 && py + s <= by0 + tol) { p.y = by0 - s; if (p.vy > 0) p.vy = 0; if (p.mode === 'swing' || p.mode === 'ball' || p.mode === 'spider') {} continue; }
@@ -304,7 +328,7 @@ function FizzKit18Module(Fizz) {
     // crushed or ran into a wall: the middle of you is inside a block
     const m = s * 0.3, ix0 = p.x + s / 2 - m / 2, ix1 = ix0 + m, iy0 = p.y + s / 2 - m / 2, iy1 = iy0 + m;
     for (const o of near) {
-      if (!KINDS[o.k].solid) continue;
+      if (!KINDS[o.k].solid || o.poly) continue;
       const b = o.box;
       if (overlaps(ix0, ix1, b[0], b[2]) && overlaps(iy0, iy1, b[1], b[3])) { p.dead = 'wall'; return; }
     }
@@ -314,6 +338,7 @@ function FizzKit18Module(Fizz) {
     const s = size(p), up = -down(p);
     let target = null;
     for (const o of lvl.near(p.x - 1, p.x + s + 1)) {
+      if (o.poly) { const kd = KINDS[o.k], c = p.x + s / 2, m = p.y + s / 2, q = o.box, f = (kd.solid || kd.slope) && c > q[0] && c < q[2] && lineAt(o, up < 0, c); if (!f) continue; const R = s / 2 * Math.sqrt(1 + f[1] * f[1]); if (up > 0 && f[0] > m) { const ny = Math.max(f[0] - R, q[1] - s / 2) - s / 2; if (target === null || ny < target) target = ny; } if (up < 0 && f[0] < m) { const ny = Math.min(f[0] + R, q[3] + s / 2) - s / 2; if (target === null || ny > target) target = ny; } continue; }
       if (KINDS[o.k].slope) { const c = p.x + s / 2, q = o.box, sl = KINDS[o.k].slope; if (c < q[0] || c > q[2]) continue; const R = s / 2 * Math.sqrt(1 + (sl[1] / sl[0]) ** 2), f = slopeY(o, c); if (up > 0 && !under(o) && f > p.y + s / 2) { const ny = Math.max(f - R, q[1] - s / 2) - s / 2; if (target === null || ny < target) target = ny; } if (up < 0 && under(o) && f < p.y + s / 2) { const ny = Math.min(f + R, q[3] + s / 2) - s / 2; if (target === null || ny > target) target = ny; } continue; }
       if (!KINDS[o.k].solid) continue; const b = o.box;
       if (!overlaps(p.x + 0.05, p.x + s - 0.05, b[0], b[2])) continue;
@@ -331,7 +356,7 @@ function FizzKit18Module(Fizz) {
     for (const o of lvl.near(p.x - 1.5, p.x + s + 1.5)) {
       const kd = KINDS[o.k];
       if (kd.hazard) {
-        if (o.box) { const b = o.box; if (hx0 < b[2] && hx1 > b[0] && hy0 < b[3] && hy1 > b[1]) { p.dead = 'spike'; return; } }
+        if (o.box) { if (hits(o, hx0, hy0, hx1, hy1)) { p.dead = 'spike'; return; } }
         else { const dx = clamp(o.cx, hx0, hx1) - o.cx, dy = clamp(o.cy, hy0, hy1) - o.cy; if (dx * dx + dy * dy < o.rad * o.rad) { p.dead = 'saw'; return; } }
         continue;
       }
@@ -342,16 +367,18 @@ function FizzKit18Module(Fizz) {
         if (p.mode === 'wave' && !['ob', 'og', 'od', 'oD', 'ot'].includes(o.k)) continue;
         usePress(); p.used.add(o.id); orb(lvl, p, o); p.hit = { k: o.k, t: run.t };
       } else if (kd.pad) {
-        const b = o.box; if (!(p.x < b[2] && p.x + s > b[0] && p.y < b[3] && p.y + s > b[1])) continue;
+        if (!hits(o, p.x, p.y, p.x + s, p.y + s)) continue;
         p.used.add(o.id); pad(lvl, p, o); p.hit = { k: o.k, t: run.t };
       } else if (kd.portal) {
-        const b = o.box; if (!(p.x < b[2] && p.x + s > b[0] && p.y < b[3] && p.y + s > b[1])) continue;
+        if (!hits(o, p.x, p.y, p.x + s, p.y + s)) continue;
         p.used.add(o.id); portal(run, lvl, p, o, idx); p.hit = { k: o.k, t: run.t };
       } else if (o.k === 'c') {
         const dx = o.cx - cx, dy = o.cy - cy; if (dx * dx + dy * dy < 0.9) { p.used.add(o.id); run.coins.add(o.coin); }
       }
     }
   }
+  /** which way a dash orb sends you, in degrees (more than 0 = up) */
+  const dashDeg = o => { let a = [0, 45, 0, -45][o.r & 3] - (o.g || 0); while (a < -180) a += 360; return clamp(a, -70, 70); };
   function orb(lvl, p, o) {
     const d = down(p), k = o.k;
     p.dash = null; p.robotT = -1; p.grounded = false;
@@ -364,7 +391,7 @@ function FizzKit18Module(Fizz) {
     else if (k === 'ok') p.vy = d * 26;
     else if (k === 'od' || k === 'oD') {
       if (k === 'oD') p.flip = !p.flip;
-      const ang = [0, 45, 0, -45][o.r & 3] * Math.PI / 180;
+      const ang = dashDeg(o) * Math.PI / 180;
       p.dash = { vy: Math.tan(ang) * SPEEDS[p.speed] };
     }
     else if (k === 'os') spiderZip(lvl, p);
@@ -448,9 +475,9 @@ function FizzKit18Module(Fizz) {
    *    "B,3,0+4" = 4 blocks to the right, "B,3,0*4" = 4 blocks upwards. (Made by tools/pulse-levels.js)
    * ===================================================================== */
   PD.pack = objs => {
-    const has = new Map(), out = []; for (const o of objs) has.set([o.k, o.x, o.y, o.r || 0, o.a || 0].join(), o);
+    const has = new Map(), out = []; for (const o of objs) has.set([o.k, o.x, o.y, o.r || 0, o.a || 0, o.g || 0].join(), o);
     for (const o of objs.slice().sort((a, b) => a.x - b.x || a.y - b.y)) {
-      const id = (x, y) => [o.k, x, y, o.r || 0, o.a || 0].join(); if (!has.has(id(o.x, o.y))) continue;
+      const id = (x, y) => [o.k, x, y, o.r || 0, o.a || 0, o.g || 0].join(); if (!has.has(id(o.x, o.y))) continue;
       let w = 1, h = 1; while (has.has(id(o.x + w, o.y))) w++; while (has.has(id(o.x, o.y + h))) h++;
       for (let i = 0; i < Math.max(w, h); i++) has.delete(w >= h ? id(o.x + i, o.y) : id(o.x, o.y + i));
       out.push(encode([o]) + (w >= h ? (w > 1 ? '+' + w : '') : '*' + h));
@@ -632,7 +659,8 @@ function FizzKit18Module(Fizz) {
   function drawObj(g, v, o, t, f) {
     const ink1 = v.line || '#ffffff', ink2 = ink1 + '40', kd = KINDS[o.k] || {}, X = sx(v, o.x + 0.5), Y = sy(v, o.y + 0.5), s = v.px;
     g.save(); g.translate(X, Y); if (v.mirror) g.scale(-1, 1);
-    const turn = -(o.r || 0) * Math.PI / 2;
+    if (o.g && o.k !== 'od' && o.k !== 'oD' && o.k !== 'sp') { const [mx, my] = pivot(o), ax = (mx - o.x - 0.5) * s, ay = -(my - o.y - 0.5) * s; g.translate(ax, ay); g.rotate(o.g * Math.PI / 180); g.translate(-ax, -ay); }
+    const turn = (o.r || 0) * Math.PI / 2;
     const lw = Math.max(1.5, s * 0.07);
     if (o.k === 'B' || o.k === 'H') {
       g.rotate(turn);
@@ -659,7 +687,7 @@ function FizzKit18Module(Fizz) {
       g.fillStyle = kd.col + '55'; g.beginPath(); g.arc(0, 0, R * 1.35, 0, Math.PI * 2); g.fill();
       g.fillStyle = kd.col; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill();
       g.strokeStyle = o.k === 'ok' ? '#ff4040' : '#ffffff'; g.lineWidth = lw; g.stroke();
-      if (o.k === 'od' || o.k === 'oD') { g.rotate(-[0, 45, 0, -45][o.r & 3] * Math.PI / 180); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(R * 0.7, 0); g.lineTo(-R * 0.3, -R * 0.45); g.lineTo(-R * 0.3, R * 0.45); g.fill(); }
+      if (o.k === 'od' || o.k === 'oD') { g.rotate(-dashDeg(o) * Math.PI / 180); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(R * 0.7, 0); g.lineTo(-R * 0.3, -R * 0.45); g.lineTo(-R * 0.3, R * 0.45); g.fill(); }
       if (o.k === 'ob' || o.k === 'og' || o.k === 'oD') { g.fillStyle = '#ffffffcc'; g.fillRect(-R * 0.12, -R * 0.55, R * 0.24, R * 1.1); }
       if (o.k === 'ot') { g.fillStyle = '#0b0b1c'; g.font = `900 ${s * 0.4}px Nunito,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((o.a || 0) >= 0 ? '↑' : '↓', 0, 0); }
     } else if (kd.pad) {
@@ -1181,7 +1209,7 @@ function FizzKit18Module(Fizz) {
   const CATS = ['Blocks', 'Spikes', 'Orbs', 'Pads', 'Modes', 'Portals', 'Speed', 'Special'];
   function openEditor(rt, st, lv) {
     clearLayer(st); st.screen = 'editor'; music(st, null);
-    const ed = st.ed = st.ed && st.ed.lv === lv ? st.ed : { lv, objs: lv.objs.map(o => Object.assign({}, o)), cam: { x: -3, y: -4.5, px: 40 }, kind: 'B', tool: 'build', cat: 'Blocks', sel: new Set(), undo: [], redo: [], rot: 0, lastPath: null, dirty: false };
+    const ed = st.ed = st.ed && st.ed.lv === lv ? st.ed : { lv, objs: lv.objs.map(o => Object.assign({}, o)), cam: { x: -3, y: -4.5, px: 40 }, kind: 'B', tool: 'build', cat: 'Blocks', sel: new Set(), undo: [], redo: [], rot: 0, g: 0, step: 1, lastPath: null, dirty: false };
     ed.lv = lv;
     const top = mk('div', 'pd-ed-top');
     const back = () => { if (ed.dirty) modal(st, 'Save before leaving?', null, [['Don\'t save', cl => { cl(); st.ed = null; showMine(rt, st); }, 'warn'], ['Cancel', cl => cl()], ['💾 Save', cl => { edSave(st); cl(); st.ed = null; showMine(rt, st); }, 'go']]); else { st.ed = null; showMine(rt, st); } };
@@ -1212,10 +1240,17 @@ function FizzKit18Module(Fizz) {
     const drawProps = ed.drawProps = () => {
       props.innerHTML = '';
       const sel = [...ed.sel];
-      if (ed.tool === 'build') { props.append(mk('span', '', 'Placing: ' + KINDS[ed.kind].name + '  ·  turn: ' + (KINDS[ed.kind].slope ? ['◢ up', '◣ down', '◤ up, on the ceiling', '◥ down, on the ceiling'] : ['up', 'right', 'down', 'left'])[ed.rot] + ' (R)  ·  right-drag or wheel to move around, Ctrl+wheel to zoom')); return; }
+      if (ed.tool !== 'del') {
+        const sp = mk('select'); for (const [v, t] of [[1, '1 block'], [0.5, '½ block'], [0.25, '¼ block'], [0.1, '0.1 (tiny)'], [0.05, '0.05 (super tiny)']]) sp.append(new Option(t, v)); sp.value = ed.step; sp.title = 'How far things move or snap'; sp.addEventListener('change', () => { ed.step = +sp.value; sp.blur(); }); props.append(mk('span', '', 'Step'), sp);
+        if (ed.tool === 'build' || sel.length) {
+          const an = mk('input'); an.type = 'number'; an.step = 5; an.style.width = '64px'; an.value = ed.tool === 'build' ? angleOf({ k: ed.kind, r: ed.rot, g: ed.g }) : angleOf(sel[0]); an.addEventListener('change', () => { const v = +an.value || 0; if (ed.tool === 'build') { const o = { k: ed.kind, r: ed.rot, g: ed.g }; setAngle(o, v); ed.rot = o.r; ed.g = o.g; } else { edDo(st); for (const o of ed.sel) setAngle(o, v); } });
+          props.append(btn('⟲ 15°', () => edSpin(st, -15)), btn('⟳ 15°', () => edSpin(st, 15)), btn('⟳ 45°', () => edSpin(st, 45)), mk('span', '', 'Angle'), an);
+        }
+      }
+      if (ed.tool === 'build') { props.append(mk('span', '', 'Placing: ' + KINDS[ed.kind].name + '  ·  turn: ' + (KINDS[ed.kind].slope ? ['◢ up', '◣ down', '◤ up, on the ceiling', '◥ down, on the ceiling'] : ['up', 'right', 'down', 'left'])[ed.rot] + ' (R, or Shift+R for 15°)  ·  right-drag or wheel to move around, Ctrl+wheel to zoom')); return; }
       if (!sel.length) { props.append(mk('span', '', ed.tool === 'edit' ? 'Click something to pick it, drag a box to pick many. Arrows move, R turns, Ctrl+C / Ctrl+V copy, Delete removes.' : 'Click or drag over things to remove them.')); return; }
       props.append(mk('span', '', sel.length + ' picked'));
-      props.append(btn('⟳ Turn (R)', () => edTurn(st, 1)), btn('⇆ Flip', () => edFlip(st)), btn('⧉ Copy (Ctrl+D)', () => edDup(st)), btn('🗑 (Del)', () => edDelSel(st), 'warn'));
+      props.append(btn('⟳ Turn (R)', () => edTurn(st, 1)), ...(sel.length > 1 ? [btn('🔄 Turn all together', () => edTogether(st, 90)), btn('🔄 15°', () => edTogether(st, 15))] : []), btn('⇆ Flip', () => edFlip(st)), btn('⧉ Copy (Ctrl+D)', () => edDup(st)), btn('🗑 (Del)', () => edDelSel(st), 'warn'));
       if (sel.length === 1) {
         const o = sel[0], kd = KINDS[o.k];
         if (kd.portal && o.k !== 'tp' || o.k === 'ot' || o.k === 'tp') { const lab = o.k === 'ot' || o.k === 'tp' ? 'Move by (blocks, − is down)' : 'Make taller by'; const i = mk('input'); i.type = 'number'; i.step = 1; i.value = o.a || 0; i.style.width = '56px'; i.addEventListener('change', () => { edDo(st); o.a = +i.value || 0; }); props.append(mk('span', '', lab), i); }
@@ -1228,16 +1263,16 @@ function FizzKit18Module(Fizz) {
           const upd = () => { edDo(st); o.a = +ms.value + 8 * +ss.value + 40 * +fs.value + 80 * +zs.value; };
           [ms, ss, fs, zs].forEach(x => x.addEventListener('change', upd)); props.append(mk('span', '', 'Start as'), ms, ss, fs, zs);
         }
-        if (o.k === 'od' || o.k === 'oD') props.append(mk('span', '', 'Dash: ' + ['straight', 'up 45°', 'straight', 'down 45°'][o.r & 3] + ' (turn it to change)'));
+        if (o.k === 'od' || o.k === 'oD') props.append(mk('span', '', 'Dash: ' + (dashDeg(o) ? (dashDeg(o) > 0 ? 'up ' : 'down ') + Math.abs(Math.round(dashDeg(o))) + '°' : 'straight') + ' (turn it to change)'));
       }
     };
     st.layer.append(top, bot);
     st.layer.style.pointerEvents = 'none'; top.style.pointerEvents = bot.style.pointerEvents = 'auto';
-    const tip = mk('div', 'pd-tip', ''); tip.style.bottom = '150px'; st.layer.append(tip); ed.tipEl = tip;
+    
     drawPal(); setTool(ed.tool);
   }
   function edSave(st) {
-    const ed = st.ed, lv = ed.lv; lv.objs = ed.objs.map(o => ({ k: o.k, x: o.x, y: o.y, r: o.r || 0, a: o.a || 0 }));
+    const ed = st.ed, lv = ed.lv; lv.objs = ed.objs.map(o => ({ k: o.k, x: o.x, y: o.y, r: o.r || 0, a: o.a || 0, g: o.g || 0 }));
     const all = mine(), i = all.findIndex(x => x.id === lv.id), sv = toSaved(lv);
     if (i >= 0) all[i] = sv; else all.unshift(sv);
     saveMine(all); ed.dirty = false;
@@ -1247,19 +1282,33 @@ function FizzKit18Module(Fizz) {
   function edRedo(st) { const ed = st.ed; if (!ed.redo.length) return; ed.undo.push(ed.objs); ed.objs = ed.redo.pop(); ed.sel.clear(); ed.drawProps(); ed.dirty = true; }
   const edWorld = (st, e) => { const ed = st.ed, r = st.cv.getBoundingClientRect(); return { x: ed.cam.x + (e.clientX - r.left) / ed.cam.px, y: ed.cam.y + (r.height - (e.clientY - r.top)) / ed.cam.px }; };
   function edHit(st, w) {
-    const ed = st.ed; let best = null;
-    for (let i = ed.objs.length - 1; i >= 0; i--) { const o = ed.objs[i], kd = KINDS[o.k]; const tall = kd.portal ? 3 + (o.k === 'tp' ? 0 : Math.max(0, o.a || 0)) : 1, y0 = kd.portal ? o.y - 1 : o.y; const sl = kd.slope || [1, tall]; if (w.x >= o.x && w.x < o.x + sl[0] && w.y >= y0 && w.y < y0 + sl[1]) { best = o; break; } }
+    const ed = st.ed, w0 = w; let best = null;
+    for (let i = ed.objs.length - 1; i >= 0; i--) { const o = ed.objs[i], kd = KINDS[o.k]; w = w0; if (o.g) { const [mx, my] = pivot(o), a = o.g * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), X = w0.x - mx, Y = w0.y - my; w = { x: mx + X * c - Y * n, y: my + X * n + Y * c }; } const tall = kd.portal ? 3 + (o.k === 'tp' ? 0 : Math.max(0, o.a || 0)) : 1, y0 = kd.portal ? o.y - 1 : o.y; const sl = kd.slope || [1, tall]; if (w.x >= o.x && w.x < o.x + sl[0] && w.y >= y0 && w.y < y0 + sl[1]) { best = o; break; } }
     return best;
   }
+  const DASH = o => o.k === 'od' || o.k === 'oD', corner = o => !!KINDS[o.k].slope || DASH(o); // these have their own four turns, "g" comes on top
+  const own = o => corner(o) || !!KINDS[o.k].portal || !!KINDS[o.k].orb || o.k === 'c' || o.k === 'w' || o.k === 'q';
+  function angleOf(o) { return own(o) && !(corner(o)) ? mod360((o.r || 0) * 90 + (o.g || 0)) : corner(o) ? o.g || 0 : mod360((o.r || 0) * 90 + (o.g || 0)); }
+  function setAngle(o, v) { if (o.k === 'sp') return; v = mod360(v); if (corner(o)) o.g = v; else if (own(o)) { o.r = 0; o.g = v; } else { o.r = Math.floor(v / 90 + 1e-6) & 3; o.g = Math.round((v - o.r * 90) * 10) / 10; } }
+  /** turns by some degrees, each thing around its own middle */
+  function edSpin(st, n) { const ed = st.ed; if (ed.tool === 'build') { const o = { k: ed.kind, r: ed.rot, g: ed.g }; setAngle(o, angleOf(o) + n); ed.rot = o.r; ed.g = o.g; } else { if (!ed.sel.size) return; edDo(st); for (const o of ed.sel) setAngle(o, angleOf(o) + n); } ed.drawProps(); }
+  /** turns everything you picked as one piece */
+  function edTogether(st, n) {
+    const ed = st.ed; if (!ed.sel.size) return; edDo(st); const l = [...ed.sel].map(o => [o, pivot(o)]), xs = l.map(q => q[1][0]), ys = l.map(q => q[1][1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2, a = n * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), r2 = v => Math.round(v * 100) / 100;
+    for (const [o, [x, y]] of l) { const X = x - mx, Y = y - my; o.x = r2(o.x + mx + X * c + Y * s - x); o.y = r2(o.y + my - X * s + Y * c - y); setAngle(o, angleOf(o) + n); }
+    const dx = Math.max(0, -Math.min(...l.map(q => q[0].x))), dy = Math.max(0, -Math.min(...l.map(q => q[0].y))); for (const [o] of l) { o.x = r2(o.x + dx); o.y = r2(o.y + dy); } ed.drawProps();
+  }
+  /** where a new thing goes: the block under the mouse, or the nearest small step */
+  const snap = (ed, w) => { const q = ed.step; if (q >= 1) return { x: Math.floor(w.x), y: Math.floor(w.y) }; const f = v => Math.max(0, Math.round(Math.round((v - 0.5) / q) * q * 100) / 100); return { x: f(w.x), y: f(w.y) }; };
   function edPlace(st, w) {
-    const ed = st.ed, x = Math.floor(w.x), y = Math.floor(w.y);
+    const ed = st.ed, { x, y } = snap(ed, w);
     if (y < 0 || x < 0) return;
+    if (ed.step < 1 && ed.drag && ed.lastPut && Math.abs(ed.lastPut.x - x) < 0.999 && Math.abs(ed.lastPut.y - y) < 0.999) return; ed.lastPut = { x, y }; // drawing a row: don't stack them
     if (ed.objs.some(o => o.x === x && o.y === y && o.k === ed.kind)) return;
     const isSolid = k => KINDS[k].solid || KINDS[k].hazard || KINDS[k].slope;
     if (isSolid(ed.kind)) ed.objs = ed.objs.filter(o => !(o.x === x && o.y === y && isSolid(o.k)));
-    const turnable = ed.kind === '^' || ed.kind === 's' || ed.kind === 'H' || KINDS[ed.kind].slope || KINDS[ed.kind].pad || ed.kind === 'od' || ed.kind === 'oD';
-    const o = { k: ed.kind, x, y, r: turnable ? ed.rot : 0, a: KINDS[ed.kind].portal && ed.kind !== 'tp' ? 0 : ed.kind === 'ot' || ed.kind === 'tp' ? 3 : 0 };
-    if (ed.kind === 'sp') o.a = 8; // cube at normal speed
+    const o = { k: ed.kind, x, y, r: 0, g: 0, a: KINDS[ed.kind].portal && ed.kind !== 'tp' ? 0 : ed.kind === 'ot' || ed.kind === 'tp' ? 3 : 0 };
+    if (ed.kind === 'sp') o.a = 8; else { o.r = ed.rot; o.g = ed.g; if (KINDS[ed.kind].portal || KINDS[ed.kind].orb && !DASH(o)) { o.g = mod360(o.r * 90 + o.g); o.r = 0; } } // cube at normal speed
     ed.objs.push(o); ed.dirty = true;
   }
   function edDown(rt, st, e) {
@@ -1281,7 +1330,7 @@ function FizzKit18Module(Fizz) {
     if (d.kind === 'pan') { ed.cam.x = d.cx - (e.clientX - d.x) / ed.cam.px; ed.cam.y = d.cy + (e.clientY - d.y) / ed.cam.px; }
     else if (d.kind === 'paint') edPlace(st, w);
     else if (d.kind === 'erase') { const o = edHit(st, w); if (o) ed.objs = ed.objs.filter(x => x !== o); }
-    else if (d.kind === 'move') { const dx = Math.round(w.x - d.sx), dy = Math.round(w.y - d.sy); for (const [q, x, y] of d.start) { q.x = Math.max(0, x + dx); q.y = Math.max(0, y + dy); } ed.dirty = true; }
+    else if (d.kind === 'move') { const k = ed.step, dx = Math.round((w.x - d.sx) / k) * k, dy = Math.round((w.y - d.sy) / k) * k; for (const [q, x, y] of d.start) { q.x = Math.max(0, Math.round((x + dx) * 100) / 100); q.y = Math.max(0, Math.round((y + dy) * 100) / 100); } ed.dirty = true; }
     else if (d.kind === 'box') d.b = w;
   }
   function edUp(rt, st) {
@@ -1293,8 +1342,8 @@ function FizzKit18Module(Fizz) {
     if (e.ctrlKey || e.metaKey) { const r = st.cv.getBoundingClientRect(), w = edWorld(st, e); ed.cam.px = clamp(ed.cam.px * Math.pow(1.0015, -e.deltaY), 10, 120); ed.cam.x = w.x - (e.clientX - r.left) / ed.cam.px; ed.cam.y = w.y - (r.height - (e.clientY - r.top)) / ed.cam.px; return; }
     const k = 1 / ed.cam.px; if (e.shiftKey) ed.cam.y -= e.deltaY * k; else { ed.cam.x += (e.deltaX || e.deltaY) * k; }
   }
-  function edTurn(st, n) { const ed = st.ed; if (ed.tool === 'build') { ed.rot = (ed.rot + n + 4) % 4; ed.drawProps(); return; } if (!ed.sel.size) return; edDo(st); for (const o of ed.sel) o.r = ((o.r || 0) + n + 4) % 4; }
-  function edFlip(st) { const ed = st.ed; if (!ed.sel.size) return; edDo(st); const xs = [...ed.sel].map(o => o.x), mid = Math.min(...xs) + Math.max(...xs); for (const o of ed.sel) { o.x = mid - o.x - (KINDS[o.k].slope ? KINDS[o.k].slope[0] - 1 : 0); if (KINDS[o.k].slope) o.r = (o.r || 0) ^ 1; else if (o.r === 1 || o.r === 3) o.r = (o.r + 2) % 4; } }
+  function edTurn(st, n) { const ed = st.ed; if (ed.tool === 'build') { ed.rot = (ed.rot + n + 4) % 4; ed.drawProps(); return; } if (!ed.sel.size) return; edDo(st); for (const o of ed.sel) { if (corner(o)) o.r = ((o.r || 0) + n + 4) % 4; else setAngle(o, angleOf(o) + n * 90); } ed.drawProps(); }
+  function edFlip(st) { const ed = st.ed; if (!ed.sel.size) return; edDo(st); const xs = [...ed.sel].map(o => o.x), mid = Math.min(...xs) + Math.max(...xs); for (const o of ed.sel) { o.x = mid - o.x - (KINDS[o.k].slope ? KINDS[o.k].slope[0] - 1 : 0); if (KINDS[o.k].slope) { o.r = (o.r || 0) ^ 1; o.g = mod360(-(o.g || 0)); } else if (!DASH(o)) setAngle(o, -angleOf(o)); } ed.drawProps(); }
   function edDup(st) { const ed = st.ed; if (!ed.sel.size) return; edDo(st); const xs = [...ed.sel].map(o => o.x), w = Math.max(...xs) - Math.min(...xs) + 1; const copies = [...ed.sel].map(o => Object.assign({}, o, { x: o.x + w })); ed.objs.push(...copies); ed.sel = new Set(copies); ed.drawProps(); }
   function edDelSel(st) { const ed = st.ed; if (!ed.sel.size) return; edDo(st); ed.objs = ed.objs.filter(o => !ed.sel.has(o)); ed.sel.clear(); ed.drawProps(); }
   function edKey(rt, st, e) {
@@ -1308,17 +1357,17 @@ function FizzKit18Module(Fizz) {
     else if (ctrl && k === 'KeyD') { edDup(st); e.preventDefault(); }
     else if (ctrl && k === 'KeyA') { ed.sel = new Set(ed.objs); ed.setTool('edit'); e.preventDefault(); }
     else if (k === 'Digit1') ed.setTool('build'); else if (k === 'Digit2') ed.setTool('edit'); else if (k === 'Digit3') ed.setTool('del');
-    else if (k === 'KeyR' || k === 'KeyE') edTurn(st, 1); else if (k === 'KeyQ') edTurn(st, -1);
+    else if (k === 'KeyR' || k === 'KeyE') { if (e.shiftKey) edSpin(st, 15); else edTurn(st, 1); } else if (k === 'KeyQ') { if (e.shiftKey) edSpin(st, -15); else edTurn(st, -1); }
     else if (k === 'Delete' || k === 'Backspace') edDelSel(st);
     else if (k === 'Escape') { if (ed.sel.size) { ed.sel.clear(); ed.drawProps(); } else st.back && st.back(); }
     else if (k.startsWith('Arrow') || ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(k)) {
       const dx = (k === 'ArrowRight' || k === 'KeyD') - (k === 'ArrowLeft' || k === 'KeyA'), dy = (k === 'ArrowUp' || k === 'KeyW') - (k === 'ArrowDown' || k === 'KeyS'), n = e.shiftKey ? 5 : 1;
-      if (ed.sel.size && ed.tool === 'edit') { if (!e.repeat) edDo(st); for (const o of ed.sel) { o.x = Math.max(0, o.x + dx * n); o.y = Math.max(0, o.y + dy * n); } }
+      if (ed.sel.size && ed.tool === 'edit') { if (!e.repeat) edDo(st); const m = e.altKey ? 0.05 : n * ed.step, r2 = v => Math.max(0, Math.round(v * 100) / 100); for (const o of ed.sel) { o.x = r2(o.x + dx * m); o.y = r2(o.y + dy * m); } }
       else { ed.cam.x += dx * n * 2; ed.cam.y += dy * n * 2; }
       e.preventDefault();
     }
   }
-  function edLevel(st) { const ed = st.ed; return Object.assign({}, ed.lv, { objs: ed.objs.map(o => ({ k: o.k, x: o.x, y: o.y, r: o.r || 0, a: o.a || 0 })) }); }
+  function edLevel(st) { const ed = st.ed; return Object.assign({}, ed.lv, { objs: ed.objs.map(o => ({ k: o.k, x: o.x, y: o.y, r: o.r || 0, a: o.a || 0, g: o.g || 0 })) }); }
   function spFrom(o) { const a = o.a || 0; return { x: o.x, y: o.y, mode: MODES[a % 8], speed: Math.floor(a / 8) % 5, flip: !!(Math.floor(a / 40) % 2), mini: !!(Math.floor(a / 80) % 2), cy: o.y + 0.5 }; }
   function edTest(rt, st, fromStart) {
     const ed = st.ed, lv = edLevel(st);
@@ -1366,7 +1415,7 @@ function FizzKit18Module(Fizz) {
   }
   function edHelp(st) {
     const b = mk('div', 'pd-sub'); b.style.textAlign = 'left';
-    b.innerHTML = '<b>🧱 Build (1)</b>: click or drag to place. R turns it.<br><b>✋ Edit (2)</b>: click to pick, Shift+click picks more, drag a box to pick many. Drag or use the arrows to move (Shift = 5 blocks). Ctrl+C / Ctrl+V copy and paste, Ctrl+D copies to the right, Del removes.<br><b>🧽 Delete (3)</b>: click or drag over things.<br><b>Moving around</b>: right-drag, mouse wheel (Shift+wheel = up/down), Ctrl+wheel zooms, arrows / WASD when nothing is picked.<br><b>▶ Test</b> plays from the start. Put a <b>Start position</b> (in Special) to test from the middle.<br><b>🤖 Bot check</b>: a bot tries to beat your level, and you can watch it.<br><b>Portals</b>: corridors for Rocket, Saucer, Wave, Swing (10 high) and Ball, Spider (8 high) start at the bottom of the portal. Use "Make taller by" to make a portal easier to fly into.<br>Ctrl+S saves.';
+    b.innerHTML = '<b>🧱 Build (1)</b>: click or drag to place. R turns it a quarter, Shift+R turns it 15°. Or type any <b>Angle</b>.<br><b>✋ Edit (2)</b>: click to pick, Shift+click picks more, drag a box to pick many. Drag or use the arrows to move (Shift = 5 times as far, Alt = tiny 0.05 steps). <b>Step</b> picks how far things move: 1 block down to 0.05. <b>Turn all together</b> turns what you picked as one piece. Ctrl+C / Ctrl+V copy and paste, Ctrl+D copies to the right, Del removes.<br><b>🧽 Delete (3)</b>: click or drag over things.<br><b>Moving around</b>: right-drag, mouse wheel (Shift+wheel = up/down), Ctrl+wheel zooms, arrows / WASD when nothing is picked.<br><b>▶ Test</b> plays from the start. Put a <b>Start position</b> (in Special) to test from the middle.<br><b>🤖 Bot check</b>: a bot tries to beat your level, and you can watch it.<br><b>Portals</b>: corridors for Rocket, Saucer, Wave, Swing (10 high) and Ball, Spider (8 high) start at the bottom of the portal. Use "Make taller by" to make a portal easier to fly into.<br>Ctrl+S saves.';
     modal(st, '❔ How to use the editor', b, [['Got it', cl => cl(), 'go']]);
   }
   function edDraw(rt, st, g, W, H) {
@@ -1380,10 +1429,10 @@ function FizzKit18Module(Fizz) {
     g.restore();
     if (ed.badX) { g.fillStyle = '#ff404055'; g.fillRect(sx(v, ed.badX - 1), 0, v.px * 3, H); }
     // ghost of what you'll place
-    if (ed.tool === 'build' && ed.mouse && !ed.drag) { g.save(); g.globalAlpha = 0.5; drawObj(g, v, { k: ed.kind, x: Math.floor(ed.mouse.x), y: Math.floor(ed.mouse.y), r: ed.rot, a: 0 }, st.time, {}); g.restore(); }
+    if (ed.tool === 'build' && ed.mouse && !ed.drag) { g.save(); g.globalAlpha = 0.5; drawObj(g, v, { k: ed.kind, ...snap(ed, ed.mouse), r: ed.rot, g: ed.g, a: 0 }, st.time, {}); g.restore(); }
     if (ed.drag && ed.drag.kind === 'box') { const a = ed.drag.a, b = ed.drag.b; g.strokeStyle = '#4dff6a'; g.setLineDash([5, 4]); g.lineWidth = 1.5; g.strokeRect(sx(v, Math.min(a.x, b.x)), sy(v, Math.max(a.y, b.y)), Math.abs(b.x - a.x) * v.px, Math.abs(b.y - a.y) * v.px); g.setLineDash([]); }
     ed.nameEl.textContent = (ed.lv.name || '') + (ed.dirty ? ' •' : '') + '  ·  ' + ed.objs.length + ' things';
-    if (ed.tipEl && ed.mouse) ed.tipEl.textContent = 'x ' + Math.floor(ed.mouse.x) + '  y ' + Math.floor(ed.mouse.y);
+    if (ed.mouse) { const q = snap(ed, ed.mouse); ed.nameEl.textContent += '  ·  x ' + q.x + '  y ' + q.y; }
   }
   PD._ui = { startPlay, showMenu, openEditor, showLevels };
 }
