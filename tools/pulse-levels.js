@@ -165,6 +165,14 @@ function waveRoute(R, d, ev, len, first, straight, zig) {
 
 /** no clicking: blue pads throw you up and down between a floor and a ceiling, all by themselves */
 function padRoute(R, d, n) { R.auto = 1; R.roof = R.roofed = pick([4, 5]); adv(R, 0, 3); for (let i = 0; i < n; i++) { const p = pl(R), s = PD.size(p), f = p.flip; put(R.G, 'pb', Math.ceil(p.x + s) + 0.5, f ? R.roof - 1 : 0, f ? 2 : 0); let q = 0; while (pl(R).flip === f) { adv(R, 0); if (++q > 20) throw new Dead('pad'); } untilDown(R); } if (pl(R).flip) throw new Dead('odd'); R.roof = 0; adv(R, 0, 3); }
+/** blue pads that carry you up a staircase and down again */
+function padStairs(R, d, ups) {
+  R.auto = 1; const G = R.G, T = R.tun = { next: Math.floor(pl(R).x) + 5, f: 0, c: 4 }, fill = to => { for (; T.next <= to; T.next++) { for (let h = Math.max(0, T.f - 3); h < T.f; h++) put(G, 'B', T.next, h); for (let h = T.c; h < T.c + 3; h++) put(G, 'B', T.next, h); } };
+  fill(T.next + 2); for (let i = 0; i < ups * 4; i++) { // the side you are NOT on takes a step, then a pad throws you there
+    const f = pl(R).flip, dir = i < ups * 2 ? 1 : -1; if (f) T.f = Math.max(0, T.f + dir); else T.c += dir; const x = Math.max(T.next, Math.ceil(pl(R).x + 1)) + 1; fill(x + 4); put(G, 'pb', x, f ? T.c - 1 : T.f, f ? 2 : 0);
+    let q = 0; while (pl(R).flip === f) { adv(R, 0); if (++q > 30) throw new Dead('pad'); } untilDown(R); }
+  if (pl(R).flip || T.f !== 0) throw new Dead('odd'); adv(R, 0, 3);
+}
 /** a long row of gravity portals: you wobble straight through */
 function rowRoute(R, d, n) { R.auto = 1; adv(R, 0, 2); const p = pl(R), x = Math.ceil(p.x + PD.size(p)) + 1; for (let i = 0; i < n; i++) put(R.G, i % 2 ? 'gN' : 'gF', x + i * 2, 1, 0, TALL); let q = 0; while (pl(R).x < x + n * 2) { adv(R, 0); if (++q > 200) throw new Dead('row'); } untilDown(R); adv(R, 0, 2); }
 
@@ -181,6 +189,8 @@ const G_ = B => B.G;
 const STYLE = {
   /** big columns from above and below with teeth, evenly spaced: the straight fly */
   columns(B) { const w = pick([2, 3]), g = pick([2, 3]); for (let x = B.x0 + 1; x < B.x1 - w; x += w + g) for (let c = x; c < x + w; c++) for (let h = 0; h < B.H; h++) B.block(c, h, B.c * 1.05); for (let c = B.x0 + 1; c < B.x1; c++) if (yes(0.6)) B.tip(c); },
+  /** saws hanging on chains, in pairs, evenly spaced */
+  chains(B) { for (let c = B.x0 + 1; c < B.x1; c += 4) for (const s of [1, -1]) { const y = B.edge(c, 1, 1, s, 0.45); if (y !== null) { put(B.G, 'w', c, y); for (let h = y + s * 2; h >= 0 && h < B.H; h += s) put(B.G, 'q', c, h); } const y2 = B.edge(c + 2, 1, 1, s, 0.3); if (y2 !== null) put(B.G, '^', c + 2, y2, s > 0 ? 2 : 0); } B.rows(0.8); },
   /** a row of jaws: a solid roof and floor full of teeth */
   jaws(B) { for (let c = B.x0; c < B.x1; c++) for (let h = 0; h < B.H; h++) B.block(c, h, B.c + 0.9); for (let c = B.x0; c < B.x1; c++) B.tip(c); },
   /** lots of little blocks with a spike, pointing at you */
@@ -211,7 +221,7 @@ const STYLE = {
 };
 function builder(R, d) {
   const G = R.G, q = clearOf(R), p = R.trace[0], H = R.H, wave = pl(R).mode === 'wave'; void p;
-  const B = { G, x0: Math.ceil(R.x0 + (R.first ? 7 : R.calm ? (G.local ? 4 : 7) : 2)), x1: Math.floor(pl(R).x - 1), H, c: CLEAR[d] * (wave ? [0, 0.7, 0.62, 0.58, 0.55, 0.5, 0.46][d] : R.swap ? 0.55 : 1), q };
+  const B = { G, x0: Math.ceil(R.x0 + (R.first ? 7 : R.calm ? (G.local ? 3 : 7) : 2)), x1: Math.floor(pl(R).x - 1), H, c: CLEAR[d] * (wave ? [0, 0.7, 0.62, 0.58, 0.55, 0.5, 0.46][d] : R.swap ? 0.55 : 1), q };
   if (wave && G.local) B.c = Math.max(B.c, PD.SPEEDS[pl(R).speed] * (pl(R).mini ? 2 : 1) * G.every / 240 * (pl(R).mini ? 1.05 : 1.15)); // the faster you go, the wider the tunnel
   B.free = (x, y, w, h, c) => q.clear(x, y, x + w, y + h, c);
   B.below = (c, h) => { const a = q.at(c); return a ? h + 0.5 < (a[0] + a[1]) / 2 : h < H / 2; };
@@ -265,7 +275,7 @@ function dress(R, d, safe) {
 }
 const WAVE_STYLES = ['tube', 'tube', 'teeth', 'hillslow', 'hillshigh', 'triangles', 'diamonds', 'pillars', 'sawtunnel', 'stalks'];
 const SWAPSTYLE = {
-  spikes(B, R) { B.surf('^', 1); }, small(B) { B.surf('s', 1); B.mid('q', 5); }, bumps(B) { B.bumps(2, 1); }, saws(B) { B.mid('w', 5); B.surf('^', 0.4); }, towers(B) { B.bumps(1, 3); B.surf('s', 0.5); }, teeth(B) { B.surf('teeth', 1); }, boxes(B) { for (let c = B.x0 + 1; c < B.x1 - 2; c += ri(4, 7)) B.island(c, ri(2, 3), ri(1, 2), pick([1, -1])); B.surf('^', 0.5); }
+  spikes(B, R) { B.surf('^', 1); }, small(B) { B.surf('s', 1); B.mid('q', 5); }, bumps(B) { B.bumps(2, 1); }, saws(B) { B.mid('w', 5); B.surf('^', 0.4); }, hexes(B) { let s = 1; for (let c = B.x0 + 1; c < B.x1 - 5; c += ri(3, 5)) { const w = ri(2, 4), y = B.edge(c, w + 2, 1, s, 0.3); if (y !== null && y > 0 && y < B.H - 1) { put(B.G, '/', c, y, s > 0 ? 3 : 0); for (let i = 1; i <= w; i++) put(B.G, 'B', c + i, y); put(B.G, '/', c + w + 1, y, s > 0 ? 2 : 1); c += w; } s = -s; } B.surf('^', 1); B.mid('q', 7); }, towers(B) { B.bumps(1, 3); B.surf('s', 0.5); }, teeth(B) { B.surf('teeth', 1); }, boxes(B) { for (let c = B.x0 + 1; c < B.x1 - 2; c += ri(4, 7)) B.island(c, ri(2, 3), ri(1, 2), pick([1, -1])); B.surf('^', 0.5); }
 };
 function dressSwap(R, d, style) {
   const G = R.G, B = builder(R, d), q = B.q, H = B.H;
@@ -299,7 +309,7 @@ function make(cfg) {
   const G = { lvl, have: new Set(), id: 1, every, portals: 0, local: cfg.local }; let S = PD.newRun(lvl); const S00 = PD.clone(S); let path = []; const used = [], recent = [];
   const part = (fn, tries) => { // tries things until one is good
     for (let k = 0; k < (tries || 160); k++) { const n = lvl.objs.length, R = { G, S: PD.clone(S), path: [], trace: [], plats: [], x0: S.ps[0].x, max: 74, H: S.ps[0].ceil || 10 };
-      try { if (fn(R, k) === false) throw new Dead('no'); const P = R.path, until = R.S.ps[0].x - 0.4 - PD.SPEEDS[4] * every / 240; const t = PD.clone(S); let prev = !!t.hold; for (const h of P) { for (let i = 0; i < every; i++) PD.step(t, lvl, { hold: !!h, press: !!h && !prev && i === 0 }); prev = !!h; t.hold = prev; if (t.dead) throw new Dead('blocked ' + t.dead); } if (Math.abs(t.ps[0].y - R.S.ps[0].y) > 0.01) throw new Dead('different'); if (!R.simple && !R.first && !R.auto && idle(P, S.ps[0].x, until)) throw new Dead('too easy'); if (!R.simple && blind(P, R.d || d0)) throw new Dead('blind jump'); if (!R.simple && !fair(lvl, S, P, every, until, R.x0)) throw new Dead('unfair'); S = t; path = path.concat(P); return R; } catch (e) { if (!(e instanceof Dead)) throw e; cfg.why = cfg.why || {}; cfg.why[e.message] = (cfg.why[e.message] || 0) + 1; undo(G, n); } }
+      try { if (fn(R, k) === false) throw new Dead('no'); const P = R.path, until = R.S.ps[0].x - 0.4 - PD.SPEEDS[4] * every / 240; const t = PD.clone(S); let prev = !!t.hold; for (const h of P) { for (let i = 0; i < every; i++) PD.step(t, lvl, { hold: !!h, press: !!h && !prev && i === 0 }); prev = !!h; t.hold = prev; if (t.dead) throw new Dead('blocked ' + t.dead); } if (Math.abs(t.ps[0].y - R.S.ps[0].y) > 0.01) throw new Dead('different'); if (!R.simple && !R.first && !R.auto && !(cfg.local && ((cfg.t || {})[cfg.si] || 0) > 4) && idle(P, S.ps[0].x, until)) throw new Dead('too easy'); if (!R.simple && blind(P, R.d || d0)) throw new Dead('blind jump'); if (!R.simple && !fair(lvl, S, P, every, until, R.x0)) throw new Dead('unfair'); S = t; path = path.concat(P); return R; } catch (e) { if (!(e instanceof Dead)) throw e; cfg.why = cfg.why || {}; cfg.why[e.message] = (cfg.why[e.message] || 0) + 1; undo(G, n); } }
     return null;
   };
   /** can you get through by doing nothing, or by just holding the button? Then it is not a real part. */
@@ -330,11 +340,11 @@ function make(cfg) {
   };
   /** keeps flying straight */
   const steer = (R, n) => { for (let i = 0; i < n; i++) { const p = pl(R); if (!FLY.includes(p.mode)) { adv(R, 0); continue; } const mid = R.S.dual ? 2.6 : 4.5, up = p.y + p.vy * (p.mode === 'wave' ? 0.02 : 0.2) < mid; if (p.mode === 'rocket' || p.mode === 'wave') adv(R, p.flip ? !up : up); else if (p.mode === 'saucer') { if ((p.flip ? !up : up) && (fallSpeed(p) > 1 || p.grounded)) { adv(R, 1); adv(R, 0); } else adv(R, 0); } else if (p.flip !== up) { adv(R, 1); adv(R, 0); } else adv(R, 0); } if (R.S.hold && !(['rocket', 'wave'].includes(pl(R).mode))) adv(R, 0); };
-  const marks = []; let fails = 0;
+  const marks = [], looks = []; let fails = 0;
   for (let si = 0; si < cfg.sections.length; si++) { const sec = cfg.sections[si];
-    marks[si] = { n: lvl.objs.length, S: PD.clone(S), p: path.length, u: used.length, r: recent.length };
+    cfg.si = si; marks[si] = { n: lvl.objs.length, S: PD.clone(S), p: path.length, u: used.length, r: recent.length, l: looks.length };
     try { section(sec, cfg.sections[si + 1]); if (cfg.local) check(marks[si]); }
-    catch (e) { if (!cfg.local || !/stuck|portal|end/.test(e.message) || ++fails > 400) throw e; const m = marks[si]; m.tries = (cfg.t = cfg.t || {})[si] = ((cfg.t || {})[si] || 0) + 1; const back = cfg.t[si] % 5 === 0 && si > 0 ? 1 : 0, w = marks[si - back]; if (process.env.LOUD > 1) console.error('   redo', si, sec.mode, e.message.slice(0, 200)); undo(G, w.n); S = PD.clone(w.S); path.length = w.p; used.length = w.u; recent.length = w.r; cfg.why = {}; si -= back + 1; }
+    catch (e) { if (!cfg.local || !/stuck|portal|end/.test(e.message) || ++fails > 400) throw e; const m = marks[si]; m.tries = (cfg.t = cfg.t || {})[si] = ((cfg.t || {})[si] || 0) + 1; const back = cfg.t[si] % 5 === 0 && si > 0 ? 1 : 0, w = marks[si - back]; if (process.env.LOUD > 1) console.error('   redo', si, sec.mode, e.message.slice(0, 200)); undo(G, w.n); S = PD.clone(w.S); path.length = w.p; used.length = w.u; recent.length = w.r; looks.length = w.l; cfg.why = {}; si -= back + 1; }
   }
   /** the bot plays the newest part its own way: it must get through, and its falls must give you time too */
   function check(m) {
@@ -343,18 +353,19 @@ function make(cfg) {
       for (const h of j.path) { for (let i = 0; i < e; i++) { PD.step(r, lvl, { hold: !!h, press: !!h && !prev && i === 0 }); if (i === 0) prev = h; if (r.dead) break; const p = r.ps[0]; if (p.mode !== 'cube' && p.mode !== 'robot') { was = false; far = p.y; continue; } if (!p.grounded) far = was ? p.y : p.flip ? Math.min(far, p.y) : Math.max(far, p.y); if (p.grounded && !was && Math.abs(far - p.y) > 2.6) { const c = PD.clone(r); c.hold = false; for (let q = 0; q < 0.74 * 240; q++) { PD.step(c, lvl, { hold: false }); if (c.dead) throw new Error('end: blind jump'); } } was = p.grounded; } r.hold = !!prev; } }
   }
   function section(sec, nextSec) {
+    const startX = S.ps[0].x; if (sec.look) looks.push([Math.round(startX), ...LOOKS[sec.look]]);
     const d = clamp(d0 + (sec.d || 0), 1, 6), ev = sec.ev || {}, on = (sec.with || '').split(' ').filter(Boolean);
     if (sec.set !== undefined) enter(sec);
     if (sec.speed !== undefined && S.ps[0].speed !== sec.speed) through('v' + sec.speed, s => s.ps[0].speed === sec.speed);
     if (S.dual && sec.set !== undefined && !sec.set.includes('dual')) through('dF', s => !s.dual);
     if (sec.mode && S.ps[0].flip && !SWAP.includes(sec.mode)) through('gN', s => !s.ps[0].flip);
     if (sec.mode && S.ps[0].mode !== sec.mode) through('m' + PD.MODES.indexOf(sec.mode), s => s.ps[0].mode === sec.mode);
-    const mode = S.ps[0].mode, end = S.ps[0].x + sec.len; let first = !!sec.intro;
+    const mode = S.ps[0].mode, end = cfg.local ? Math.max(startX + sec.len, S.ps[0].x + 9) : S.ps[0].x + sec.len; let first = !!sec.intro;
     const toggles = { mini: ['zM', 'zN', s => s.ps[0].mini], mirror: ['xR', 'xN', s => s.mirror], dual: ['dO', 'dF', s => s.dual], grav: ['gF', 'gN', s => s.ps[0].flip] };
     if (sec.set !== undefined) for (const k of ['dual', 'mirror', 'mini', 'grav']) { if (k === 'grav' && (free() || SWAP.includes(S.ps[0].mode))) continue; const v = sec.set.includes(k), T = toggles[k]; if (!!T[2](S) !== v) through(T[v ? 0 : 1], s => !!T[2](s) === v); }
     const put1 = (k, v) => { const T = toggles[k]; if (!!T[2](S) !== v) through(T[v ? 0 : 1], s => !!T[2](s) === v); };
     let turn = 0;
-    while (S.ps[0].x < end) {
+    while (S.ps[0].x < end - (cfg.local ? 5 : 0)) {
       // portals change things between parts
       for (const k of on) { if (!toggles[k] || (k === 'grav' && (free() || SWAP.includes(mode)))) continue; const now = !!toggles[k][2](S); if (turn === 0 ? on.length === 1 || yes(0.6) : yes(0.5)) put1(k, turn === 0 ? true : !now); }
       const calm = lvl.objs.some(o => PD.KINDS[o.k].portal && o.x > S.ps[0].x - 14); let kind = null; const flying = FLY.includes(mode), swap = SWAP.includes(mode);
@@ -363,13 +374,13 @@ function make(cfg) {
         if (sec.auto && !(R.auto = 0) && swap) { kind = 'row'; rowRoute(R, d, sec.n || 14); dressSwap(R, d, 'spikes'); }
         else if (flying) {
           const list = (sec.styles || (mode === 'wave' ? WAVE_STYLES : Object.keys(STYLE))).filter(s => !(d < 2 && ['sawtunnel', 'cave', 'bars'].includes(s)) && !(S.dual && ['steps', 'cave', 'low', 'high'].includes(s))); const f = list.filter(s => !recent.slice(-Math.min(5, list.length - 1)).includes(s)); kind = pick(f.length ? f : list); if (mode === 'wave' && !sec.styles && turn % 3 !== 2) kind = pick(['tube', 'tube', 'teeth', 'hillslow', 'hillshigh', 'arrows'].filter(q => recent[recent.length - 1] !== q || q === 'tube'));
-          (mode === 'wave' ? waveRoute : flyRoute)(R, d, ev, safe ? 16 : sec.set !== undefined ? clamp(end - pl(R).x, 17, mode === 'wave' ? rn(17, 23) : rn(18, 28)) : rn(16, 27), first, sec.straight, sec.zig); if (!safe) { const B = builder(R, d); STYLE[kind](B); if (d >= 4 && !(mode === 'wave' && ['tube', 'teeth', 'arrows'].includes(kind))) STYLE[pick((mode === 'wave' ? ['triangles', 'diamonds', 'sawtunnel', 'stalks'] : ['saws', 'stalks', 'islands', 'mix', 'sawtunnel', 'triangles', 'diamonds']).filter(q => q !== kind))](B); if (mode === 'wave' && S.dual) for (let c = B.x0 + 1; c < B.x1 - 2; c += ri(2, 4)) B.core(c); if (mode === 'saucer' || mode === 'wave') B.rows(1); else if (d >= 3 && !['cave', 'pillars', 'tube'].includes(kind)) B.rows(d > 4 ? 0.9 : 0.6); }
+          (mode === 'wave' ? waveRoute : flyRoute)(R, d, ev, safe ? 16 : sec.set !== undefined ? clamp(end - pl(R).x, 11, mode === 'wave' ? rn(17, 23) : rn(18, 28)) : rn(16, 27), first, sec.straight, sec.zig); if (!safe) { const B = builder(R, d); STYLE[kind](B); if (d >= 4 && !(mode === 'wave' && ['tube', 'teeth', 'arrows'].includes(kind))) STYLE[pick((mode === 'wave' ? ['triangles', 'diamonds', 'sawtunnel', 'stalks'] : ['saws', 'stalks', 'islands', 'mix', 'sawtunnel', 'triangles', 'diamonds']).filter(q => q !== kind))](B); if (mode === 'wave' && S.dual) for (let c = B.x0 + 1; c < B.x1 - 2; c += ri(2, 4)) B.core(c); if (mode === 'saucer' || mode === 'wave' || cfg.local) B.rows(1); else if (d >= 3 && !['cave', 'pillars', 'tube'].includes(kind)) B.rows(d > 4 ? 0.9 : 0.6); }
         } else if (swap) {
-          R.swap = 1; const list = sec.swap || Object.keys(SWAPSTYLE), f = list.filter(s => !recent.slice(-Math.min(4, list.length - 1 || -1)).includes(s)); kind = pick(f.length ? f : list); swapRoute(R, d, ev, safe ? 16 : rn(17, 30), first); if (!safe) { dressSwap(R, d, kind); if (d >= 4) dressSwap(R, d, pick(['spikes', 'small', 'boxes', 'saws'].filter(q => q !== kind))); }
-        } else if (sec.auto) { kind = sec.auto; if (sec.auto === 'pads') padRoute(R, d, sec.n || 8); else rowRoute(R, d, sec.n || 14); dress(R, d, false); }
+          R.swap = 1; const list = sec.swap || Object.keys(SWAPSTYLE).filter(q => q !== 'hexes'), f = list.filter(s => !recent.slice(-Math.min(4, list.length - 1 || -1)).includes(s)); kind = pick(f.length ? f : list); swapRoute(R, d, ev, safe ? 16 : cfg.local ? clamp(end - pl(R).x, 13, rn(17, 30)) : rn(17, 30), first); if (!safe) { dressSwap(R, d, kind); if (d >= 4) dressSwap(R, d, pick(['spikes', 'small', 'boxes', 'saws'].filter(q => q !== kind && kind !== 'hexes').concat(kind === 'hexes' ? ['small'] : []))); }
+        } else if (sec.auto) { kind = sec.auto; if (sec.auto === 'pads') padRoute(R, d, sec.n || 8); else if (sec.auto === 'stairs') padStairs(R, d, sec.n || 4); else rowRoute(R, d, sec.n || 14); dress(R, d, false); }
         else {
           if (S.dual) for (const q in ev) if (q !== 'jump') delete ev[q]; const E = S.dual ? { jump: 5, land: 5, plat: 0 } : Object.assign({}, EASY, ev), roofy = on.includes('grav') && (sec.ev ? ['ob', 'og', 'os', 'pb', 'ps', 'oD'].some(q => ev[q]) : 0) && (sec.roof || yes(0.6)); if (roofy) { R.roof = R.roofed = pick([6, 7, 7, 8]); } kind = roofy ? 'roof' : 'hop';
-          hopRoute(R, d, E, safe ? ri(1, 2) : ri(2, 5), first); if (R.max && pl(R).x - R.x0 > 92) throw new Dead('too long'); if (sec.need && first && !lvl.objs.some(o => o.x > R.x0 && sec.need.includes(o.k))) throw new Dead('need'); if (roofy && !R.trace.some(q => q[3])) throw new Dead('no flip'); dress(R, d, safe);
+          if (cfg.local) R.max = Math.max(12, end - pl(R).x - 6); hopRoute(R, d, E, safe ? ri(1, 2) : ri(2, 5), first); if (R.max && pl(R).x - R.x0 > 92) throw new Dead('too long'); if (sec.need && first && !lvl.objs.some(o => o.x > R.x0 && sec.need.includes(o.k))) throw new Dead('need'); if (roofy && !R.trace.some(q => q[3])) throw new Dead('no flip'); dress(R, d, safe);
           const sig = R.path.join(''); if (used.includes(sig)) throw new Dead('same'); R.sig = sig;
         }
       }, 260);
@@ -392,14 +403,15 @@ function make(cfg) {
     for (const h of j.path) for (let i = 0; i < e; i++) { PD.step(r, L3, { hold: !!h, press: !!h && !prev && i === 0 }); if (i === 0) prev = h; if (r.done || r.dead) break; const p = r.ps[0]; if (p.mode !== 'cube' && p.mode !== 'robot') { was = false; far = p.y; continue; } if (!p.grounded) far = was ? p.y : p.flip ? Math.min(far, p.y) : Math.max(far, p.y); if (p.grounded && !was && Math.abs(far - p.y) > 2.6) { const c = PD.clone(r); c.hold = false; for (let q = 0; q < 0.74 * 240; q++) { PD.step(c, L3, { hold: false }); if (c.dead) throw new Error('end: blind jump on another way at ' + p.x.toFixed(0)); } } was = p.grounded; }
   }
   const kinds = [...new Set(objs.map(o => o.k))]; console.error(cfg.name.padEnd(16), 'diff', d0, 'len', L3.len, 'objects', objs.length, 'time', b.t.toFixed(0) + 's', 'uses', kinds.filter(k => !'B^swqcm0'.includes(k)).join(' '));
-  return { name: cfg.name, diff: cfg.diff, song: cfg.song, bg: cfg.bg, ground: cfg.ground, speed: lvl.settings.speed, data: PD.pack(objs) };
+  return { name: cfg.name, diff: cfg.diff, song: cfg.song, bg: cfg.bg, ground: cfg.ground, rev: cfg.rev, look: looks.length ? looks : undefined, speed: lvl.settings.speed, data: PD.pack(objs) };
 }
 
 /* ---------------------------------------------------------------- the levels
  * No lessons and no words: every level quietly brings in something new. intro: 1 = its first try is calm (nothing to hit, or an easy one),
  * then it gets harder, then it is mixed with everything from the levels before. "with" = portals that switch on and off on the way. */
 const c = (len, ev, o) => Object.assign({ mode: 'cube', len, ev }, o), m = (mode, len, o) => Object.assign({ mode, len }, o);
-const demon = (l, k = 1) => l.map(([mode, t, speed, set, o]) => Object.assign({ mode, len: Math.max(3, Math.round(t * k * PD.SPEEDS[speed]) - 13), speed, set }, o, { ev: Object.assign({}, o.ev) }));
+const LOOKS = { black: ['#1a0306', '#080103', '#ff2a3c'], red: ['#7a0d18', '#2a0408', '#ffc2c8'], dark: ['#0a0a0c', '#000000', '#b8bcc4'], grey: ['#4a4c52', '#141518', '#f2f4f8'], glow: ['#3c0610', '#100204', '#ff4a5c'] };
+const demon = l => l.map(([mode, t, speed, set, o]) => Object.assign({ mode, len: Math.round(t * PD.SPEEDS[speed]), speed, set }, o, { ev: Object.assign({}, o.ev) }));
 const only1 = (k, o) => Object.assign({ [k]: 20, plat: 0, land: 1 }, o), G1 = { with: 'grav', roof: 1 };
 const LEVELS = [
   // new: jumping, platforms, rocket
@@ -437,31 +449,31 @@ const LEVELS = [
   { name: 'Night Shift', diff: 5, seed: 113, song: 'horror', bg: '#1b1036', ground: '#3a2066', speed: 2, sections: [c(80, { oy: 3, or: 3, ot: 2, pr: 2 }, { with: 'mini' }), m('wave', 90, { ev: { orbs: 1 }, with: 'grav mini' }), m('spider', 80, { ev: { pads: 2, grav: 1 }, with: 'mini' }), m('swing', 90, { ev: { orbs: 1 }, speed: 3 }), m('rocket', 90, { ev: { orbs: 1, pads: 1 }, with: 'dual grav', speed: 2 }), c(60, { od: 3, ob: 3, pb: 2 }, { with: 'grav mirror' })] },
   { name: 'Tiny Terror', diff: 6, seed: 137, song: 'chase', bg: '#a01840', ground: '#560b22', sections: [c(90, { oy: 3, op: 2, od: 2, pp: 2, py: 2 }, { with: 'mini mirror' }), m('rocket', 90, { ev: { orbs: 1 }, with: 'mini grav' }), m('robot', 80, { ev: { oy: 2, ob: 2, og: 2, pb: 1 }, with: 'mini grav' }), m('wave', 90, { ev: { orbs: 1 }, with: 'mini dual' }), m('ball', 80, { ev: { orbs: 2, pads: 1 }, with: 'mini', speed: 2 }), m('saucer', 80, { ev: { orbs: 1, pads: 1 }, with: 'mini mirror grav' }), c(60, { or: 3, ot: 2, py: 2 }, { with: 'mini' })] },
   // the two big ones. Made part by part (sec = seconds): "set" = the portals that are on
-  { name: 'Final Pulse', diff: 6, local: 1, seed: 127, song: 'battle', bg: '#5a0a12', ground: '#1c0508', speed: 0, sections: demon([
-    ['rocket', 3.5, 0, '', { styles: ['stairs'], intro: 1 }], ['rocket', 2, 0, 'grav', { styles: ['stairs', 'steps'] }], ['rocket', 4, 3, '', { styles: ['columns'], straight: 1 }],
-    ['cube', 3, 2, '', { auto: 'pads', n: 6 }], ['cube', 4, 1, '', { ev: { pb: 6, ob: 3, oy: 1 }, with: 'grav', roof: 1 }],
-    ['rocket', 3, 1, '', { styles: ['tube', 'cave'] }], ['rocket', 2.5, 1, 'mini', { styles: ['tube', 'cave'] }], ['rocket', 2.5, 1, 'grav', { styles: ['tube', 'cave'] }],
-    ['ball', 7, 1, '', { swap: ['boxes', 'towers'] }], ['ball', 3, 1, '', { auto: 'row', n: 16 }],
-    ['cube', 2.5, 1, '', { auto: 'pads', n: 4 }], ['rocket', 2.5, 1, '', { styles: ['spikes', 'specks'], straight: 1 }], ['ball', 2.5, 1, '', { swap: ['teeth', 'spikes'] }], ['saucer', 2.5, 1, '', { styles: ['spikes', 'specks'] }], ['cube', 2.5, 1, '', { ev: { op: 4, oy: 2 } }], ['wave', 2.5, 1, '', { styles: ['tube'] }],
-    ['cube', 2.5, 1, '', { ev: { op: 8 } }], ['rocket', 2.5, 1, '', { styles: ['specks'] }], ['rocket', 2, 1, 'mini', { styles: ['specks', 'saws'] }], ['wave', 2.5, 1, 'mini', { styles: ['saws', 'sawtunnel', 'tube'] }], ['wave', 2.5, 1, '', { styles: ['stalks', 'triangles', 'tube'] }],
-    ['saucer', 3, 1, 'grav', { styles: ['saws', 'specks'], ev: { orbs: 1 } }], ['saucer', 3, 1, 'mini', { styles: ['saws', 'specks'], ev: { orbs: 1 } }],
-    ['rocket', 5, 3, '', { styles: ['columns'], straight: 1 }], ['rocket', 3, 2, '', { styles: ['pillars', 'columns'] }],
-    ['cube', 5, 2, '', { ev: { oy: 5, ob: 5 }, with: 'grav', roof: 1 }], ['saucer', 3.5, 2, '', { styles: ['pillars', 'saws'] }], ['saucer', 3, 3, 'mini', { styles: ['saws', 'sawtunnel'] }],
-    ['cube', 6, 1, '', { ev: { op: 4, oy: 5, ob: 4, plat: 3 }, with: 'grav' }], ['cube', 3, 2, '', { auto: 'pads', n: 8 }],
-    ['saucer', 3, 0, '', { styles: ['saws', 'hillshigh'], ev: { orbs: 1 } }], ['rocket', 3, 0, '', { styles: ['tube'] }], ['rocket', 3, 1, 'mini', { styles: ['tube'], ev: { orbs: 1 } }], ['rocket', 3, 2, '', { styles: ['tube', 'teeth'], ev: { orbs: 1 } }],
-    ['ball', 4.5, 2, 'mini', { swap: ['boxes', 'spikes'], ev: { orbs: 4 } }], ['saucer', 3.5, 2, 'grav', { styles: ['pillars', 'columns'], ev: { orbs: 1 } }], ['wave', 4, 1, '', { styles: ['pillars', 'arrows', 'tube'] }],
-    ['rocket', 3, 2, '', { styles: ['cave', 'steps'], ev: { orbs: 1 } }], ['cube', 5, 1, 'mini', { ev: { op: 4, oy: 4, ob: 3, pb: 3 }, with: 'grav', roof: 1 }], ['rocket', 3, 2, 'mini', { styles: ['columns', 'jaws'], straight: 1 }], ['ball', 4, 2, '', { swap: ['towers', 'boxes', 'bumps'] }], ['cube', 2.5, 1, '', { ev: { oy: 5 } }]
-  ], 0.62) },
-  { name: 'GRIEF', diff: 6, local: 1, seed: 151, song: 'horror', bg: '#3c0410', ground: '#0c0205', speed: 2, sections: demon([
-    ['wave', 3, 2, 'mini', { styles: ['triangles', 'tube'], intro: 1 }], ['wave', 3, 2, '', { styles: ['jaws', 'teeth'] }], ['rocket', 2, 2, '', { styles: ['jaws'], straight: 1 }], ['wave', 3, 3, '', { styles: ['diamonds', 'jaws'] }], ['wave', 2.5, 2, 'mini', { styles: ['teeth', 'triangles'] }], ['wave', 5, 3, '', { styles: ['jaws'], zig: 'small' }],
-    ['wave', 9, 2, 'mini', { styles: ['tube'] }], ['wave', 7, 2, 'mini', { styles: ['tube', 'arrows', 'diamonds'], zig: 'cross' }],
-    ['cube', 5, 1, '', { ev: { op: 4, ob: 4, oy: 4 }, with: 'grav', roof: 1 }], ['rocket', 2.5, 2, '', { styles: ['cave'] }],
-    ['wave', 5, 2, '', { styles: ['saws', 'arrows', 'teeth'], ev: { orbs: 1 } }], ['rocket', 4, 2, 'grav', { styles: ['saws', 'jaws'] }], ['rocket', 2.5, 2, 'mini', { styles: ['jaws', 'columns'], straight: 1 }],
-    ['wave', 4, 1, 'dual', { styles: ['tube', 'teeth'] }], ['rocket', 3, 1, 'dual', { styles: ['spikes', 'specks'] }], ['wave', 4, 2, 'mini', { styles: ['tube'] }], ['wave', 3, 1, 'dual', { styles: ['arrows', 'tube'] }], ['rocket', 3, 2, '', { styles: ['cave', 'stalks'] }], ['wave', 3, 2, 'grav', { styles: ['tube'] }], ['saucer', 3, 1, '', { styles: ['saws', 'stalks'], ev: { orbs: 1 } }], ['wave', 2.5, 2, '', { styles: ['jaws'], zig: 'small' }],
-    ['ball', 4, 2, '', { swap: ['spikes', 'teeth'], ev: { orbs: 5 } }], ['rocket', 3.5, 2, '', { styles: ['saws', 'columns'], ev: { orbs: 1 } }], ['wave', 3, 2, '', { styles: ['tube', 'arrows'] }],
-    ['cube', 6, 1, 'dual', {}], ['rocket', 4, 2, '', { styles: ['columns', 'jaws'] }], ['wave', 3, 1, '', { styles: ['pillars', 'tube'] }], ['saucer', 4, 1, 'mini', { styles: ['pillars', 'saws'], ev: { orbs: 1 } }], ['cube', 5, 1, '', { ev: { oy: 4, ob: 4, op: 2 }, with: 'grav', roof: 1 }], ['ball', 3, 2, '', { swap: ['boxes', 'saws'], ev: { orbs: 3 } }], ['cube', 4, 1, 'dual', {}],
-    ['wave', 4, 2, 'mini', { styles: ['tube', 'teeth'] }], ['ball', 3, 1, 'mini', { swap: ['spikes', 'saws'], ev: { orbs: 3 } }], ['wave', 2.5, 2, 'grav', { styles: ['saws', 'tube'] }], ['cube', 3.5, 2, '', { ev: { od: 3, oy: 2, hill: 2 } }], ['rocket', 3, 2, '', { styles: ['jaws', 'pillars'] }], ['wave', 6, 2, '', { styles: ['tube', 'arrows', 'triangles'] }],
-    ['ball', 3.5, 2, '', { swap: ['towers', 'boxes'], ev: { orbs: 4 } }], ['saucer', 3, 1, 'grav', { styles: ['stalks', 'pillars'], ev: { orbs: 1 } }], ['wave', 4, 2, '', { styles: ['tube', 'steps'] }], ['rocket', 4, 2, 'mini', { styles: ['stalks', 'jaws'] }], ['wave', 8, 2, 'mini', { styles: ['tube', 'teeth', 'diamonds'] }]
+  // the two big ones. [mode, seconds, speed, portals that are on, ...]
+  { name: 'Final Pulse', diff: 6, local: 1, rev: 3, seed: 127, song: 'battle', bg: '#1a0306', ground: '#080103', speed: 0, sections: demon([
+    ['rocket', 3.2, 0, '', { styles: ['stairs'], intro: 1, look: 'black' }], ['rocket', 1.4, 0, 'grav', { styles: ['stairs'] }], ['rocket', 3, 3, '', { styles: ['chains'], straight: 1, look: 'glow' }],
+    ['cube', 2.7, 1, '', { auto: 'pads', n: 6 }], ['rocket', 2, 1, '', { styles: ['cave', 'tube'], look: 'black' }], ['rocket', 2, 1, 'grav', { styles: ['tube'] }], ['rocket', 2.4, 1, 'mini', { styles: ['tube', 'cave'] }],
+    ['ball', 8, 1, '', { swap: ['hexes'], look: 'red' }], ['ball', 3, 1, '', { auto: 'row', n: 15, look: 'glow' }],
+    ['cube', 2.5, 1, '', { auto: 'pads', n: 4, look: 'black' }], ['rocket', 1.6, 1, '', { styles: ['specks'], straight: 1 }], ['ball', 2.4, 1, '', { swap: ['teeth', 'spikes'] }], ['saucer', 1.6, 1, '', { styles: ['specks'] }], ['cube', 1.7, 1, '', { ev: { op: 2 } }], ['wave', 1.8, 1, '', { styles: ['teeth', 'specks'], zig: 'small' }],
+    ['cube', 1.4, 1, '', { ev: { op: 9 } }], ['rocket', 1.6, 1, '', { styles: ['specks'], look: 'dark' }], ['rocket', 1.4, 1, 'mini', { styles: ['specks', 'saws'], look: 'grey' }], ['wave', 1.8, 1, 'mini', { styles: ['saws', 'sawtunnel'], look: 'dark' }], ['wave', 1.6, 1, '', { styles: ['specks', 'stalks'], look: 'grey' }],
+    ['saucer', 2.4, 1, 'grav', { styles: ['saws', 'specks'], ev: { orbs: 1 }, look: 'dark' }], ['saucer', 2.6, 1, 'mini', { styles: ['saws', 'specks'], ev: { orbs: 1 }, look: 'grey' }],
+    ['rocket', 4.6, 3, '', { styles: ['columns'], straight: 1, look: 'red' }], ['rocket', 1.6, 2, '', { styles: ['jaws'], straight: 1 }], ['rocket', 2.8, 3, '', { styles: ['columns'], look: 'black' }],
+    ['cube', 3.6, 2, '', { ev: { oy: 5, ob: 5 }, with: 'grav', roof: 1, look: 'glow' }], ['saucer', 3.4, 2, '', { styles: ['pillars'], look: 'red' }], ['saucer', 2.4, 3, '', { styles: ['saws', 'sawtunnel'] }],
+    ['cube', 5.4, 1, '', { ev: { op: 4, oy: 5, ob: 4, plat: 3 }, with: 'grav', look: 'glow' }], ['cube', 3, 1, '', { auto: 'stairs', n: 4, look: 'dark' }],
+    ['saucer', 2, 0, '', { styles: ['saws'], ev: { orbs: 1 }, look: 'red' }], ['rocket', 2.4, 0, '', { styles: ['tube'], look: 'glow' }], ['rocket', 2, 0, 'mini', { styles: ['tube'] }], ['rocket', 2.4, 2, '', { styles: ['tube', 'teeth'], ev: { orbs: 1 } }], ['rocket', 1.2, 2, '', { styles: ['jaws'], straight: 1, look: 'black' }],
+    ['ball', 2.8, 2, 'mini', { swap: ['hexes', 'boxes'], ev: { orbs: 5 }, look: 'red' }], ['saucer', 2.7, 2, 'grav', { styles: ['pillars', 'columns'], ev: { orbs: 1 } }], ['wave', 3, 1, '', { styles: ['pillars', 'arrows'], look: 'black' }],
+    ['rocket', 3, 2, '', { styles: ['cave', 'steps'], ev: { orbs: 1 }, look: 'dark' }], ['cube', 3, 1, 'mini', { ev: { op: 4, oy: 4, ob: 3, pb: 3 }, with: 'grav', roof: 1, look: 'glow' }], ['rocket', 2.3, 1, '', { styles: ['pillars'], ev: { orbs: 1 }, look: 'red' }], ['rocket', 1.6, 2, 'mini', { styles: ['columns'], straight: 1 }], ['ball', 3.8, 2, '', { swap: ['towers', 'boxes', 'bumps'] }], ['cube', 1.5, 1, '', { ev: { oy: 5 }, look: 'black' }]
+  ]) },
+  { name: 'GRIEF', diff: 6, local: 1, rev: 2, seed: 151, song: 'horror', bg: '#1a0306', ground: '#080103', speed: 2, sections: demon([
+    ['wave', 2.3, 2, 'mini', { styles: ['triangles', 'tube'], intro: 1, look: 'black' }], ['wave', 1.6, 2, '', { styles: ['teeth', 'jaws'], zig: 'small' }], ['wave', 1.5, 2, 'mini', { styles: ['triangles'] }], ['rocket', 1.2, 2, '', { styles: ['jaws'], straight: 1, look: 'glow' }], ['wave', 2.4, 2, '', { styles: ['diamonds', 'triangles'], zig: 'cross' }], ['wave', 2.8, 3, '', { styles: ['diamonds', 'jaws'], zig: 'small' }], ['wave', 1.2, 2, 'mini', { styles: ['teeth'], zig: 'small' }], ['wave', 1.5, 2, '', { styles: ['triangles'], zig: 'cross' }], ['wave', 1.9, 2, 'mini', { styles: ['triangles', 'diamonds'] }], ['wave', 5.8, 3, '', { styles: ['jaws'], zig: 'small', look: 'red' }],
+    ['wave', 7, 2, 'mini', { styles: ['tube'], look: 'grey' }], ['wave', 6, 2, 'mini', { styles: ['tube', 'arrows'], look: 'black' }], ['wave', 5, 2, 'mini', { styles: ['tube'], look: 'dark' }], ['wave', 4.5, 2, 'mini', { styles: ['tube', 'diamonds'], zig: 'cross', look: 'glow' }],
+    ['cube', 3.2, 1, '', { ev: { op: 4, ob: 4, oy: 4 }, with: 'grav', roof: 1, look: 'dark' }], ['rocket', 2, 2, '', { styles: ['cave'] }],
+    ['wave', 4.2, 2, '', { styles: ['saws', 'arrows'], ev: { orbs: 1 }, look: 'glow' }], ['wave', 2, 2, 'mini', { styles: ['triangles', 'diamonds'], look: 'red' }], ['rocket', 3.6, 2, 'grav', { styles: ['saws', 'jaws'] }], ['cube', 1.6, 1, '', { ev: { ob: 0 }, look: 'dark' }],
+    ['wave', 3.4, 1, 'dual', { styles: ['tube', 'teeth'], look: 'black' }], ['rocket', 2.4, 1, 'dual', { styles: ['spikes', 'specks'] }], ['wave', 3, 2, 'mini', { styles: ['tube', 'triangles'], look: 'glow' }], ['wave', 2.2, 1, 'dual', { styles: ['arrows', 'tube'] }], ['rocket', 2.3, 2, '', { styles: ['cave', 'stalks'], look: 'black' }], ['wave', 2.3, 2, 'grav', { styles: ['tube'] }], ['saucer', 1.8, 1, '', { styles: ['saws', 'stalks'], ev: { orbs: 1 } }], ['wave', 2.4, 2, '', { styles: ['jaws'], zig: 'small', look: 'dark' }],
+    ['ball', 3, 2, '', { swap: ['spikes', 'teeth'], ev: { orbs: 5 }, look: 'black' }], ['rocket', 3.2, 2, '', { styles: ['saws', 'columns'], ev: { orbs: 1 }, look: 'grey' }], ['wave', 2, 2, '', { styles: ['specks'], zig: 'small' }], ['rocket', 1.2, 2, '', { styles: ['saws'], look: 'red' }], ['wave', 1.6, 2, '', { styles: ['diamonds'], look: 'grey' }],
+    ['cube', 6, 1, 'dual', { look: 'black' }], ['rocket', 3.2, 2, '', { styles: ['columns', 'jaws'], look: 'glow' }], ['wave', 2.3, 1, '', { styles: ['pillars', 'tube'] }], ['saucer', 4, 1, 'mini', { styles: ['pillars', 'saws'], ev: { orbs: 1 } }], ['cube', 2.4, 1, '', { ev: { oy: 4, ob: 4, op: 2 }, with: 'grav', roof: 1, look: 'black' }], ['ball', 2, 2, '', { swap: ['boxes', 'saws'], ev: { orbs: 3 } }], ['cube', 2, 1, '', { ev: { oy: 4, op: 2 } }], ['wave', 1.8, 2, '', { styles: ['triangles', 'saws'], look: 'glow' }], ['cube', 2.6, 1, 'dual', { look: 'black' }],
+    ['wave', 4.2, 2, 'mini', { styles: ['tube', 'teeth'], look: 'grey' }], ['rocket', 1.4, 2, '', { styles: ['stalks'], look: 'black' }], ['ball', 2, 1, 'mini', { swap: ['spikes', 'saws'], ev: { orbs: 3 }, look: 'red' }], ['wave', 1.4, 2, 'grav', { styles: ['saws', 'triangles'] }], ['cube', 2.5, 2, '', { ev: { od: 3, oy: 2, hill: 2 }, look: 'dark' }], ['rocket', 2, 2, '', { styles: ['jaws', 'pillars'], look: 'grey' }], ['wave', 4, 2, '', { styles: ['tube', 'arrows', 'triangles'] }], ['rocket', 1.5, 2, '', { styles: ['jaws'], straight: 1 }], ['wave', 2, 2, '', { styles: ['diamonds', 'tube'] }], ['saucer', 1.2, 1, '', { styles: ['pillars'] }],
+    ['ball', 2.7, 2, '', { swap: ['towers', 'boxes'], ev: { orbs: 4 }, look: 'dark' }], ['saucer', 2.3, 1, 'grav', { styles: ['stalks', 'pillars'], ev: { orbs: 1 }, look: 'glow' }], ['wave', 3.7, 2, '', { styles: ['tube', 'steps'], look: 'dark' }], ['rocket', 3.3, 2, 'mini', { styles: ['stalks', 'jaws'], look: 'glow' }], ['ball', 1.8, 1, '', { swap: ['towers'] }], ['rocket', 3.2, 2, '', { styles: ['cave', 'stalks'], look: 'dark' }], ['wave', 6.8, 2, 'mini', { styles: ['tube', 'teeth', 'diamonds'], look: 'black' }]
   ]) }
 ];
 LEVELS.forEach((L, i) => { if (L.local) return; for (const q of L.sections) if (q.mode === 'cube' || q.mode === 'robot') q.len = Math.round(q.len * 1.35); if (i > 1) for (const q of L.sections) { const m0 = q.mode; if (!q.intro && (m0 === 'cube' || m0 === 'robot' || m0 === 'ball' || m0 === 'spider')) q.ev = Object.assign({ hill: m0 === 'ball' || m0 === 'spider' ? 2 : 3 }, q.ev); } });
