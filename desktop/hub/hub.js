@@ -198,6 +198,13 @@
     if (r && r.error) toast(r.error, true); else if (r) { toast('Opening…'); setTimeout(() => page === 'projects' && go('projects'), 600); }
   }
 
+  /** play a template without making a project */
+  function playTemplate(t, b) {
+    if (!Fizz.Export || !Fizz.AppExport) { toast('Still loading, try again in a moment', true); return; }
+    if (b) b.disabled = true; toast('Opening ' + t.name + '…');
+    setTimeout(() => { try { Fizz.AppExport.play(t.build()); } catch (e) { console.error(e); toast('Could not open that game: ' + (e.message || e), true); } setTimeout(() => { if (b) b.disabled = false; }, 1200); }, 40);
+  }
+
   // New project window
   function newProject(preselect) {
     const T = templates(); if (!T.length) { toast('Templates are still loading…'); return; }
@@ -212,6 +219,8 @@
     const where = h('div', { class: 'path', text: dir, title: dir });
     let named = false; name.addEventListener('input', () => { named = true; });
     const create = h('button', { class: 'btn primary', onclick: go2 }, 'Create project');
+    // just play it: opens in its own window, nothing is saved to your projects
+    const tryIt = N && N.playGame ? h('button', { class: 'btn', title: 'Play this template in a new window. Nothing is saved to your projects.', onclick: () => playTemplate(sel, tryIt) }, '▶ Play in new window') : null;
     name.addEventListener('keydown', e => { if (e.key === 'Enter') go2(); });
     function pick(t) { sel = t; title.textContent = t.name; blurb.textContent = t.blurb || ''; prev.style.backgroundImage = ''; paintShot(prev, t.id); if (!named) name.value = 'My ' + t.name.replace(/^My /, ''); drawList(); }
     function drawCats() { catEl.innerHTML = ''; for (const c of cats) catEl.append(h('button', { class: c === cat ? 'on' : '', text: c, onclick: () => { cat = c; drawCats(); drawList(); } })); }
@@ -233,7 +242,7 @@
       h('div', { class: 'mid' }, catEl, listEl, h('div', { class: 'info' }, prev, title, blurb,
         h('label', { text: 'Project name' }), name,
         h('label', { text: 'Location' }), h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } }, where, h('button', { class: 'btn', onclick: async () => { const d = await N.pickFolder(); if (d) { dir = d; where.textContent = d; where.title = d; } } }, svg(I.folder))))),
-      h('div', { class: 'bot' }, h('button', { class: 'btn ghost', onclick: () => sc.remove(), text: 'Cancel' }), create)));
+      h('div', { class: 'bot' }, h('button', { class: 'btn ghost', onclick: () => sc.remove(), text: 'Cancel' }), h('div', { style: { flex: 1 } }), tryIt, create)));
     sc.addEventListener('mousedown', e => { if (e.target === sc) sc.remove(); });
     const esc = e => { if (e.key === 'Escape') { sc.remove(); removeEventListener('keydown', esc); } }; addEventListener('keydown', esc);
     $('#layer').append(sc);

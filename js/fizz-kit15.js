@@ -796,6 +796,10 @@ function FizzKit15Module(Fizz) {
     photo: ['say cheese 📸', 'nice pic!!', 'photography arc', 'make it a thumbnail', 'that angle tho 🔥', 'post it!!', 'the lighting 😍', 'use a filter'],
     monkey: ['the monkey is cooking 🐒', 'GO MONKEY GO', 'monkey speedrun', 'bro let the monkey play 😂', '🐒🐒🐒', 'monkey > streamer', 'monkey smarter than me', 'can the monkey beat it??', 'monkey diff', 'crouch jump!!'],
     spectate: ['spectator mode 👀', 'drone shot 🎥', 'cinematic 🔥', 'the camera work 😍', 'watch the monkey!!', 'switch camera'],
+    crash: ['NOOO', '💀💀💀', 'so close 😭', 'again again', 'that spike tho', 'skill issue 😂', 'F', 'unlucky', 'he clicked too early', 'run it back'],
+    dash: ['the timing 🔥', 'click click click', 'bro is locked in', 'this part is so hard', 'the wave part 😭', 'dont choke dont choke', 'he memorised it', 'fluke from 50?', 'the song is a banger', 'new best incoming', 'my hands are sweating', 'one more attempt'],
+    dashmenu: ['play final pulse!!', 'do a demon', 'what level next', 'try zig zag', 'change your icon', 'pick the hard one 😈'],
+    dashedit: ['bro is making a level 🔥', 'add more spikes', 'put a wave part', 'is it even possible 😂', 'verify it!!', 'add slopes'],
     reply: ['hi!!', 'HI %', 'we love you %', 'W %', '%!!! 👋', 'ok %', 'yes!!', 'lol true', 'agreed', 'no way 😂', 'chat he said hi'],
     tip: ['donated 5 coins: "do a flip"', 'donated 10 coins: "say hi to my mom"', 'donated 2 coins: "jump 10 times"', 'donated 50 coins: "W streamer"']
   };
@@ -860,6 +864,7 @@ function FizzKit15Module(Fizz) {
     if (rt && rt.k3 && rt.k3.spec && rt.k3.pilot) return 'spectate';
     if (rt && rt.paused && !rt.ended) return 'pause';
     const hub = document.getElementById('hub'); if ((hub && !hub.hidden && hub.offsetParent !== null) || /\/hub\//.test(location.pathname)) return 'hub';
+    if (!window.FizzStudio) return 'idle'; // a game in its own window: nobody is building anything here
     if (Date.now() - D.typed < 2500) return 'coding';
     return 'editor';
   };
@@ -925,7 +930,7 @@ function FizzKit15Module(Fizz) {
   };
   K.chatSay = function (rt, text, who) { const k = rt.k15; if (!k || !k.on) return; push(rt, { who: who ? L.toText(who) : rnd(NAMES), text: L.toText(text) }); };
   function say(rt, pool, rep) { const k = rt.k15; const t = rnd(POOL[pool] || POOL.idle); push(rt, { who: rnd(NAMES), text: vary(rep ? t.replace('%', rep) : t) }); k.lastPool = pool; }
-  function event(rt, kind, rep, n) { const k = rt.k15; if (!k || !k.on) return; if (rt.time - (k.lastEvt[kind] || -99) < (kind === 'chase' ? 6 : 3)) return; k.lastEvt[kind] = rt.time; k.burst = { pool: kind, rep, left: n || 3 + Math.floor(Math.random() * 4) }; k.viewers += kind === 'win' ? 300 : kind === 'chase' ? 40 : 8; if (k.face) k.face.textContent = { chase: '😱', caught: '😭', lose: '😭', win: '🤩', fall: '😵', item: '😮', jump: '😆', near: '🤔', msg: '😳' }[kind] || '😀'; }
+  function event(rt, kind, rep, n) { const k = rt.k15; if (!k || !k.on) return; if (rt.time - (k.lastEvt[kind] || -99) < (kind === 'chase' ? 6 : 3)) return; k.lastEvt[kind] = rt.time; k.burst = { pool: kind, rep, left: n || 3 + Math.floor(Math.random() * 4) }; k.viewers += kind === 'win' ? 300 : kind === 'chase' ? 40 : 8; if (k.face) k.face.textContent = { chase: '😱', caught: '😭', crash: '😵', lose: '😭', win: '🤩', fall: '😵', item: '😮', jump: '😆', near: '🤔', msg: '😳' }[kind] || '😀'; }
   K.liveEvent = (rt, kind, rep) => event(rt, kind, rep);
 
   K.hook('start', rt => {
@@ -940,12 +945,12 @@ function FizzKit15Module(Fizz) {
   });
   K.hook('dispose', rt => { if (rt.k15) K.live(rt, false); });
   K.hook('post', (rt, dt) => {
-    const k = rt.k15; if (!k || !k.on || !rt.player || rt.player.destroyed) return;
+    const k = rt.k15; if (!k || !k.on) return; // games without a player character (Pulse Dash, puzzles, menus) are games too
     if (k.dock) { D.gameTick = Date.now(); D.rt = rt; if (!D.el || !D.el.isConnected) { if (!D.active()) return; D.ensure(); } k.el = D.el; k.chat = D.chat; }
-    const pl = rt.player, c = pl.ctrl, p = rt.posOf(pl);
+    const pl = rt.player && !rt.player.destroyed ? rt.player : null, c = pl && pl.ctrl, p = pl && rt.posOf(pl);
     // what is the streamer doing?
     k.sense = (k.sense || 0) - dt;
-    if (k.sense <= 0) {
+    if (pl && k.sense <= 0) {
       k.sense = 0.5;
       const v = pl.body ? Math.hypot(pl.body.velocity.x, pl.body.velocity.z) : 0;
       k.stillT = v < 0.3 ? (k.stillT || 0) + 0.5 : 0;
@@ -986,7 +991,7 @@ function FizzKit15Module(Fizz) {
       else {
         // sometimes repeat what the game's objective says
         const obj = rt.objects.find(o => o.ui && /objective|goal/i.test(o.name || '') && o.uiEl);
-        if (obj && Math.random() < 0.08) { const t = (obj.uiEl.textContent || '').replace(/^[^a-zA-Z]+/, '').split(/[,.!:;]/)[0].toLowerCase().trim().slice(0, 34); if (t.length > 3) push(rt, { who: rnd(NAMES), text: rnd(POOL.hint).replace('%', t) }); else say(rt, 'idle'); } else say(rt, 'idle');
+        if (obj && Math.random() < 0.08) { const t = (obj.uiEl.textContent || '').replace(/^[^a-zA-Z]+/, '').split(/[,.!:;]/)[0].toLowerCase().trim().slice(0, 34); if (t.length > 3) push(rt, { who: rnd(NAMES), text: rnd(POOL.hint).replace('%', t) }); else say(rt, 'idle'); } else say(rt, rt.pulse && rt.pulse.root && rt.pulse.root.isConnected && Math.random() < 0.6 ? (rt.pulse.screen === 'editor' ? 'dashedit' : rt.pulse.screen === 'play' ? 'dash' : 'dashmenu') : 'idle');
         if (k.face && Math.random() < 0.2) k.face.textContent = rnd(['😀', '😄', '🙂', '😎', '🤪']);
       }
     }

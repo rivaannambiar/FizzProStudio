@@ -989,10 +989,10 @@ function FizzKit18Module(Fizz) {
       saveProgress(st.lv.id, st.pr);
     }
     if (rt.vm) rt.vm.broadcast('level lost');
-    st.dead = 0.0001;
+    st.dead = 0.0001; if (K.liveEvent) K.liveEvent(rt, 'crash');
   }
   function win(rt, st) {
-    st.won = true; playSfx(st, 'win', 0.8);
+    st.won = true; playSfx(st, 'win', 0.8); if (K.liveEvent) K.liveEvent(rt, 'win');
     const coins = [...st.run.coins];
     if (!st.test && !st.bot) {
       if (st.practice) st.pr.practice = 100;
