@@ -1423,7 +1423,7 @@ function FizzEngineModule(Fizz) {
         melody: [74, 0, 77, 0, 81, 0, 80, 0, 0, 0, 77, 0, 74, 0, 0, 0, 73, 0, 76, 0, 80, 0, 79, 0, 0, 0, 76, 0, 73, 0, 0, 0],
         bass: [38, 0, 0, 0, 0, 0, 0, 0, 37, 0, 0, 0, 0, 0, 0, 0, 36, 0, 0, 0, 0, 0, 0, 0, 37, 0, 0, 0, 0, 0, 0, 0] }
     },
-    playMusic(name, volume) {
+    playMusic(name, volume, at) { // at: how many seconds into the song to start (built-in songs)
       const c = this.ensure();
       if (!c) return;
       this.stopMusic();
@@ -1442,7 +1442,7 @@ function FizzEngineModule(Fizz) {
         return true;
       }
       const step = 60 / song.bpm / 2;
-      const m = this.music = { song, step, next: c.currentTime + 0.05, i: 0, timer: null, drones: [] };
+      const m = this.music = { song, step, next: c.currentTime + 0.05, i: Math.max(0, Math.round((+at || 0) / step)), timer: null, drones: [] };
       for (const f of song.drone || []) {
         const o = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain();
         o.type = 'sawtooth'; o.frequency.value = f; g.gain.value = 0.05;

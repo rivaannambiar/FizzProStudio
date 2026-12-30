@@ -483,12 +483,12 @@ function FizzKit18Module(Fizz) {
   const ACTIONS = { jump: 'Jump / click', checkpoint: 'Place checkpoint (practice)', uncheck: 'Remove checkpoint (practice)', restart: 'Restart', pause: 'Pause / back' };
   const keyName = c => ({ Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Enter: 'Enter', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', Backspace: 'Backspace', Tab: 'Tab' })[c] || c.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ');
   function shareCode(lv) {
-    const j = JSON.stringify({ n: lv.name, s: lv.song, b: lv.bg, g: lv.ground, m: lv.mode, v: lv.speed, mi: lv.mini ? 1 : 0, f: lv.flip ? 1 : 0, a: lv.author || '', d: encode(lv.objs) });
+    const j = JSON.stringify({ n: lv.name, s: lv.song, b: lv.bg, g: lv.ground, m: lv.mode, v: lv.speed, mi: lv.mini ? 1 : 0, f: lv.flip ? 1 : 0, a: lv.author || '', u: lv.music && lv.music.src !== 'file' ? cleanMusic(lv.music) || undefined : undefined, d: encode(lv.objs) });
     return 'PULSE1:' + btoa(unescape(encodeURIComponent(j)));
   }
   function readCode(code) {
     const m = /PULSE1:([A-Za-z0-9+/=]+)/.exec(String(code || '').replace(/\s+/g, '')); if (!m) return null;
-    try { const j = JSON.parse(decodeURIComponent(escape(atob(m[1])))); return { name: j.n || 'Shared level', song: j.s || 'chase', bg: j.b || '#2f6bff', ground: j.g || '#1d3fa8', mode: j.m || 'cube', speed: j.v === undefined ? 1 : j.v, mini: !!j.mi, flip: !!j.f, author: j.a || '', objs: decode(j.d) }; } catch (e) { return null; }
+    try { const j = JSON.parse(decodeURIComponent(escape(atob(m[1])))); return { name: j.n || 'Shared level', song: j.s || 'chase', bg: j.b || '#2f6bff', ground: j.g || '#1d3fa8', mode: j.m || 'cube', speed: j.v === undefined ? 1 : j.v, mini: !!j.mi, flip: !!j.f, author: j.a || '', music: cleanMusic(j.u) || undefined, objs: decode(j.d) }; } catch (e) { return null; }
   }
   PD.shareCode = shareCode; PD.readCode = readCode;
   const progress = id => store.get('p:' + id, { best: 0, practice: 0, done: false, coins: [], attempts: 0, jumps: 0 });
@@ -501,7 +501,89 @@ function FizzKit18Module(Fizz) {
    * ===================================================================== */
   const SONGS = () => (Fizz.Audio && Fizz.Audio.songs ? Object.keys(Fizz.Audio.songs) : ['chase', 'happy']);
   const playSfx = (st, n, v) => { if (!st.set.sfx) return; try { Fizz.Audio.play(n, v === undefined ? 0.6 : v); } catch (e) { /* */ } };
-  const music = (st, name) => { try { if (!name) { Fizz.Audio.stopMusic(); st.song = null; return; } Fizz.Audio.stopMusic(); if (st.set.music > 0) Fizz.Audio.playMusic(name, st.set.music); st.song = name; } catch (e) { /* */ } };
+  /* ---- your own music: a Newgrounds song, a link, a file from this computer, or a built-in song. With a start time, a delay, fades...
+   * mu = { src: 'song' | 'ng' | 'url' | 'file', song, id, url, key, name, start, delay, vol, fin, fout, loop, credit } */
+  const Files = {
+    db: null,
+    open() { return this.db ? Promise.resolve(this.db) : new Promise((ok, no) => { const q = indexedDB.open('pulsedash-songs', 1); q.onupgradeneeded = () => q.result.createObjectStore('songs'); q.onsuccess = () => ok(this.db = q.result); q.onerror = () => no(q.error); }); },
+    async put(key, blob) { const d = await this.open(); return new Promise((ok, no) => { const t = d.transaction('songs', 'readwrite'); t.objectStore('songs').put(blob, key); t.oncomplete = ok; t.onerror = () => no(t.error); }); },
+    async get(key) { const d = await this.open(); return new Promise((ok, no) => { const q = d.transaction('songs').objectStore('songs').get(key); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); }
+  };
+  /** "1:23.5" or "83.5" -> seconds */
+  const secs = v => { const m = /^\s*(?:(\d+):)?(\d*\.?\d+)\s*$/.exec(String(v === undefined ? '' : v)); return m ? (+m[1] || 0) * 60 + (+m[2]) : 0; };
+  /** a Newgrounds number or link -> the song's number */
+  const ngId = v => { const m = /audio\/(?:listen|download)\/(\d+)/.exec(v) || /ngfiles\.com\/\d+\/(\d+)_/.exec(v) || /^\s*#?(\d{1,9})\s*$/.exec(v); return m ? m[1] : ''; };
+  function cleanMusic(m) {
+    if (!m || typeof m !== 'object') return null; const n = (v, d, lo, hi) => clamp(isFinite(+v) && v !== '' && v !== null ? +v : d, lo, hi), o = { src: m.src, start: n(m.start, 0, 0, 36000), delay: n(m.delay, 0, 0, 600), vol: n(m.vol, 1, 0, 1), fin: n(m.fin, 0, 0, 60), fout: n(m.fout, 0, 0, 60), loop: m.loop !== false, credit: String(m.credit || '').slice(0, 90) };
+    if (m.src === 'ng') { o.id = ngId(String(m.id || '')); if (!o.id) return null; } else if (m.src === 'url') { o.url = String(m.url || '').trim(); if (!/^https:\/\//i.test(o.url)) return null; } else if (m.src === 'file') { o.key = String(m.key || ''); o.name = String(m.name || 'song').slice(0, 90); if (!o.key) return null; } else { o.src = 'song'; o.song = String(m.song || 'chase'); }
+    return o;
+  }
+  const musicOf = lv => cleanMusic(lv.music || store.get('music', {})[lv.id]);
+  const tunes = new Map();
+  /** -> an <audio> that is ready to play */
+  function loadTune(mu) {
+    const key = mu.src + ':' + (mu.id || mu.url || mu.key); if (tunes.has(key)) return tunes.get(key);
+    const job = (async () => {
+      let url = mu.src === 'ng' ? 'https://www.newgrounds.com/audio/download/' + mu.id : mu.url;
+      if (mu.src === 'file') { const b = await Files.get(mu.key); if (!b) throw new Error('That song file isn\'t on this computer. Pick it again in 🎵 Music.'); url = URL.createObjectURL(b); }
+      const el = new Audio(); el.preload = 'auto';
+      await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('The song took too long to load.')), 25000); el.addEventListener('loadedmetadata', () => { clearTimeout(t); ok(); }, { once: true }); el.addEventListener('error', () => { clearTimeout(t); no(new Error(mu.src === 'ng' ? 'Newgrounds didn\'t give us song ' + mu.id + '.' : 'That song couldn\'t be loaded.')); }, { once: true }); el.src = url; el.load(); });
+      return el;
+    })();
+    tunes.set(key, job); job.catch(() => tunes.delete(key)); return job;
+  }
+  PD.loadTune = loadTune; PD.cleanMusic = cleanMusic; PD.ngId = ngId; PD.secs = secs;
+  function stopTune(st) { const T = st.tune; st.tune = null; if (!T) return; if (T.el) try { T.el.pause(); } catch (e) { /* */ } if (T.on && !T.el) Fizz.Audio.stopMusic(); }
+  /** how many seconds it takes to get to x */
+  function timeTo(lvl, x) { const v = lvl.objs.filter(o => KINDS[o.k].speed !== undefined && o.x < x).sort((a, b) => a.x - b.x); let t = 0, at = 0, sp = SPEEDS[lvl.settings.speed === undefined ? 1 : lvl.settings.speed]; for (const o of v) { t += Math.max(0, o.x - at) / sp; at = Math.max(at, o.x); sp = SPEEDS[KINDS[o.k].speed]; } return t + Math.max(0, x - at) / sp; }
+  PD.timeTo = timeTo;
+  function startTune(st, mu, off, free) {
+    stopTune(st); Fizz.Audio.stopMusic(); const T = st.tune = { mu, off: off || 0, free, clock: 0, on: false, el: null, end: timeTo(st.lvl, st.lvl.len) }; st.song = null;
+    if (mu.src === 'song') return;
+    T.wait = true; loadTune(mu).then(el => { if (st.tune === T) { T.el = el; T.wait = false; } }).catch(e => { if (st.tune !== T) return; stopTune(st); st.badTune = JSON.stringify(mu); toast(st, '🎵 ' + (e.message || 'No music') + ' Playing a built-in song.', 3.5); music(st, st.lv.song || 'chase'); });
+  }
+  /** keeps the song in step with the level (runs every frame) */
+  function tickTune(st, dt) {
+    const T = st.tune; st.seen = performance.now(); if (!T || T.wait) return;
+    const mu = T.mu, live = st.screen === 'play' && st.run && !st.paused && (T.free || !st.dead); if (T.free && live) T.clock += dt; if (st.won) T.won = (T.won || 0) + dt;
+    const t = T.free ? T.clock : st.run ? st.run.t + T.off : 0, pos = t - mu.delay + (T.won || 0), el = T.el;
+    let v = st.set.music * mu.vol; if (mu.fin) v *= clamp(pos / mu.fin, 0, 1); if (mu.fout && !T.free) v *= clamp((T.end - t) / mu.fout, 0, 1); if (T.won) v *= clamp(1 - T.won / 2.5, 0, 1);
+    if (!live || pos < 0 || v <= 0.001) { if (T.on) { T.on = false; if (el) el.pause(); else Fizz.Audio.stopMusic(); } return; }
+    if (!el) { if (!T.on) { T.on = true; Fizz.Audio.playMusic(mu.song, v, mu.start + pos); } else if (Fizz.Audio.musicGain) Fizz.Audio.musicGain.gain.value = 0.35 * v; return; }
+    const len = isFinite(el.duration) ? el.duration : 0; let want = mu.start + pos; if (len && want >= len) { if (!mu.loop) { if (T.on) { T.on = false; el.pause(); } return; } want %= len; }
+    el.volume = clamp(v * 0.75, 0, 1);
+    if (!T.on || el.paused) { T.on = true; el.currentTime = want; const pr = el.play(); if (pr) pr.catch(() => {}); T.sync = 0; }
+    else if ((T.sync = (T.sync || 0) + dt) > 1) { T.sync = 0; if (Math.abs(el.currentTime - want) > 0.12) el.currentTime = want; }
+  }
+  /** the 🎵 window */
+  function musicWindow(st, lv, save) {
+    const now = musicOf(lv) || { src: 'song', song: lv.song || 'chase', start: 0, delay: 0, vol: 1, fin: 0, fout: 0, loop: true, credit: '' }, box = mk('div');
+    const row = (label, ...el) => { const r = mk('div', 'pd-row'); r.append(mk('span', '', label), ...el); box.append(r); return r; }, text = (v, ph) => { const i = mk('input'); i.type = 'text'; i.value = v || ''; i.placeholder = ph || ''; i.style.width = '250px'; return i; };
+    const src = mk('select'); for (const [v, t] of [['ng', '🟧 Newgrounds song'], ['file', '📁 A song file on this computer'], ['url', '🔗 A link to a song (https)'], ['song', '🎹 A built-in Fizz song']]) src.append(new Option(t, v)); src.value = now.src; row('Song from', src);
+    const ng = text(now.id, 'Song number or link, like 803223'), rNg = row('Newgrounds song', ng), ngHelp = mk('div', 'pd-sub'); ngHelp.style.margin = '6px 0';
+    const link = (t, f) => { const b = btn(t, () => { const u = f(); if (u) window.open(u, '_blank', 'noopener'); }); return b; }; ngHelp.append(link('🔎 Find songs', () => 'https://www.newgrounds.com/audio'), ' ', link('🎧 Open this song\'s page', () => ngId(ng.value) ? 'https://www.newgrounds.com/audio/listen/' + ngId(ng.value) : (say('Type the song\'s number first.'), ''))); box.append(ngHelp);
+    const url = text(now.url, 'https://…/song.mp3'), rUrl = row('Link', url);
+    let file = now.src === 'file' ? { key: now.key, name: now.name } : null; const pickF = mk('input'); pickF.type = 'file'; pickF.accept = 'audio/*,.mp3,.ogg,.wav,.m4a'; pickF.style.display = 'none'; const fb = btn(file ? '🎵 ' + file.name : 'Pick a song…', () => pickF.click()), rFile = row('Song file', fb, pickF);
+    pickF.addEventListener('change', async () => { const f = pickF.files[0]; if (!f) return; if (f.size > 40e6) return say('That file is too big (40 MB is the most).'); try { const key = 'f' + Date.now().toString(36); await Files.put(key, f); file = { key, name: f.name }; fb.textContent = '🎵 ' + f.name; say('Got it!'); } catch (e) { say('Couldn\'t save that file: ' + (e.message || e)); } });
+    const song = mk('select'); for (const s of SONGS()) song.append(new Option(s, s)); song.value = now.song || lv.song || 'chase'; const rSong = row('Built-in song', song);
+    const small = (v, ph) => { const i = text(String(v || 0), ph); i.style.width = '80px'; return i; }, start = small(now.start), delay = small(now.delay), fin = small(now.fin), fout = small(now.fout);
+    row('⏩ Start the song at (like 45 or 1:23)', start); row('⏳ Wait before the music starts (seconds)', delay); row('Fade in (seconds)', fin); row('Fade out at the end (seconds)', fout);
+    const vol = mk('input'); vol.type = 'range'; vol.min = 0; vol.max = 1; vol.step = 0.05; vol.value = now.vol; row('Volume', vol); const loop = mk('input'); loop.type = 'checkbox'; loop.checked = now.loop !== false; row('Loop if the song is too short', loop);
+    const credit = text(now.credit, 'Song name by Artist'); row('Credit (shown when you play)', credit);
+    const msg = mk('div', 'pd-sub'); msg.style.cssText = 'margin:8px 0;min-height:18px;color:#ffd23f'; const say = t => { msg.textContent = t; };
+    const read = () => cleanMusic({ src: src.value, id: ng.value, url: url.value, key: file && file.key, name: file && file.name, song: song.value, start: secs(start.value), delay: secs(delay.value), fin: secs(fin.value), fout: secs(fout.value), vol: +vol.value, loop: loop.checked, credit: credit.value });
+    const show = () => { for (const [r, k] of [[rNg, 'ng'], [ngHelp, 'ng'], [rUrl, 'url'], [rFile, 'file'], [rSong, 'song']]) r.style.display = src.value === k ? '' : 'none'; }; src.addEventListener('change', show); show();
+    let test = null; const stop = () => { if (!test) return; clearTimeout(test.t); if (test.el) test.el.pause(); else Fizz.Audio.stopMusic(); test = null; pv.textContent = '▶ Listen'; };
+    const pv = btn('▶ Listen', async () => { if (test) return stop(); const mu = read(); if (!mu) return say(src.value === 'ng' ? 'Type a Newgrounds song number, or paste its link.' : src.value === 'file' ? 'Pick a song file first.' : 'That link needs to start with https://'); const me = test = {}; pv.textContent = '⏹ Stop'; music(st, null); say('Loading…');
+      try { if (mu.src === 'song') Fizz.Audio.playMusic(mu.song, st.set.music * mu.vol, mu.start); else { const el = await loadTune(mu); if (test !== me) return; me.el = el; if (isFinite(el.duration) && mu.start >= el.duration) { stop(); return say('The song is only ' + Math.floor(el.duration) + ' seconds long, so the start time is too late.'); } el.volume = clamp(st.set.music * mu.vol * 0.75, 0, 1); el.currentTime = mu.start; await el.play(); } if (test !== me) return; say(me.el && isFinite(me.el.duration) ? '✅ It works! The song is ' + Math.floor(me.el.duration / 60) + ':' + String(Math.floor(me.el.duration % 60)).padStart(2, '0') + ' long.' : '✅ Playing!'); me.t = setTimeout(stop, 15000); }
+      catch (e) { if (test === me) stop(); say('😕 ' + (e.message || e) + (mu.src === 'ng' ? ' The artist may not allow it. If the song\'s page has a Download button, download it there and choose "A song file on this computer".' : '')); } });
+    const pr = mk('div', 'pd-center'); pr.append(pv); box.append(pr, msg);
+    const bs = [['Cancel', cl => { stop(); cl(); }]]; if (!lv.objs || lv.builtin || lv.featured) bs.push(['↺ Normal music', cl => { stop(); save(null); cl(); }]); bs.push(['💾 Save', cl => { const mu = read(); if (!mu) return say(src.value === 'ng' ? 'Type a Newgrounds song number, or paste its link.' : src.value === 'file' ? 'Pick a song file first.' : 'That link needs to start with https://'); stop(); save(mu); cl(); }, 'go']);
+    modal(st, '🎵 Music: ' + lv.name, box, bs);
+  }
+  /** changes the music of a ready-made level (only on this computer) */
+  const setMusic = (id, mu) => { const all = store.get('music', {}); if (mu) all[id] = mu; else delete all[id]; store.set('music', all); };
+  const music = (st, name) => { stopTune(st); try { if (!name) { Fizz.Audio.stopMusic(); st.song = null; return; } Fizz.Audio.stopMusic(); if (st.set.music > 0) Fizz.Audio.playMusic(name, st.set.music); st.song = name; } catch (e) { /* */ } };
   function shade(hex, k) { const n = parseInt(String(hex).replace('#', '').padEnd(6, '0').slice(0, 6), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; if (k < 0) { r *= 1 + k; g *= 1 + k; b *= 1 + k; } else { r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; } return 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')'; }
   /** view: { x0, y0 (bottom left in blocks), px (pixels per block), w, h (pixels), mirror } */
   const sx = (v, x) => { const X = (x - v.x0) * v.px; return v.mirror ? v.w - X : X; };
@@ -794,6 +876,8 @@ function FizzKit18Module(Fizz) {
     on(st.cv, 'pointermove', e => { if (st.screen === 'editor') edMove(rt, st, e); });
     on(st.cv, 'wheel', e => { if (st.screen === 'editor') { e.preventDefault(); edWheel(st, e); } }, { passive: false });
     on(st.cv, 'contextmenu', e => e.preventDefault());
+    // when the whole game is paused no frames come in: then your song waits too
+    const nap = setInterval(() => { const T = st.tune; if (T && T.on && performance.now() - (st.seen || 0) > 400) { T.on = false; if (T.el) T.el.pause(); else Fizz.Audio.stopMusic(); } }, 200); st.off.push(() => { clearInterval(nap); stopTune(st); });
     st.levels = () => {
       const out = BUILTIN.map(builtinLevel);
       String(c.extra || '').split(/\n+/).forEach((line, i) => { const l = readCode(line); if (l) out.push(Object.assign(l, { id: 'x:' + i + ':' + l.name, featured: true, diff: 0 })); });
@@ -860,7 +944,7 @@ function FizzKit18Module(Fizz) {
     st.screen = 'levels'; clearLayer(st);
     header(rt, st, 'Levels', () => showMenu(rt, st));
     const list = mk('div', 'pd-list');
-    for (const lv of st.levels()) list.append(levelCard(rt, st, lv, [btn('▶ Play', () => startPlay(rt, st, lv), 'go'), btn('🛟 Practice', () => startPlay(rt, st, lv, { practice: true }))]));
+    for (const lv of st.levels()) list.append(levelCard(rt, st, lv, [btn('▶ Play', () => startPlay(rt, st, lv), 'go'), btn('🛟 Practice', () => startPlay(rt, st, lv, { practice: true })), btn('🎵', () => musicWindow(st, lv, mu => { setMusic(lv.id, mu); toast(st, mu ? '🎵 New music for ' + lv.name : 'Back to the normal music'); }))]));
     st.layer.append(list);
   }
   function showMine(rt, st) {
@@ -885,7 +969,7 @@ function FizzKit18Module(Fizz) {
     }
     st.layer.append(list);
   }
-  const toSaved = lv => ({ id: lv.id, name: lv.name, song: lv.song, bg: lv.bg, ground: lv.ground, mode: lv.mode, speed: lv.speed, mini: !!lv.mini, flip: !!lv.flip, author: lv.author || '', look: lv.look, data: encode(lv.objs) });
+  const toSaved = lv => ({ id: lv.id, name: lv.name, song: lv.song, bg: lv.bg, ground: lv.ground, mode: lv.mode, speed: lv.speed, mini: !!lv.mini, flip: !!lv.flip, author: lv.author || '', look: lv.look, music: lv.music || undefined, data: encode(lv.objs) });
   const fromSaved = sv => Object.assign({}, sv, { objs: decode(sv.data), diff: 0 });
   function showSettings(rt, st, back) {
     st.screen = 'settings'; clearLayer(st);
@@ -958,7 +1042,9 @@ function FizzKit18Module(Fizz) {
     st.runStartX = st.run.ps[0].x; st.lastCpT = st.run.t;
     st.camY = null; st.botPrev = false; if (st.bot) st.bot.n = 0;
     const song = st.lv.song || 'chase';
-    if (!st.practice) music(st, song); else if (fresh) music(st, st.set.practiceMusic ? song : null);
+    let mu = musicOf(st.lv); if (fresh) st.badTune = null; if (mu && st.badTune === JSON.stringify(mu)) mu = null; // didn't load: use the built-in song until you start again
+    if (mu) { if (!st.practice) { const T = st.tune, off = timeTo(st.lvl, st.runStartX); if (T && !T.free && !fresh) { T.off = off; T.won = 0; } else startTune(st, mu, off, false); } else if (fresh) { if (st.set.practiceMusic) startTune(st, mu, 0, true); else music(st, null); } if (fresh && mu.credit) toast(st, '🎵 ' + mu.credit, 3); }
+    else if (!st.practice) music(st, song); else if (fresh) music(st, st.set.practiceMusic ? song : null);
   }
   /** Can you still get through the next second from here? (so practice never puts you somewhere you always die) */
   function safeCp(st, run) {
@@ -1023,7 +1109,7 @@ function FizzKit18Module(Fizz) {
     catch (e) { console.error(e); if ((st.oops = (st.oops || 0) + 1) > 5) throw e; st.paused = false; st.modalEl = st.pauseM = null; st.cv.width = 1; for (const m of [...st.root.children]) if (m !== st.cv && m !== st.layer) m.remove(); showMenu(rt, st); }
   }
   function frame(rt, c, st, dt) {
-    st.time += dt;
+    st.time += dt; tickTune(st, dt);
     const W = st.root.clientWidth || 800, H = st.root.clientHeight || 450, dpr = Math.min(2, window.devicePixelRatio || 1);
     if (st.cv.width !== Math.round(W * dpr) || st.cv.height !== Math.round(H * dpr)) { st.cv.width = Math.round(W * dpr); st.cv.height = Math.round(H * dpr); }
     const g = st.g; g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1268,6 +1354,7 @@ function FizzKit18Module(Fizz) {
     const row = (label, input) => { const r = mk('div', 'pd-row'); r.append(mk('span', '', label), input); box.append(r); return input; };
     const name = row('Name', mk('input')); name.type = 'text'; name.value = lv.name;
     const song = row('Song', mk('select')); for (const s of SONGS()) song.append(new Option(s, s)); song.value = lv.song || 'chase';
+    let mu = lv.music || null; const mb = btn(mu ? '🎵 Change my music…' : '🎵 Newgrounds / my own music…', () => musicWindow(st, Object.assign({}, lv, { music: mu, song: song.value }), m => { mu = m; if (m && m.src === 'song') song.value = m.song; mb.textContent = '🎵 Change my music…'; })), clr = btn('✖', () => { mu = null; mb.textContent = '🎵 Newgrounds / my own music…'; }); clr.title = 'Use the built-in song'; const mr = row('Your own music', mb); mr.parentNode.append(clr);
     const mode = row('Start as', mk('select')); MODES.forEach(m => mode.append(new Option(MODE_NAMES[m], m))); mode.value = lv.mode || 'cube';
     const speed = row('Start speed', mk('select')); SPEED_NAMES.forEach((n, i) => speed.append(new Option(n, i))); speed.value = lv.speed === undefined ? 1 : lv.speed;
     const flip = row('Start upside down', mk('input')); flip.type = 'checkbox'; flip.checked = !!lv.flip;
@@ -1275,7 +1362,7 @@ function FizzKit18Module(Fizz) {
     const bg = row('Background colour', mk('input')); bg.type = 'color'; bg.value = lv.bg || '#2f6bff';
     const gr = row('Ground colour', mk('input')); gr.type = 'color'; gr.value = lv.ground || '#1d3fa8';
     const au = row('Made by', mk('input')); au.type = 'text'; au.value = lv.author || '';
-    modal(st, '⚙ Level settings', box, [['Cancel', cl => cl()], ['OK', cl => { lv.name = name.value || 'My Level'; lv.song = song.value; lv.mode = mode.value; lv.speed = +speed.value; lv.flip = flip.checked; lv.mini = mini.checked; lv.bg = bg.value; lv.ground = gr.value; lv.author = au.value; ed.dirty = true; cl(); }, 'go']]);
+    modal(st, '⚙ Level settings', box, [['Cancel', cl => cl()], ['OK', cl => { lv.name = name.value || 'My Level'; lv.song = song.value; if (mu && mu.src === 'song') mu.song = song.value; lv.music = mu; lv.mode = mode.value; lv.speed = +speed.value; lv.flip = flip.checked; lv.mini = mini.checked; lv.bg = bg.value; lv.ground = gr.value; lv.author = au.value; ed.dirty = true; cl(); }, 'go']]);
   }
   function edHelp(st) {
     const b = mk('div', 'pd-sub'); b.style.textAlign = 'left';
