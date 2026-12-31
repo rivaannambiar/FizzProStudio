@@ -1441,7 +1441,7 @@ function FizzKit18Module(Fizz) {
         const X = r2(x), Y = r2(bottom); out.push(k ? { k: Math.abs(k) === 2 ? '/s' : '/', x: X, y: Y, r: (side < 0 ? 0 : 2) + (k > 0 ? 0 : 1), a: 0 } : { k: 'B', x: X, y: Y, r: 0, a: 0 });
         if (o.d && k) for (let i = 0; i < n; i++) out.push({ k: 'D', x: X, y: r2(Y + i), r: 0, a: 0 });
         const col = Math.round(x * 4), old = done.get(col); if (old !== undefined && Math.abs(old - Y) < 0.5) return; done.set(col, Y);
-        for (let i = 1; i <= o.fill; i++) { const y2 = side < 0 ? Y - i : Y + n - 1 + i; if (side < 0 ? y2 + 1 <= F + 0.02 : y2 >= C - 0.02) break; out.push({ k: 'B', x: X, y: r2(y2), r: 0, a: 0 }); }
+        for (let i = 1; i <= o.fill; i++) { const y2 = side < 0 ? Y - i : Y + n - 1 + i; if (side < 0 ? y2 + 1 <= F + 0.02 : y2 >= C - 0.02) break; out.push({ k: 'B', x: X, y: r2(i > 1 ? clamp(y2, F, C - 1) : y2), r: 0, a: 0 }); }
       };
       segs.forEach((q, i) => {
         const k = q.k, A = q.a[0], B = q.b[0], L = B - A, y0 = q.a[1] + side * G, y1 = q.b[1] + side * G, prev = segs[i - 1], next = segs[i + 1];
