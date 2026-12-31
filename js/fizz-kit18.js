@@ -53,6 +53,7 @@ function FizzKit18Module(Fizz) {
     '/': { cat: 'Blocks', name: 'Slope', slope: [1, 1] },
     '/g': { cat: 'Blocks', name: 'Gentle slope (2 long)', slope: [2, 1] },
     '/s': { cat: 'Blocks', name: 'Steep slope (2 tall)', slope: [1, 2] },
+    D: { cat: 'Blocks', name: 'D-block (put it on a slope: the wave can slide on it)', col: '#5ff7d2' },
     '^': { cat: 'Spikes', name: 'Spike', hazard: true },
     s: { cat: 'Spikes', name: 'Small spike', hazard: true },
     w: { cat: 'Spikes', name: 'Saw', hazard: true },
@@ -110,7 +111,7 @@ function FizzKit18Module(Fizz) {
     let len = 20, coin = 0;
     for (const o of objs) {
       const d = KINDS[o.k];
-      if (o.k === 'sp') continue;
+      if (o.k === 'sp' || o.k === 'D') continue;
       len = Math.max(len, o.x + 1);
       if (o.k === 'c') o.coin = coin++;
       // hitbox [x0, y0, x1, y1] for blocks, spikes, pads and portals
@@ -126,9 +127,11 @@ function FizzKit18Module(Fizz) {
       else if (d.orb || o.k === 'c') { o.cx = o.x + 0.5; o.cy = o.y + 0.5; }
       if (o.g && o.box) tiltBox(o);
     }
+    // D-blocks: every slope (or tilted block) that one touches lets the wave slide
+    for (const q of objs) if (q.k === 'D') for (const o of objs) if (o.box && (KINDS[o.k].slope || o.poly && KINDS[o.k].solid) && q.x + 0.05 < o.box[2] && q.x + 0.95 > o.box[0] && q.y + 0.05 < o.box[3] && q.y + 0.95 > o.box[1]) o.slide = true;
     const cols = new Map(), W = 4;
     for (const o of objs) {
-      if (o.k === 'sp') continue;
+      if (o.k === 'sp' || o.k === 'D') continue;
       const x0 = Math.floor((o.box ? o.box[0] : o.x - 1) / W), x1 = Math.floor((o.box ? o.box[2] : o.x + 2) / W);
       for (let b = x0; b <= x1; b++) { if (!cols.has(b)) cols.set(b, []); cols.get(b).push(o); }
     }
@@ -257,7 +260,7 @@ function FizzKit18Module(Fizz) {
     if (p.mode === 'cube') { if (!p.grounded) p.rot += (p.flip ? 1 : -1) * DT * 7.2; else p.rot = Math.round(p.rot / (Math.PI / 2)) * (Math.PI / 2); p.tilt = p.slopeV ? Math.atan(p.slopeV / sp) : 0; }
     else if (p.mode === 'ball') p.rot += (p.flip ? 1 : -1) * DT * sp * 1.4;
     else if (p.mode === 'rocket') p.rot = Math.atan2(p.vy, sp) * 0.6;
-    else if (p.mode === 'wave') { const to = p.y === py ? 0 : Math.atan2(p.vy, sp); if (Math.abs(p.rot) > 1.2) p.rot = to; p.rot += (to - p.rot) * 0.11; } // points where it goes, turns quickly but not in one jump, and lies flat while it slides
+    else if (p.mode === 'wave') { const to = Math.atan2(clamp((p.y - py) / DT, -Math.abs(p.vy), Math.abs(p.vy)), sp); if (Math.abs(p.rot) > 1.2) p.rot = to; p.rot += (to - p.rot) * 0.11; } // points where it goes, turns quickly but not in one jump, and lies flat while it slides
     else p.rot = 0;
   }
   /* Slopes. The turn says where the solid corner is: 0 = goes up (solid underneath), 1 = goes down (solid underneath),
@@ -287,10 +290,31 @@ function FizzKit18Module(Fizz) {
     }
     return landed;
   }
-  /** The wave crashes into anything solid (only the floor and ceiling of its corridor are safe). */
-  function waveCrash(p, near, s) {
-    const h = s * 0.34, cx = p.x + s / 2, cy = p.y + s / 2;
-    for (const o of near) { const kd = KINDS[o.k]; if (!kd.solid && !kd.slope) continue; const b = o.box; if (cx + h <= b[0] || cx - h >= b[2] || cy + h <= b[1] || cy - h >= b[3]) continue; if (o.poly) { if (polyHit(o.poly, cx - h, cy - h, cx + h, cy + h)) return true; continue; } if (kd.solid) return true; const R = h * Math.sqrt(1 + (kd.slope[1] / kd.slope[0]) ** 2), sf = slopeY(o, cx); if (under(o) ? cy - R < sf : cy + R > sf) return true; }
+  /** The wave may slide along the top or underside of blocks, but hitting one from the front is a crash.
+   * Slopes always crash it, except slopes with a D-block on them: it slides along those too. */
+  function waveCrash(p, near, s, px, py) {
+    const h = s * 0.34, half = s / 2, cx = p.x + half, qx = px + half, qy = py + half; let cy = p.y + half, by = 0, ramp = 0;
+    const touch = o => { const b = o.box; return !(cx + h <= b[0] || cx - h >= b[2] || cy + h <= b[1] || cy - h >= b[3]); };
+    // where the middle of the wave has to be to just touch the slanted side at x
+    const rest = (o, up, x) => { const b = o.box; let f, R; if (o.poly) { const l = lineAt(o, up, x); if (!l) return null; f = l[0]; R = h * (1 + Math.abs(l[1])); } else { const k = KINDS[o.k].slope; f = slopeY(o, x); R = h * Math.sqrt(1 + (k[1] / k[0]) ** 2); } return up ? Math.min(f + R, b[3] + h) : Math.max(f - R, b[1] - h); };
+    for (const o of near) {
+      const kd = KINDS[o.k]; if (!kd.slope && !(o.poly && kd.solid)) continue; const b = o.box;
+      let up = under(o); if (o.poly) { const m = clamp(qx, b[0], b[2]), t = lineAt(o, true, m), u = lineAt(o, false, m); up = !t ? false : !u ? true : qy >= (t[0] + u[0]) / 2; }
+      if (o.slide && cx + h + 0.03 > b[0] && cx - h - 0.03 < b[2]) { const at = rest(o, up, cx); if (at !== null && (up ? cy - at : at - cy) < 0.25 && (up ? cy - at : at - cy) > -0.2 - 4 * SPEEDS[p.speed] * DT) ramp = up ? 1 : -1; }
+      if (!touch(o)) continue;
+      if (o.poly ? !polyHit(o.poly, cx - h, cy - h, cx + h, cy + h) : (() => { const k = kd.slope, R = h * Math.sqrt(1 + (k[1] / k[0]) ** 2), f = slopeY(o, cx); return up ? cy - R >= f : cy + R <= f; })()) continue;
+      if (!o.slide) return true;
+      if (!o.poly && (up ? qy + h <= b[1] + 1e-6 : qy - h >= b[3] - 1e-6)) { cy = up ? b[1] - h : b[3] + h; by |= up ? 2 : 1; continue; } // its flat side
+      const at = rest(o, up, cx), was = rest(o, up, qx); if (at === null || (up ? qy < was - 0.15 : qy > was + 0.15)) return true; // its tall side
+      cy = up ? Math.max(cy, at) : Math.min(cy, at); by |= up ? 1 : 2;
+    }
+    for (const o of near) {
+      if (!KINDS[o.k].solid || o.poly || !touch(o)) continue; const b = o.box;
+      if (qy - h >= b[3] - 1e-6) { cy = Math.max(cy, b[3] + h); by |= 1; } else if (qy + h <= b[1] + 1e-6) { cy = Math.min(cy, b[1] - h); by |= 2; }
+      else if (ramp > 0 && b[3] - (cy - h) < 0.2 + 2 * SPEEDS[p.speed] * DT || ramp < 0 && cy + h - b[1] < 0.2 + 2 * SPEEDS[p.speed] * DT) continue; // the block right behind the slope you are sliding on
+      else return true;
+    }
+    if (by === 3) return true; if (by) p.y = cy - half;
     return false;
   }
   function overlaps(a0, a1, b0, b1) { return a0 < b1 && a1 > b0; }
@@ -300,7 +324,7 @@ function FizzKit18Module(Fizz) {
     let landed = false; const wasGrounded = p.grounded, wasSlope = p.slopeV;
     const near = lvl.near(p.x - 1, p.x + s + 1);
     if (p.mode === 'wave') {
-      if (waveCrash(p, near, s)) { p.dead = 'wall'; return; }
+      if (waveCrash(p, near, s, px, py)) { p.dead = 'wall'; return; }
       if (p.y <= p.floor) p.y = p.floor; if (p.ceil !== null && p.y + s >= p.ceil) p.y = p.ceil - s; p.grounded = false; return;
     }
     // blocks
@@ -657,7 +681,7 @@ function FizzKit18Module(Fizz) {
     const used = opts.used, got = opts.coinsGot;
     for (const o of list) {
       if (o.x < x0 - 2 || o.x > x1) continue;
-      if (o.k === 'sp' && !opts.editor) continue;
+      if ((o.k === 'sp' || o.k === 'D') && !opts.editor) continue;
       drawObj(g, v, o, t, { used: used && used.has(o.id), collected: o.k === 'c' && got && got.has(o.coin), editor: opts.editor, sel: opts.sel && opts.sel.has(o) });
     }
   }
@@ -715,6 +739,9 @@ function FizzKit18Module(Fizz) {
       g.globalAlpha = f.collected ? 0.35 : 1; const b = Math.sin(t * 3 + o.x) * s * 0.06;
       g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(0, b, s * 0.4, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#a8740a'; g.lineWidth = lw; g.stroke();
       g.fillStyle = '#fff6c0'; g.font = `900 ${s * 0.45}px Nunito,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', 0, b + 1);
+    } else if (o.k === 'D') {
+      g.fillStyle = '#5ff7d226'; g.fillRect(-s * 0.46, -s * 0.46, s * 0.92, s * 0.92); g.strokeStyle = '#5ff7d2'; g.lineWidth = lw; g.setLineDash([s * 0.12, s * 0.08]); g.strokeRect(-s * 0.46, -s * 0.46, s * 0.92, s * 0.92); g.setLineDash([]);
+      g.fillStyle = '#5ff7d2'; g.strokeStyle = '#08302a'; g.lineWidth = lw * 1.4; g.font = `900 ${s * 0.55}px Nunito,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText('D', 0, 1); g.fillText('D', 0, 1);
     } else if (o.k === 'sp') {
       g.strokeStyle = '#4dff6a'; g.lineWidth = lw * 1.5; g.setLineDash([s * 0.15, s * 0.1]); g.strokeRect(-s * 0.45, -s * 0.45, s * 0.9, s * 0.9); g.setLineDash([]);
       g.fillStyle = '#4dff6a'; g.font = `900 ${s * 0.3}px Nunito,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('START', 0, 0);
@@ -1265,7 +1292,7 @@ function FizzKit18Module(Fizz) {
       if (ed.tool === 'build') { props.append(mk('span', '', 'Placing: ' + KINDS[ed.kind].name + '  ·  turn: ' + (KINDS[ed.kind].slope ? ['◢ up', '◣ down', '◤ up, on the ceiling', '◥ down, on the ceiling'] : ['up', 'right', 'down', 'left'])[ed.rot] + ' (R, or Shift+R for 15°)  ·  right-drag or wheel to move around, Ctrl+wheel to zoom')); return; }
       if (!sel.length) { props.append(mk('span', '', ed.tool === 'edit' ? 'Click something to pick it, drag a box to pick many. Arrows move, R turns, Ctrl+C / Ctrl+V copy, Delete removes.' : 'Click or drag over things to remove them.')); return; }
       props.append(mk('span', '', sel.length + ' picked'));
-      props.append(btn('⟳ Turn (R)', () => edTurn(st, 1)), ...(sel.length > 1 ? [btn('🔄 Turn all together', () => edTogether(st, 90)), btn('🔄 15°', () => edTogether(st, 15))] : []), btn('⇆ Flip', () => edFlip(st)), btn('⧉ Copy (Ctrl+D)', () => edDup(st)), btn('🗑 (Del)', () => edDelSel(st), 'warn'));
+      props.append(btn('⟳ Turn (R)', () => edTurn(st, 1)), ...(sel.length > 1 ? [btn('🔄 Turn all together', () => edTogether(st, 90)), btn('🔄 15°', () => edTogether(st, 15))] : []), btn('⇆ Flip', () => edFlip(st)), ...(sel.some(o => KINDS[o.k].slope) ? [btn('Ⓓ Add D-blocks', () => edDs(st))] : []), btn('⧉ Copy (Ctrl+D)', () => edDup(st)), btn('🗑 (Del)', () => edDelSel(st), 'warn'));
       if (sel.length === 1) {
         const o = sel[0], kd = KINDS[o.k];
         if (kd.portal && o.k !== 'tp' || o.k === 'ot' || o.k === 'tp') { const lab = o.k === 'ot' || o.k === 'tp' ? 'Move by (blocks, − is down)' : 'Make taller by'; const i = mk('input'); i.type = 'number'; i.step = 1; i.value = o.a || 0; i.style.width = '56px'; i.addEventListener('change', () => { edDo(st); o.a = +i.value || 0; }); props.append(mk('span', '', lab), i); }
@@ -1304,9 +1331,15 @@ function FizzKit18Module(Fizz) {
   const DASH = o => o.k === 'od' || o.k === 'oD', corner = o => !!KINDS[o.k].slope || DASH(o); // these have their own four turns, "g" comes on top
   const own = o => corner(o) || !!KINDS[o.k].portal || !!KINDS[o.k].orb || o.k === 'c' || o.k === 'w' || o.k === 'q';
   function angleOf(o) { return own(o) && !(corner(o)) ? mod360((o.r || 0) * 90 + (o.g || 0)) : corner(o) ? o.g || 0 : mod360((o.r || 0) * 90 + (o.g || 0)); }
-  function setAngle(o, v) { if (o.k === 'sp') return; v = mod360(v); if (corner(o)) o.g = v; else if (own(o)) { o.r = 0; o.g = v; } else { o.r = Math.floor(v / 90 + 1e-6) & 3; o.g = Math.round((v - o.r * 90) * 10) / 10; } }
+  function setAngle(o, v) { if (o.k === 'sp' || o.k === 'D') return; v = mod360(v); if (corner(o)) o.g = v; else if (own(o)) { o.r = 0; o.g = v; } else { o.r = Math.floor(v / 90 + 1e-6) & 3; o.g = Math.round((v - o.r * 90) * 10) / 10; } }
   /** turns by some degrees, each thing around its own middle */
   function edSpin(st, n) { const ed = st.ed; if (ed.tool === 'build') { const o = { k: ed.kind, r: ed.rot, g: ed.g }; setAngle(o, angleOf(o) + n); ed.rot = o.r; ed.g = o.g; } else { if (!ed.sel.size) return; edDo(st); for (const o of ed.sel) setAngle(o, angleOf(o) + n); } ed.drawProps(); }
+  /** puts D-blocks on every slope you picked */
+  function edDs(st) {
+    const ed = st.ed; edDo(st); let n = 0;
+    for (const o of ed.sel) { const sl = KINDS[o.k].slope; if (!sl || ed.objs.some(q => q.k === 'D' && q.x > o.x - 0.9 && q.x < o.x + sl[0] - 0.1 && q.y > o.y - 0.9 && q.y < o.y + sl[1] - 0.1)) continue; ed.objs.push({ k: 'D', x: o.x, y: o.y, r: 0, a: 0 }); n++; }
+    toast(st, n ? 'Added ' + n + ' D-block' + (n > 1 ? 's' : '') + ': the wave can slide there now' : 'Those slopes already have D-blocks'); ed.drawProps();
+  }
   /** turns everything you picked as one piece */
   function edTogether(st, n) {
     const ed = st.ed; if (!ed.sel.size) return; edDo(st); const l = [...ed.sel].map(o => [o, pivot(o)]), xs = l.map(q => q[1][0]), ys = l.map(q => q[1][1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2, a = n * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), r2 = v => Math.round(v * 100) / 100;
@@ -1323,7 +1356,7 @@ function FizzKit18Module(Fizz) {
     const isSolid = k => KINDS[k].solid || KINDS[k].hazard || KINDS[k].slope;
     if (isSolid(ed.kind)) ed.objs = ed.objs.filter(o => !(o.x === x && o.y === y && isSolid(o.k)));
     const o = { k: ed.kind, x, y, r: 0, g: 0, a: KINDS[ed.kind].portal && ed.kind !== 'tp' ? 0 : ed.kind === 'ot' || ed.kind === 'tp' ? 3 : 0 };
-    if (ed.kind === 'sp') o.a = 8; else { o.r = ed.rot; o.g = ed.g; if (KINDS[ed.kind].portal || KINDS[ed.kind].orb && !DASH(o)) { o.g = mod360(o.r * 90 + o.g); o.r = 0; } } // cube at normal speed
+    if (ed.kind === 'sp') o.a = 8; else if (ed.kind !== 'D') { o.r = ed.rot; o.g = ed.g; if (KINDS[ed.kind].portal || KINDS[ed.kind].orb && !DASH(o)) { o.g = mod360(o.r * 90 + o.g); o.r = 0; } } // cube at normal speed
     ed.objs.push(o); ed.dirty = true;
   }
   function edDown(rt, st, e) {
