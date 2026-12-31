@@ -256,7 +256,8 @@ function FizzKit18Module(Fizz) {
     // spin the cube in the air (just for looks)
     if (p.mode === 'cube') { if (!p.grounded) p.rot += (p.flip ? 1 : -1) * DT * 7.2; else p.rot = Math.round(p.rot / (Math.PI / 2)) * (Math.PI / 2); p.tilt = p.slopeV ? Math.atan(p.slopeV / sp) : 0; }
     else if (p.mode === 'ball') p.rot += (p.flip ? 1 : -1) * DT * sp * 1.4;
-    else if (p.mode === 'rocket' || p.mode === 'wave') p.rot = Math.atan2(p.vy, sp) * (p.mode === 'rocket' ? 0.6 : 1);
+    else if (p.mode === 'rocket') p.rot = Math.atan2(p.vy, sp) * 0.6;
+    else if (p.mode === 'wave') { const to = p.y === py ? 0 : Math.atan2(p.vy, sp); if (Math.abs(p.rot) > 1.2) p.rot = to; p.rot += (to - p.rot) * 0.11; } // points where it goes, turns quickly but not in one jump, and lies flat while it slides
     else p.rot = 0;
   }
   /* Slopes. The turn says where the solid corner is: 0 = goes up (solid underneath), 1 = goes down (solid underneath),
@@ -765,9 +766,9 @@ function FizzKit18Module(Fizz) {
       g.fillStyle = c2; g.strokeStyle = ink; g.lineWidth = lw; g.beginPath(); g.ellipse(0, s * 0.15, s * 0.55, s * 0.2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
       g.fillStyle = '#ffffffaa'; g.beginPath(); g.ellipse(0, s * 0.2, s * 0.3, s * 0.06, 0, 0, Math.PI * 2); g.fill();
     } else if (m === 'wave') {
-      g.rotate(-(p.flip ? -p.rot : p.rot)); const k = s * 0.55;
-      g.fillStyle = c1; g.strokeStyle = ink; g.lineWidth = lw; g.beginPath(); g.moveTo(k * 0.8, 0); g.lineTo(-k * 0.6, -k * 0.6); g.lineTo(-k * 0.3, 0); g.lineTo(-k * 0.6, k * 0.6); g.closePath(); g.fill(); g.stroke();
-      g.fillStyle = c2; g.beginPath(); g.moveTo(k * 0.35, 0); g.lineTo(-k * 0.3, -k * 0.25); g.lineTo(-k * 0.3, k * 0.25); g.fill();
+      g.rotate(-(p.flip ? -p.rot : p.rot)); const k = s * 0.5, dart = (n, tail, h) => { g.beginPath(); g.moveTo(n * k, 0); g.lineTo(-tail * k, -h * k); g.lineTo(-tail * k * 0.72, 0); g.lineTo(-tail * k, h * k); g.closePath(); g.fill(); };
+      g.lineJoin = 'round'; g.fillStyle = c1; g.strokeStyle = ink; g.lineWidth = lw * 0.9; dart(0.72, 0.5, 0.52); g.stroke();
+      g.fillStyle = c2; dart(0.34, 0.26, 0.25);
     } else if (m === 'robot') {
       const walk = p.grounded ? Math.sin(t * 22) * 0.12 : 0.15;
       g.fillStyle = c2; g.strokeStyle = ink; g.lineWidth = lw;
@@ -1162,7 +1163,9 @@ function FizzKit18Module(Fizz) {
           step(run, lvl, { hold, press }, { holdBuffer: st.bot ? true : st.set.holdBuffer });
           if (wasG && !run.ps[0].grounded && run.ps[0].vy * -down(run.ps[0]) > 1) st.jumps++;
           press = false;
-          if (st.set.trail) { const p = run.ps[0]; if (p.mode === 'wave' || p.mode === 'rocket' || p.mode === 'swing' || p.mode === 'spider') { if (st.trailT === undefined || st.trailT < 0 || run.t < st.trailT || run.t - st.trailT > 0.015) { st.trail.push(run.ps.map(q => [q.x + size(q) / 2, q.y + size(q) / 2, q.mode])); st.trailT = run.t; if (st.trail.length > 90) st.trail.shift(); } } else if (st.trail.length) st.trail.shift(); }
+          if (st.set.trail) { const p = run.ps[0]; if (p.mode === 'wave' || p.mode === 'rocket' || p.mode === 'swing' || p.mode === 'spider') { const wv = p.mode === 'wave', T = st.trail, pt = run.ps.map(q => [q.x + size(q) / 2, q.y + size(q) / 2, q.mode]), a = T[T.length - 2], b = T[T.length - 1];
+              if (wv) { const same = a && b && a.length === pt.length && b.length === pt.length && pt.every((q, i) => b[i][2] === 'wave' && a[i][2] === 'wave' && Math.abs((b[i][1] - a[i][1]) * (q[0] - b[i][0]) - (q[1] - b[i][1]) * (b[i][0] - a[i][0])) < 1e-6); if (same) T[T.length - 1] = pt; else T.push(pt); st.trailT = run.t; while (T.length > 2 && T[1][0][0] < p.x - 30) T.shift(); }
+              else if (st.trailT === undefined || st.trailT < 0 || run.t < st.trailT || run.t - st.trailT > 0.015) { st.trail.push(pt); st.trailT = run.t; if (st.trail.length > 90) st.trail.shift(); } } else if (st.trail.length) st.trail.shift(); }
         }
         if (st.practice && st.set.autoCp && !run.dead && run.t - st.lastCpT > 2.4) { const p = run.ps[0]; if (!p.dash && (p.grounded || CORRIDOR[p.mode])) { st.lastCpT = run.t - 2.0; if (safeCp(st, run)) { placeCp(st); st.lastCpT = run.t; } } }
         if (run.dead) die(rt, st);
@@ -1187,7 +1190,15 @@ function FizzKit18Module(Fizz) {
     // "Attempt N" written in the world
     g.save(); g.fillStyle = '#ffffff'; g.globalAlpha = 0.9; g.font = `400 ${Math.round(px * 0.9)}px "Lilita One",Nunito,sans-serif`; g.textAlign = 'center'; g.fillText((st.bot ? '🤖 Bot' : st.practice ? 'Practice' : 'Attempt ' + st.attempt), sx(v, st.runStartX + 9), sy(v, 5)); g.restore();
     // wave / rocket trail
-    if (st.trail.length > 1) { g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; for (let k = 0; k < run.ps.length; k++) { g.strokeStyle = st.set.col2; g.globalAlpha = 0.75; g.lineWidth = Math.max(3, px * (run.ps[k].mode === 'wave' ? 0.22 : 0.1)); g.beginPath(); let first = true; for (const pt of st.trail) { const q = pt[k]; if (!q) continue; const X = sx(v, q[0]), Y = sy(v, q[1]); if (first) { g.moveTo(X, Y); first = false; } else g.lineTo(X, Y); } g.stroke(); } g.restore(); }
+    if (st.trail.length > 1) {
+      g.save(); g.lineCap = 'round';
+      for (let k = 0; k < run.ps.length; k++) {
+        const wv = run.ps[k].mode === 'wave', w = Math.max(3, px * (wv ? run.ps[k].mini ? 0.15 : 0.22 : 0.1)); g.lineJoin = wv ? 'miter' : 'round'; g.miterLimit = 4; g.beginPath(); let first = true;
+        for (const pt of st.trail) { const q = pt[k]; if (!q) continue; const X = sx(v, q[0]), Y = sy(v, q[1]); if (first) { g.moveTo(X, Y); first = false; } else g.lineTo(X, Y); }
+        g.strokeStyle = st.set.col2; g.globalAlpha = wv ? 1 : 0.75; g.lineWidth = w; g.stroke(); if (wv) { g.strokeStyle = '#ffffff'; g.globalAlpha = 0.7; g.lineWidth = w * 0.4; g.stroke(); }
+      }
+      g.restore();
+    }
     drawZips(g, v, st, run, dt);
     if (st.set.hitboxes) drawLevelHitboxes(g, v, lvl);
     if (!st.dead) for (const q of run.ps) { drawPlayer(g, v, q, st.set, st.time); if (st.set.hitboxes) drawHitbox(g, v, q); }
