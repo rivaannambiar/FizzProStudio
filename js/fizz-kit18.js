@@ -297,21 +297,28 @@ function FizzKit18Module(Fizz) {
     const touch = o => { const b = o.box; return !(cx + h <= b[0] || cx - h >= b[2] || cy + h <= b[1] || cy - h >= b[3]); };
     // where the middle of the wave has to be to just touch the slanted side at x
     const rest = (o, up, x) => { const b = o.box; let f, R; if (o.poly) { const l = lineAt(o, up, x); if (!l) return null; f = l[0]; R = h * (1 + Math.abs(l[1])); } else { const k = KINDS[o.k].slope; f = slopeY(o, x); R = h * Math.sqrt(1 + (k[1] / k[0]) ** 2); } return up ? Math.min(f + R, b[3] + h) : Math.max(f - R, b[1] - h); };
+    const side = o => { if (!o.poly) return under(o); const b = o.box, m = clamp(qx, b[0], b[2]), t = lineAt(o, true, m), u = lineAt(o, false, m); return !t ? false : !u ? true : qy >= (t[0] + u[0]) / 2; };
+    const slack = 0.2 + 4 * SPEEDS[p.speed] * DT, on = []; // first: which slopes are you sliding along right now?
     for (const o of near) {
-      const kd = KINDS[o.k]; if (!kd.slope && !(o.poly && kd.solid)) continue; const b = o.box;
-      let up = under(o); if (o.poly) { const m = clamp(qx, b[0], b[2]), t = lineAt(o, true, m), u = lineAt(o, false, m); up = !t ? false : !u ? true : qy >= (t[0] + u[0]) / 2; }
-      if (o.slide && cx + h + 0.03 > b[0] && cx - h - 0.03 < b[2]) { const at = rest(o, up, cx); if (at !== null && (up ? cy - at : at - cy) < 0.25 && (up ? cy - at : at - cy) > -0.2 - 4 * SPEEDS[p.speed] * DT) ramp = up ? 1 : -1; }
+      if (!o.slide) continue; const b = o.box, up = side(o);
+      if (cx + h + 0.03 > b[0] && cx - h - 0.03 < b[2]) { const at = rest(o, up, cx), gap = at === null ? 9 : up ? cy - at : at - cy; if (gap < 0.25 && gap > -slack) { ramp = up ? 1 : -1; on.push(o); } }
+    }
+    for (const o of near) {
+      const kd = KINDS[o.k]; if (!kd.slope && !(o.poly && kd.solid)) continue; const b = o.box, up = side(o);
       if (!touch(o)) continue;
       if (o.poly ? !polyHit(o.poly, cx - h, cy - h, cx + h, cy + h) : (() => { const k = kd.slope, R = h * Math.sqrt(1 + (k[1] / k[0]) ** 2), f = slopeY(o, cx); return up ? cy - R >= f : cy + R <= f; })()) continue;
       if (!o.slide) return true;
       if (!o.poly && (up ? qy + h <= b[1] + 1e-6 : qy - h >= b[3] - 1e-6)) { cy = up ? b[1] - h : b[3] + h; by |= up ? 2 : 1; continue; } // its flat side
-      const at = rest(o, up, cx), was = rest(o, up, qx); if (at === null || (up ? qy < was - 0.15 : qy > was + 0.15)) return true; // its tall side
+      const at = rest(o, up, cx), was = rest(o, up, qx); if (at === null || (up ? qy < was - 0.15 : qy > was + 0.15)) { // its tall side
+        if (on.some(q => q !== o && q.box[0] < b[0] && side(q) === up) && (up ? b[3] - (cy - h) : cy + h - b[1]) < slack) continue; // ... but it is the other half of a hill you are sliding over
+        return true;
+      }
       cy = up ? Math.max(cy, at) : Math.min(cy, at); by |= up ? 1 : 2;
     }
     for (const o of near) {
       if (!KINDS[o.k].solid || o.poly || !touch(o)) continue; const b = o.box;
       if (qy - h >= b[3] - 1e-6) { cy = Math.max(cy, b[3] + h); by |= 1; } else if (qy + h <= b[1] + 1e-6) { cy = Math.min(cy, b[1] - h); by |= 2; }
-      else if (ramp > 0 && b[3] - (cy - h) < 0.2 + 2 * SPEEDS[p.speed] * DT || ramp < 0 && cy + h - b[1] < 0.2 + 2 * SPEEDS[p.speed] * DT) continue; // the block right behind the slope you are sliding on
+      else if (ramp > 0 && b[3] - (cy - h) < slack || ramp < 0 && cy + h - b[1] < slack) continue; // the block right behind the slope you are sliding on
       else return true;
     }
     if (by === 3) return true; if (by) p.y = cy - half;
@@ -921,6 +928,7 @@ function FizzKit18Module(Fizz) {
       if (e.repeat) { if (st.screen === 'editor') edKey(rt, st, e); return; }
       st.keys.add(e.code);
       if (st.screen === 'play') {
+        if (st.rec && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); st.rec.finish(); return; }
         if (act === 'jump') st.pressed = true;
         else if (act === 'pause') togglePause(rt, st);
         else if (act === 'restart') { if (!st.paused) restartAttempt(rt, st, true); }
@@ -1076,7 +1084,7 @@ function FizzKit18Module(Fizz) {
   function startPlay(rt, st, lv, opts) {
     opts = opts || {};
     clearLayer(st); st.screen = 'play'; st.menuDemo = false;
-    st.lv = lv; st.lvl = build(lv); st.practice = !!opts.practice; st.test = opts.test || null; st.bot = opts.bot || null;
+    st.lv = lv; st.lvl = build(lv); st.practice = !!opts.practice; st.test = opts.test || null; st.bot = opts.bot || null; st.rec = null;
     st.attempt = 0; st.cps = []; st.paused = false; st.jumps = 0; st.trail = [];
     st.pr = progress(lv.id);
     const hud = st.hud = mk('div', 'pd-hud'), pb = mk('div', 'pbar'), fill = mk('i'); pb.append(fill); st.hudFill = fill; st.hudTxt = mk('div', '', ''); hud.append(pb, st.hudTxt);
@@ -1187,7 +1195,7 @@ function FizzKit18Module(Fizz) {
           st.acc -= DT;
           if (st.bot) { const b = st.bot, i = Math.floor(b.n / b.every); const h = !!b.path[i]; hold = h; press = h && !st.botPrev && b.n % b.every === 0; if (b.n % b.every === b.every - 1) st.botPrev = h; b.n++; }
           const wasG = run.ps[0].grounded;
-          step(run, lvl, { hold, press }, { holdBuffer: st.bot ? true : st.set.holdBuffer });
+          step(run, lvl, { hold, press }, { holdBuffer: st.bot ? true : st.set.holdBuffer }); if (st.rec) recStep(st, hold);
           if (wasG && !run.ps[0].grounded && run.ps[0].vy * -down(run.ps[0]) > 1) st.jumps++;
           press = false;
           if (st.set.trail) { const p = run.ps[0]; if (p.mode === 'wave' || p.mode === 'rocket' || p.mode === 'swing' || p.mode === 'spider') { const wv = p.mode === 'wave', T = st.trail, pt = run.ps.map(q => [q.x + size(q) / 2, q.y + size(q) / 2, q.mode]), a = T[T.length - 2], b = T[T.length - 1];
@@ -1263,7 +1271,7 @@ function FizzKit18Module(Fizz) {
     top.append(btn('← Back', back), btn('💾 Save', () => { edSave(st); toast(st, 'Saved!'); }, 'go'), tool('build', '🧱 Build (1)'), tool('edit', '✋ Edit (2)'), tool('del', '🧽 Delete (3)'),
       btn('↩', () => edUndo(st)), btn('↪', () => edRedo(st)),
       btn('▶ Test', () => edTest(rt, st, false), 'go'), btn('▶ From start pos', () => edTest(rt, st, true)),
-      btn('🤖 Bot check', () => edBot(rt, st)), btn('⚙ Level', () => edSettings(rt, st)), btn('❔', () => edHelp(st)));
+      btn('🤖 Bot check', () => edBot(rt, st)), btn('🌊 Wave maker', () => edWave(rt, st)), btn('⚙ Level', () => edSettings(rt, st)), btn('❔', () => edHelp(st)));
     const nameEl = mk('b', '', ''); nameEl.style.marginLeft = '6px'; top.append(nameEl); ed.nameEl = nameEl;
     const bot = mk('div', 'pd-ed-bot'), tabs = mk('div', 'pd-tabs'), pal = mk('div', 'pd-pal'), props = mk('div', 'pd-props');
     bot.append(tabs, pal, props);
@@ -1417,6 +1425,86 @@ function FizzKit18Module(Fizz) {
   }
   function edLevel(st) { const ed = st.ed; return Object.assign({}, ed.lv, { objs: ed.objs.map(o => ({ k: o.k, x: o.x, y: o.y, r: o.r || 0, a: o.a || 0, g: o.g || 0 })) }); }
   function spFrom(o) { const a = o.a || 0; return { x: o.x, y: o.y, mode: MODES[a % 8], speed: Math.floor(a / 8) % 5, flip: !!(Math.floor(a / 40) % 2), mini: !!(Math.floor(a / 80) % 2), cy: o.y + 0.5 }; }
+  /* ---- the wave maker: you fly, it builds slopes around your path ---- */
+  const WAVE_DIFF = [['Easy', 0.1], ['Medium', 0.072], ['Hard', 0.05], ['Insane', 0.034], ['Extreme', 0.021]]; // how many seconds too early or late a click may be
+  PD.WAVE_DIFF = WAVE_DIFF;
+  /** pts = the corners of a flight (middle of the wave). -> { objs, low(x), high(x) } : slopes and blocks "gap" above and below it */
+  function waveSlopes(pts, o) {
+    const G = o.gap, F = o.floor || 0, C = F + 10, out = [], r2 = v => Math.round(v * 100) / 100, segs = [];
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], dx = b[0] - a[0]; if (dx < 0.02) continue; const q = (b[1] - a[1]) / dx, k = Math.sign(q) * [0, 1, 2].reduce((m, t) => Math.abs(Math.abs(q) - t) < Math.abs(Math.abs(q) - m) ? t : m, 0) || 0, l = segs[segs.length - 1]; if (l && l.k === k) l.b = b; else segs.push({ a, b, k }); }
+    const at = (x, d) => { let q = segs[0]; for (const t of segs) { if (t.a[0] > x) break; q = t; } return q.a[1] + (q.b[1] - q.a[1]) * clamp((x - q.a[0]) / (q.b[0] - q.a[0]), 0, 1) + d; };
+    for (const side of [-1, 1]) {
+      const done = new Map(); // so columns that lie on top of each other are only filled once
+      const put = (x, y, k) => { // y = where the slanted line is at the left side of this piece
+        const n = Math.max(1, Math.abs(k)), lo = Math.min(y, y + k), bottom = k ? lo : side < 0 ? y - 1 : y;
+        if (x < o.x0 || (side < 0 ? bottom + n <= F + 0.02 : bottom >= C - 0.02)) return;
+        const X = r2(x), Y = r2(bottom); out.push(k ? { k: Math.abs(k) === 2 ? '/s' : '/', x: X, y: Y, r: (side < 0 ? 0 : 2) + (k > 0 ? 0 : 1), a: 0 } : { k: 'B', x: X, y: Y, r: 0, a: 0 });
+        if (o.d && k) for (let i = 0; i < n; i++) out.push({ k: 'D', x: X, y: r2(Y + i), r: 0, a: 0 });
+        const col = Math.round(x * 4), old = done.get(col); if (old !== undefined && Math.abs(old - Y) < 0.5) return; done.set(col, Y);
+        for (let i = 1; i <= o.fill; i++) { const y2 = side < 0 ? Y - i : Y + n - 1 + i; if (side < 0 ? y2 + 1 <= F + 0.02 : y2 >= C - 0.02) break; out.push({ k: 'B', x: X, y: r2(y2), r: 0, a: 0 }); }
+      };
+      segs.forEach((q, i) => {
+        const k = q.k, A = q.a[0], B = q.b[0], L = B - A, y0 = q.a[1] + side * G, y1 = q.b[1] + side * G, prev = segs[i - 1], next = segs[i + 1];
+        const freeR = !next || (side < 0 ? next.k >= k : next.k <= k), freeL = !prev || (side < 0 ? prev.k <= k : prev.k >= k); // there the piece may stick out: it is hidden in the wall
+        if (L < 1) { if (freeL) put(B - 1, y1 - k, k); else if (freeR) put(A, y0, k); return; }
+        if (freeL && !freeR || !freeL && !freeR) { let x = B - 1; for (; x > A + 1e-6; x--) put(x, y1 - (B - x) * k, k); if (freeL) put(x, y1 - (B - x) * k, k); else put(A, y0, k); }
+        else { let x = A; for (; x + 1 < B - 1e-6; x++) put(x, y0 + (x - A) * k, k); put(freeR ? x : B - 1, freeR ? y0 + (x - A) * k : y1 - k, k); }
+      });
+    }
+    return { objs: out, low: x => at(x, -G), high: x => at(x, G), x1: segs.length ? segs[segs.length - 1].b[0] : 0 };
+  }
+  PD.waveSlopes = waveSlopes;
+  /** what the player is like at x, going by the portals before it */
+  function stateAt(lv, objs, x) {
+    const q = { x, y: 0, mode: lv.mode || 'cube', speed: lv.speed === undefined ? 1 : +lv.speed, mini: !!lv.mini, flip: !!lv.flip, floor: 0 };
+    for (const o of objs.filter(o => o.x <= x && KINDS[o.k].portal).sort((a, b) => a.x - b.x)) { const d = KINDS[o.k]; if (d.mode) { q.mode = d.mode; q.floor = CORRIDOR[d.mode] ? Math.max(0, Math.round(o.a > 0 ? o.y - 1 : o.y + 0.5 - CORRIDOR[d.mode] / 2)) : 0; } else if (d.speed !== undefined) q.speed = d.speed; else if (o.k === 'zM') q.mini = true; else if (o.k === 'zN') q.mini = false; else if (o.k === 'gF') q.flip = true; else if (o.k === 'gN') q.flip = false; else if (o.k === 'gT') q.flip = !q.flip; }
+    return q;
+  }
+  function recStep(st, hold) {
+    const R = st.rec; if (R.run !== st.run) { R.run = st.run; R.pts = []; R.inp = []; }
+    const p = st.run.ps[0], h = size(p) / 2, q = [p.x + h, p.y + h], T = R.pts, a = T[T.length - 2], b = T[T.length - 1]; R.inp.push(hold ? 1 : 0);
+    if (a && Math.abs((b[1] - a[1]) * (q[0] - b[0]) - (q[1] - b[1]) * (b[0] - a[0])) < 1e-6) T[T.length - 1] = q; else T.push(q);
+  }
+  function edWave(rt, st) {
+    const ed = st.ed, box = mk('div'), W = ed.waveSet = ed.waveSet || { diff: 1, from: 'start', mini: '', fill: 2, d: false, clear: true };
+    box.append(mk('div', 'pd-sub', 'Fly the wave to your song. When you are done, slopes appear around the path you flew.'));
+    const row = (label, el) => { const r = mk('div', 'pd-row'); r.append(mk('span', '', label), el); box.append(r); return el; }, pick = (list, v) => { const s = mk('select'); for (const [k, t] of list) s.append(new Option(t, k)); s.value = v; return s; };
+    const diff = row('Difficulty', pick(WAVE_DIFF.map((d, i) => [i, d[0] + (i ? i === 4 ? ' (super tight)' : '' : ' (lots of room)')]), W.diff));
+    const sps = ed.objs.filter(o => o.k === 'sp'), from = row('Start flying at', pick([['start', 'The start of the level']].concat(sps.length ? [['sp', 'My start position']] : [], [['view', 'The left side of my screen']]), W.from === 'sp' && !sps.length ? 'start' : W.from));
+    const mini = row('Wave size', pick([['', 'Same as the level there'], ['0', 'Normal'], ['1', 'Mini (steep slopes)']], W.mini));
+    const fill = row('Blocks behind the slopes', pick([[0, 'None, just slopes'], [2, 'A bit (2 blocks)'], [10, 'Fill everything']], W.fill));
+    const chk = (label, v) => { const i = mk('input'); i.type = 'checkbox'; i.checked = v; return row(label, i); }, d = chk('Add D-blocks (sliding is safe, much easier)', W.d), clr = chk('Remove old blocks and spikes that are in the way', W.clear);
+    const save = () => { W.diff = +diff.value; W.from = from.value; W.mini = mini.value; W.fill = +fill.value; W.d = d.checked; W.clear = clr.checked; };
+    const bs = [['Cancel', cl => cl()]]; if (ed.flight) bs.push(['♻ Use my last flight', cl => { save(); cl(); buildWave(rt, st, ed.flight); }]); bs.push(['🌊 Fly!', cl => { save(); cl(); flyWave(rt, st); }, 'go']);
+    modal(st, '🌊 Wave maker', box, bs);
+  }
+  function flyWave(rt, st) {
+    const ed = st.ed, W = ed.waveSet, lv = edLevel(st), editLv = ed.lv; let q;
+    if (W.from === 'sp') { const mid = ed.cam.x + (st.root.clientWidth / ed.cam.px) / 2, sp = ed.objs.filter(o => o.k === 'sp').sort((a, b) => Math.abs(a.x - mid) - Math.abs(b.x - mid))[0]; q = stateAt(lv, ed.objs, sp.x); const f = spFrom(sp); q.speed = f.speed; q.mini = f.mini; q.flip = f.flip; q.y = clamp(sp.y, q.floor, q.floor + 9); }
+    else { q = stateAt(lv, ed.objs, W.from === 'view' ? Math.max(0, Math.round(ed.cam.x)) : 0); q.y = q.flip && q.mode === 'wave' ? q.floor + 9 : q.floor; }
+    if (W.mini !== '') { q.wantMini = W.mini === '1' && !q.mini ? 'zM' : W.mini === '0' && q.mini ? 'zN' : ''; q.mini = W.mini === '1'; }
+    const start = { x: q.x, y: q.y, mode: 'wave', speed: q.speed, mini: !!q.mini, flip: !!q.flip, cy: q.floor + 5 };
+    const keep = ed.objs.filter(o => o.x > q.x && (KINDS[o.k].speed !== undefined || ['zM', 'zN', 'gN', 'gF', 'gT'].includes(o.k)) && !(ed.waveObjs && ed.waveObjs.has(o)));
+    startPlay(rt, st, Object.assign({}, lv, { id: 'test', name: 'Wave maker', objs: keep, data: undefined, end: q.x + 3000 }), { test: { from: start, back: () => { st.rec = null; openEditor(rt, st, editLv); } } });
+    const rec = st.rec = { q, start, run: null, pts: [], inp: [] }; st.hud.style.display = 'none';
+    rec.finish = () => { if (st.rec !== rec) return; const fl = { q, start, pts: rec.pts.slice(), inp: rec.inp.slice() }; st.rec = null; st.test = null; st.paused = false; openEditor(rt, st, editLv); if (fl.inp.length < 120) return toast(st, 'That was too short. Fly a bit longer!'); st.ed.flight = fl; buildWave(rt, st, fl); };
+    const bar = mk('div'); bar.style.cssText = 'position:absolute;left:0;right:0;top:10px;display:flex;gap:8px;justify-content:center;align-items:center;pointer-events:none'; const ok = btn('✅ Done (Enter)', rec.finish, 'go'), again = btn('↺ Again', () => restartAttempt(rt, st, true)), no = btn('✖ Cancel', () => quitPlay(rt, st)); for (const b of [ok, again, no]) b.style.pointerEvents = 'auto'; bar.append(ok, again, no); st.layer.append(bar);
+    toast(st, 'Hold = up, let go = down. Press Enter when you are done!', 3);
+  }
+  function buildWave(rt, st, fl) {
+    const ed = st.ed, W = ed.waveSet, { q, start } = fl, tan = start.mini ? 2 : 1, s = start.mini ? 0.32 : 0.5, touchAt = s * 0.34 * Math.sqrt(1 + tan * tan), gap = Math.round((touchAt + 2 * tan * SPEEDS[start.speed] * WAVE_DIFF[W.diff][1]) * 100) / 100;
+    const R = waveSlopes(fl.pts, { gap, floor: q.floor, x0: q.x + 2, fill: W.fill, d: W.d });
+    edDo(st); if (ed.waveObjs && ed.waveFlight === fl) ed.objs = ed.objs.filter(o => !ed.waveObjs.has(o));
+    let gone = 0; if (W.clear) ed.objs = ed.objs.filter(o => { const d = KINDS[o.k]; if (!(d.solid || d.slope || d.hazard) || o.x < q.x - 1 || o.x > R.x1) return true; const w = d.slope || [1, 1], g = o.k === 'w' ? 0.4 : 0; for (let x = Math.max(q.x, o.x - g); x <= o.x + w[0] + g; x += 0.25) if (o.y + w[1] + g > R.low(x) && o.y - g < R.high(x)) { gone++; return false; } return true; });
+    const add = R.objs.slice(); if (q.mode !== 'wave') add.push({ k: 'm4', x: q.x, y: q.floor + 1, r: 0, a: 7 });
+    if (q.wantMini) add.push({ k: q.wantMini, x: q.x, y: q.floor + 1, r: 0, a: 7 });
+    ed.objs = ed.objs.concat(add); ed.waveObjs = new Set(add); ed.waveFlight = fl; ed.sel = new Set(); ed.setTool('edit'); ed.cam.x = q.x - 2;
+    // fly it again with the same clicks, to be sure it fits
+    const lvl = build(edLevel(st)), run = newRun(lvl, start); let was = 0; for (const h of fl.inp) { if (run.dead || run.done) break; step(run, lvl, { hold: !!h, press: !!h && !was }); was = h; }
+    const slopesN = R.objs.filter(o => KINDS[o.k].slope).length, bad = run.dead ? Math.floor(run.ps[0].x) : 0; if (bad) { ed.cam.x = bad - 8; ed.badX = bad; } else ed.badX = null;
+    const say = bad ? 'But your own flight crashes at block ' + bad + ' (the red part). Something old may be in the way there, or an orb or portal changed your path.' : 'I flew it again with your clicks and it works!';
+    modal(st, bad ? '🌊 Built, but look here' : '🌊 Your wave part is ready', mk('div', 'pd-sub', slopesN + ' slopes, ' + WAVE_DIFF[W.diff][0] + '.' + (gone ? ' Removed ' + gone + ' old things that were in the way.' : '') + ' ' + say), [['OK', cl => cl()], ['🎚 Change difficulty', cl => { cl(); edWave(rt, st); }], ['▶ Play it', cl => { cl(); const editLv = ed.lv; startPlay(rt, st, Object.assign(edLevel(st), { id: 'test' }), { test: { from: start, back: () => openEditor(rt, st, editLv) } }); }, 'go']]);
+  }
   function edTest(rt, st, fromStart) {
     const ed = st.ed, lv = edLevel(st);
     let from = null;
