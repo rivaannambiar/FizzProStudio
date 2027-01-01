@@ -929,6 +929,7 @@ function FizzKit18Module(Fizz) {
       st.keys.add(e.code);
       if (st.screen === 'play') {
         if (st.rec && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); st.rec.finish(); return; }
+        if (st.test && st.test.sw && !st.paused && !act && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { st.test.sw(e.code === 'ArrowLeft' ? -1 : 1); return; }
         if (act === 'jump') st.pressed = true;
         else if (act === 'pause') togglePause(rt, st);
         else if (act === 'restart') { if (!st.paused) restartAttempt(rt, st, true); }
@@ -1465,12 +1466,29 @@ function FizzKit18Module(Fizz) {
     const p = st.run.ps[0], h = size(p) / 2, q = [p.x + h, p.y + h], T = R.pts, a = T[T.length - 2], b = T[T.length - 1]; R.inp.push(hold ? 1 : 0);
     if (a && Math.abs((b[1] - a[1]) * (q[0] - b[0]) - (q[1] - b[1]) * (b[0] - a[0])) < 1e-6) T[T.length - 1] = q; else T.push(q);
   }
+  /** all start positions, from left to right */
+  const spotsOf = ed => ed.objs.filter(o => o.k === 'sp').sort((a, b) => a.x - b.x || a.y - b.y);
+  /** the number of the start position nearest to the middle of the screen */
+  function nearSpot(st) { const ed = st.ed, mid = ed.cam.x + (st.root.clientWidth / ed.cam.px) / 2; let best = -1, d = 1e9; spotsOf(ed).forEach((o, i) => { const q = Math.abs(o.x - mid); if (q < d) { d = q; best = i; } }); return best; }
+  const showSpot = (st, o) => { const ed = st.ed; ed.cam.x = o ? o.x - (st.root.clientWidth / ed.cam.px) / 2 : -3; };
+  /** ◀ Start pos 2 of 3 ▶ while you play. now: -1 = the start of the level. go(i) starts there */
+  function spotBar(st, now, go) {
+    const list = spotsOf(st.ed); if (!list.length) return; const n = list.length + 1;
+    st.test.sw = d => go((now + 1 + d + n) % n - 1);
+    const bar = mk('div'); bar.style.cssText = 'position:absolute;left:0;right:0;bottom:10px;display:flex;gap:8px;justify-content:center;align-items:center;pointer-events:none;z-index:3';
+    const name = mk('span', 'pd-sub', now < 0 ? 'Start of the level' : 'Start pos ' + (now + 1) + ' of ' + list.length); name.style.cssText = 'margin:0;padding:6px 12px;border-radius:9px;background:#0008;color:#fff;font-weight:800';
+    const l = btn('◀', () => st.test && st.test.sw(-1)), q = btn('▶', () => st.test && st.test.sw(1)); l.title = q.title = 'Left and right arrow keys work too'; l.style.pointerEvents = q.style.pointerEvents = 'auto'; bar.append(l, name, q); st.layer.append(bar);
+  }
   function edWave(rt, st) {
-    const ed = st.ed, box = mk('div'), W = ed.waveSet = ed.waveSet || { diff: 1, from: 'start', mini: '', fill: 2, d: false, clear: true };
+    const ed = st.ed, box = mk('div'), W = ed.waveSet = ed.waveSet || { diff: 1, mini: '', fill: 2, d: false, clear: true };
     box.append(mk('div', 'pd-sub', 'Fly the wave to your song. When you are done, slopes appear around the path you flew.'));
     const row = (label, el) => { const r = mk('div', 'pd-row'); r.append(mk('span', '', label), el); box.append(r); return el; }, pick = (list, v) => { const s = mk('select'); for (const [k, t] of list) s.append(new Option(t, k)); s.value = v; return s; };
     const diff = row('Difficulty', pick(WAVE_DIFF.map((d, i) => [i, d[0] + (i ? i === 4 ? ' (super tight)' : '' : ' (lots of room)')]), W.diff));
-    const sps = ed.objs.filter(o => o.k === 'sp'), from = row('Start flying at', pick([['start', 'The start of the level']].concat(sps.length ? [['sp', 'My start position']] : [], [['view', 'The left side of my screen']]), W.from === 'sp' && !sps.length ? 'start' : W.from));
+    const from = mk('select'), fill2 = v => { from.innerHTML = ''; from.append(new Option('The start of the level', 'start')); spotsOf(ed).forEach((o, i) => from.append(new Option('Start position ' + (i + 1) + ' (block ' + Math.round(o.x) + ')', i))); from.append(new Option('The left side of my screen', 'view')); from.value = v; if (from.selectedIndex < 0) from.value = 'start'; };
+    fill2(ed.objs.some(o => o.k === 'sp') && (W.from === undefined || W.from === 'start' && !W.picked) ? nearSpot(st) : W.from);
+    const seen = () => { W.picked = true; if (from.value !== 'view') showSpot(st, spotsOf(ed)[from.value]); }, turn = d => { const n = from.options.length; from.selectedIndex = (from.selectedIndex + d + n) % n; seen(); }; from.addEventListener('change', seen);
+    const sw = mk('span'); sw.style.cssText = 'display:flex;gap:6px;align-items:center'; sw.append(btn('◀', () => turn(-1)), from, btn('▶', () => turn(1))); row('Start flying at', sw);
+    row('', btn('➕ New start position on my screen', () => { const o = { k: 'sp', x: Math.max(0, Math.round(ed.cam.x + (st.root.clientWidth / ed.cam.px) / 2)), y: 4, r: 0, a: 8 * stateAt(ed.lv, ed.objs, ed.cam.x + (st.root.clientWidth / ed.cam.px) / 2).speed + MODES.indexOf('wave') }; if (ed.objs.some(q => q.k === 'sp' && q.x === o.x)) return toast(st, 'There is already one there'); edDo(st); ed.objs.push(o); fill2(spotsOf(ed).indexOf(o)); seen(); toast(st, 'Added at block ' + o.x); }));
     const mini = row('Wave size', pick([['', 'Same as the level there'], ['0', 'Normal'], ['1', 'Mini (steep slopes)']], W.mini));
     const fill = row('Blocks behind the slopes', pick([[0, 'None, just slopes'], [2, 'A bit (2 blocks)'], [10, 'Fill everything']], W.fill));
     const chk = (label, v) => { const i = mk('input'); i.type = 'checkbox'; i.checked = v; return row(label, i); }, d = chk('Add D-blocks (sliding is safe, much easier)', W.d), clr = chk('Remove old blocks and spikes that are in the way', W.clear);
@@ -1479,8 +1497,8 @@ function FizzKit18Module(Fizz) {
     modal(st, '🌊 Wave maker', box, bs);
   }
   function flyWave(rt, st) {
-    const ed = st.ed, W = ed.waveSet, lv = edLevel(st), editLv = ed.lv; let q;
-    if (W.from === 'sp') { const mid = ed.cam.x + (st.root.clientWidth / ed.cam.px) / 2, sp = ed.objs.filter(o => o.k === 'sp').sort((a, b) => Math.abs(a.x - mid) - Math.abs(b.x - mid))[0]; q = stateAt(lv, ed.objs, sp.x); const f = spFrom(sp); q.speed = f.speed; q.mini = f.mini; q.flip = f.flip; q.y = clamp(sp.y, q.floor, q.floor + 9); }
+    const ed = st.ed, spots = spotsOf(ed), spot = spots[ed.waveSet.from], W = ed.waveSet, lv = edLevel(st), editLv = ed.lv; let q;
+    if (spot) { q = stateAt(lv, ed.objs, spot.x); const f = spFrom(spot); q.speed = f.speed; q.mini = f.mini; q.flip = f.flip; if (q.mode !== 'wave') q.floor = spot.y > 9 ? Math.round(spot.y - 4.5) : 0; q.y = clamp(spot.y, q.floor, q.floor + 9); }
     else { q = stateAt(lv, ed.objs, W.from === 'view' ? Math.max(0, Math.round(ed.cam.x)) : 0); q.y = q.flip && q.mode === 'wave' ? q.floor + 9 : q.floor; }
     if (W.mini !== '') { q.wantMini = W.mini === '1' && !q.mini ? 'zM' : W.mini === '0' && q.mini ? 'zN' : ''; q.mini = W.mini === '1'; }
     const start = { x: q.x, y: q.y, mode: 'wave', speed: q.speed, mini: !!q.mini, flip: !!q.flip, cy: q.floor + 5 };
@@ -1489,6 +1507,7 @@ function FizzKit18Module(Fizz) {
     const rec = st.rec = { q, start, run: null, pts: [], inp: [] }; st.hud.style.display = 'none';
     rec.finish = () => { if (st.rec !== rec) return; const fl = { q, start, pts: rec.pts.slice(), inp: rec.inp.slice() }; st.rec = null; st.test = null; st.paused = false; openEditor(rt, st, editLv); if (fl.inp.length < 120) return toast(st, 'That was too short. Fly a bit longer!'); st.ed.flight = fl; buildWave(rt, st, fl); };
     const bar = mk('div'); bar.style.cssText = 'position:absolute;left:0;right:0;top:10px;display:flex;gap:8px;justify-content:center;align-items:center;pointer-events:none'; const ok = btn('✅ Done (Enter)', rec.finish, 'go'), again = btn('↺ Again', () => restartAttempt(rt, st, true)), no = btn('✖ Cancel', () => quitPlay(rt, st)); for (const b of [ok, again, no]) b.style.pointerEvents = 'auto'; bar.append(ok, again, no); st.layer.append(bar);
+    spotBar(st, spot ? spots.indexOf(spot) : -1, i => { W.from = i < 0 ? 'start' : String(i); flyWave(rt, st); });
     toast(st, 'Hold = up, let go = down. Press Enter when you are done!', 3);
   }
   function buildWave(rt, st, fl) {
@@ -1505,15 +1524,16 @@ function FizzKit18Module(Fizz) {
     const say = bad ? 'But your own flight crashes at block ' + bad + ' (the red part). Something old may be in the way there, or an orb or portal changed your path.' : 'I flew it again with your clicks and it works!';
     modal(st, bad ? '🌊 Built, but look here' : '🌊 Your wave part is ready', mk('div', 'pd-sub', slopesN + ' slopes, ' + WAVE_DIFF[W.diff][0] + '.' + (gone ? ' Removed ' + gone + ' old things that were in the way.' : '') + ' ' + say), [['OK', cl => cl()], ['🎚 Change difficulty', cl => { cl(); edWave(rt, st); }], ['▶ Play it', cl => { cl(); const editLv = ed.lv; startPlay(rt, st, Object.assign(edLevel(st), { id: 'test' }), { test: { from: start, back: () => openEditor(rt, st, editLv) } }); }, 'go']]);
   }
-  function edTest(rt, st, fromStart) {
+  function edTest(rt, st, fromStart, at) {
     const ed = st.ed, lv = edLevel(st);
-    let from = null;
+    let from = null; if (at === undefined) at = fromStart ? nearSpot(st) : -1;
     if (fromStart) {
-      const sps = ed.objs.filter(o => o.k === 'sp'); if (!sps.length) return toast(st, 'Put a Start position (in Special) first');
-      const mid = ed.cam.x + (st.root.clientWidth / ed.cam.px) / 2; sps.sort((a, b) => Math.abs(a.x - mid) - Math.abs(b.x - mid)); from = spFrom(sps[0]);
+      const sps = spotsOf(ed); if (!sps.length) return toast(st, 'Put a Start position (in Special) first');
+      if (at >= 0) from = spFrom(sps[at]);
     }
     const editLv = ed.lv;
     startPlay(rt, st, Object.assign(lv, { id: 'test' }), { test: { from, back: () => openEditor(rt, st, editLv) } });
+    if (fromStart) spotBar(st, at, i => edTest(rt, st, true, i));
   }
   function edBot(rt, st) {
     const lv = edLevel(st), lvl = build(lv);
